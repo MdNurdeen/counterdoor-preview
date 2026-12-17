@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shelf layouts — CounterDoor preview</title>
+<meta name="description" content="Layout library for the CounterDoor customer shelf. Sample menu only.">
+<style>
+:root{
+  --bg:#f7f8f7; --surface:#ffffff; --ink:#23272a; --muted:#6b7278; --line:#e5e8e5;
+  --green:#1e5c3f; --green-dark:#17492f; --green-soft:#e8f1ec; --amber:#9a5b13;
+  --radius:14px; --pad:20px;
+  --shadow:0 1px 2px rgba(20,30,25,.05),0 6px 18px rgba(20,30,25,.06);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-size:16px;line-height:1.45}
+img{display:block;object-fit:cover;background:#e9ede9}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:560px;margin:0 auto;background:var(--bg);min-height:100vh}
+@media(min-width:700px){.wrap{border-left:1px solid var(--line);border-right:1px solid var(--line)}}
+
+/* gallery chrome */
+.topbar{position:sticky;top:0;z-index:30;background:rgba(247,248,247,.94);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:14px var(--pad) 10px}
+.topbar h1{font-size:21px;line-height:1.2;margin:0;letter-spacing:-.01em}
+.topbar p{margin:4px 0 10px;color:var(--muted);font-size:14px}
+.cartline{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.cartcount{font-size:14px;font-weight:600;color:var(--green);white-space:nowrap}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600;text-decoration:none}
+.chip:active{background:var(--green-soft)}
+
+section.layout{padding:30px 0 8px;scroll-margin-top:196px}
+.layout-head{padding:0 var(--pad)}
+.kicker{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--green)}
+.layout-head h2{font-size:24px;line-height:1.15;margin:5px 0 6px;letter-spacing:-.015em}
+.bestfor{margin:0;color:var(--muted);font-size:15px}
+.bestfor strong{color:var(--ink);font-weight:600}
+.demo{margin-top:18px;background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  padding:20px 0 24px}
+.demo-head{padding:0 var(--pad);display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.demo-head h3{font-size:19px;margin:0;letter-spacing:-.01em}
+.demo-head span{font-size:13px;color:var(--muted);white-space:nowrap}
+
+/* shared item bits */
+.name{font-size:16px;font-weight:650;line-height:1.3}
+.desc{font-size:14px;color:var(--muted);line-height:1.45;margin-top:3px}
+.price{font-size:15px;font-weight:700}
+.was{font-size:14px;color:var(--muted);text-decoration:line-through;font-weight:500;margin-left:6px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--muted);margin-top:6px}
+.dot{width:13px;height:13px;border:1.6px solid var(--green);border-radius:3px;display:inline-grid;place-items:center;flex:0 0 auto}
+.dot i{width:6px;height:6px;border-radius:50%;background:var(--green)}
+.dot.nonveg{border-color:#8a4b2a}.dot.nonveg i{background:#8a4b2a}
+.opt{font-size:13px;color:var(--green);font-weight:600;margin-top:6px}
+.addbtn{background:var(--green);color:#fff;border:0;border-radius:10px;min-width:78px;height:38px;
+  padding:0 16px;font-size:15px;font-weight:650;box-shadow:var(--shadow)}
+.addbtn:active{background:var(--green-dark)}
+.stepper{display:inline-flex;align-items:center;background:var(--green);color:#fff;border-radius:10px;
+  height:38px;min-width:96px;justify-content:space-between;box-shadow:var(--shadow);overflow:hidden}
+.stepper button{background:none;border:0;color:#fff;width:34px;height:38px;font-size:19px;font-weight:600;line-height:1}
+.stepper b{font-size:15px;min-width:20px;text-align:center}
+.soldout{background:#eef0ee;color:var(--muted);border:0;border-radius:10px;min-width:88px;height:38px;
+  padding:0 12px;font-size:14px;font-weight:650}
+.photo-wrap{position:relative}
+.photo-wrap .add-slot{position:absolute;right:12px;bottom:-16px;z-index:2}
+.offer{display:inline-block;background:var(--green-soft);color:var(--green-dark);font-size:13.5px;
+  font-weight:700;border-radius:8px;padding:4px 9px}
+
+/* 1 signature */
+.sig{padding:0 var(--pad)}
+.sig + .sig{margin-top:30px}
+.sig img{width:100%;aspect-ratio:16/10;border-radius:var(--radius)}
+.sig .body{padding-top:24px}
+.sig .name{font-size:18px}
+.sig .row{display:flex;justify-content:space-between;align-items:baseline;gap:14px}
+
+/* 2 classic list */
+.classic{padding:6px var(--pad) 0}
+.classic .item{display:flex;gap:16px;align-items:flex-start;padding:18px 0;border-bottom:1px solid var(--line)}
+.classic .item:last-child{border-bottom:0;padding-bottom:2px}
+.classic .txt{flex:1;min-width:0}
+.classic .photo-wrap{flex:0 0 112px}
+.classic img{width:112px;height:112px;border-radius:12px}
+.classic .add-slot{right:8px}
+.classic .price{margin-top:8px;display:block}
+
+/* 3 grid */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px 14px;padding:18px var(--pad) 0}
+.grid img{width:100%;aspect-ratio:4/3;border-radius:12px}
+.grid .body{padding-top:23px}
+.grid .name{font-size:15.5px}
+.grid .price{margin-top:4px;display:block}
+.grid .add-slot{right:8px}
+.grid .addbtn{min-width:70px}
+.grid .is-soldout img{filter:grayscale(.55);opacity:.75}
+
+/* 4 slide row + 6 deals + drink tiles */
+.slide{display:flex;gap:14px;overflow-x:auto;padding:18px var(--pad) 6px;scroll-snap-type:x mandatory;scroll-padding-left:var(--pad);
+  scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.slide::-webkit-scrollbar{display:none}
+.slide .card{flex:0 0 238px;scroll-snap-align:start}
+.slide img{width:238px;height:150px;border-radius:12px}
+.slide .body{padding-top:23px}
+.slide .name{font-size:15.5px}
+.slide .price{margin-top:4px;display:block}
+.slide .add-slot{right:10px}
+.deal-card{flex-basis:272px !important}
+.deal-card img{width:272px;height:158px}
+.deal-card .offer{margin-bottom:8px}
+.detail-btn{margin-top:10px;background:none;border:0;padding:4px 0;color:var(--green);
+  font-size:14px;font-weight:650;display:inline-flex;align-items:center;gap:5px}
+.detail-btn svg{transition:transform .18s}
+.detail-btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.deal-detail{margin-top:8px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.deal-detail ul{margin:0;padding-left:18px;font-size:14px;color:var(--ink)}
+.deal-detail li{margin:3px 0}
+.deal-detail p{margin:8px 0 0;font-size:13px;color:var(--muted)}
+.drink-card{flex-basis:132px !important}
+.drink-card img{width:132px;height:168px;border-radius:12px}
+.drink-card .add-slot{right:8px}
+.drink-card .addbtn{min-width:66px}
+
+/* 5 compact */
+.compact{padding:8px var(--pad) 0}
+.compact .item{display:flex;align-items:center;gap:13px;padding:13px 0;border-bottom:1px solid var(--line)}
+.compact .item:last-child{border-bottom:0}
+.compact img{width:56px;height:56px;border-radius:10px;flex:0 0 56px}
+.compact .txt{flex:1;min-width:0}
+.compact .name{font-size:15.5px}
+.compact .desc{font-size:13.5px;margin-top:1px}
+.compact .price{font-size:14.5px}
+.compact .addbtn{min-width:66px;height:36px}
+.compact .stepper{height:36px;min-width:88px}
+.compact .stepper button{height:36px}
+
+/* 7 no-photo */
+.nophoto{padding:8px var(--pad) 0}
+.nophoto .item{display:flex;gap:16px;padding:17px 0;border-bottom:1px solid var(--line)}
+.nophoto .item:last-child{border-bottom:0}
+.nophoto .txt{flex:1;min-width:0}
+.nophoto .side{text-align:right;flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:9px}
+.nophoto .rule{width:26px;height:3px;border-radius:2px;background:var(--green);margin-bottom:9px;opacity:.85}
+
+/* combined shelf */
+.shelf-head{padding:0 var(--pad)}
+.shelf-head .rest{font-size:21px;font-weight:700;letter-spacing:-.01em}
+.shelf-head .meta{color:var(--muted);font-size:14px;margin-top:3px}
+.shelf-sub{padding:22px var(--pad) 0}
+.shelf-sub h4{font-size:18px;margin:0}
+footer{padding:34px var(--pad) 44px;color:var(--muted);font-size:13.5px}
+@media(max-width:350px){
+  :root{--pad:16px}
+  .classic .photo-wrap{flex-basis:104px}.classic img{width:104px;height:104px}
+  .slide .card{flex-basis:218px}.slide img{width:218px;height:140px}
+  .deal-card{flex-basis:248px !important}.deal-card img{width:248px;height:148px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="cartline">
+      <h1>Shelf layouts</h1>
+      <span class="cartcount" id="cartCount" aria-live="polite">Cart · 0</span>
+    </div>
+    <p>Eight ways a section can look. The owner picks one per section — same menu, different shelf. Sample dishes only.</p>
+    <nav class="chips" aria-label="Jump to a layout">
+      <a class="chip" href="#signature">Signature</a>
+      <a class="chip" href="#classic">Classic list</a>
+      <a class="chip" href="#grid">Grid</a>
+      <a class="chip" href="#slide">Slide row</a>
+      <a class="chip" href="#compact">Compact</a>
+      <a class="chip" href="#deals">Deals</a>
+      <a class="chip" href="#nophoto">No photo</a>
+      <a class="chip" href="#drinks">Drink tiles</a>
+      <a class="chip" href="#shelf">Whole shelf</a>
+    </nav>
+  </header>
+
+  <!-- 1 SIGNATURE -->
+  <section class="layout" id="signature">
+    <div class="layout-head">
+      <div class="kicker">Layout 1</div>
+      <h2>Signature card</h2>
+      <p class="bestfor"><strong>Best for:</strong> chef specials and signature mains — one dish gets the whole width and sells itself.</p>
+    </div>
+    <div class="demo">
+      <div class="demo-head"><h3>Chef&rsquo;s signatures</h3><span>2 dishes</span></div>
+      <div style="height:16px"></div>
+      <article class="sig">
+        <div class="photo-wrap">
+          <img src="images/butter-chicken-320.jpg" alt="Butter chicken">
+          <span class="add-slot" data-add></span>
+        </div>
+        <div class="body">
+          <div class="row"><span class="name">Old Delhi Butter Chicken</span><span class="price">$18.99</span></div>
+          <p class="desc">Charred tandoori chicken folded into tomato, butter and cream. The dish people drive across town for.</p>
+          <span class="tag"><span class="dot nonveg"><i></i></span>Non-veg · Most ordered</span>
+          <div class="opt">Choose spice level</div>
+        </div>
+      </article>
+      <article class="sig">
+        <div class="photo-wrap">
+          <img src="images/lamb-320.jpg" alt="Lamb rogan josh">
+          <span class="add-slot" data-add></span>
+        </div>
+        <div class="body">
+          <div class="row"><span class="name">Lamb Rogan Josh</span><span class="price">$21.49</span></div>
+          <p class="desc">Slow-braised lamb in Kashmiri chilli and warm spices, finished with fresh coriander.</p>
+          <span class="tag"><span class="dot nonveg"><i></i></span>Non-veg · Chef&rsquo;s pick</span>
+          <div class="opt">Choose spice level</div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 2 CLASSIC -->
+  <section class="layout" id="classic">
+    <div class="layout-head">
+      <div class="kicker">Layout 2</div>
+      <h2>Classic list</h2>
+      <p class="bestfor"><strong>Best for:</strong> everyday mains and curries — the workhorse. Big photo, room for a real description.</p>
+    </div>
+    <div class="demo">
+      <div class="demo-head"><h3>Curries</h3><span>4 dishes</span></div>
+      <div class="classic" id="classicList"></div>
+    </div>
+  </section>
+
+  <!-- 3 GRID -->
+  <section class="layout" id="grid">
+    <div class="layout-head">
+      <div class="kicker">Layout 3</div>
+      <h2>Two-column grid</h2>
+      <p class="bestfor"><strong>Best for:</strong> appetizers, desserts and long visual sections — more dishes on screen, still clear.</p>
+    </div>
+    <div class="demo">
+      <div class="demo-head"><h3>Starters</h3><span>4 dishes</span></div>
+      <div class="grid" id="gridList"></div>
+    </div>
+  </section>
+
+  <!-- 4 SLIDE -->
+  <section class="layout" id="slide">
+    <div class="layout-head">
+      <div class="kicker">Layout 4</div>
+      <h2>Slide row</h2>
+      <p class="bestfor"><strong>Best for:</strong> recommended, popular and seasonal picks — swipe sideways, the next dish peeks in.</p>
+    </div>
+    <div class="demo">
+      <div class="demo-head"><h3>Recommended for you</h3><span>Swipe</span></div>
+      <div class="slide" id="slideRow" data-slide></div>
+    </div>
+  </section>
+
+  <!-- 5 COMPACT -->
+  <section class="layout" id="compact">
+    <div class="layout-head">
+      <div class="kicker">Layout 5</div>
+      <h2>Compact rows</h2>
+      <p class="bestfor"><strong>Best for:</strong> breads, sides, extras and sauces — small items people add several of, fast.</p>
+    </div>
+    <div class="demo">
+      <div class="demo-head"><h3>Breads &amp; sides</h3><span>5 items</span></div>
+      <div class="compact" id="compactList"></div>
+    </div>
+  </section>
+
+  <!-- 6 DEALS -->
+  <section class="layout" id="deals">
+    <div class="layout-head">
+      <div class="kicker">Layout 6</div>
+      <h2>Deal &amp; bundle card</h2>
+      <p class="bestfor"><strong>Best for:</strong> offers and family bundles — the deal is written under the photo, contents open when tapped.</p>
+    </div>
+    <div class="demo">
+      <div class="demo-head"><h3>Deals</h3><span>Swipe</span></div>
+      <div class="slide" id="dealRow" data-slide></div>
+    </div>
+  </section>
+
+  <!-- 7 NO PHOTO -->
+  <section class="layout" id="nophoto">
+    <div class="layout-head">
+      <div class="kicker">Layout 7</div>
+      <h2>No-photo list</h2>
+      <p class="bestfor"><strong>Best for:</strong> restaurants without good photos yet — clean type, nothing looks broken or empty.</p>
+    </div>
+    <div class="demo">
+      <div class="demo-head"><h3>From the tandoor</h3><span>4 dishes</span></div>
+      <div class="nophoto" id="nophotoList"></div>
+    </div>
+  </section>
+
+  <!-- 8 DRINK TILES -->
+  <section class="layout" id="drinks">
+    <div class="layout-head">
+      <div class="kicker">Layout 8</div>
+      <h2>Drink tiles</h2>
+      <p class="bestfor"><strong>Best for:</strong> drinks in cans and bottles — tall tile, flavour is the choice, add in one tap.</p>
+    </div>
+    <div class="demo">
+      <div class="demo-head"><h3>Drinks</h3><span>Swipe</span></div>
+      <div class="slide" id="drinkRow" data-slide></div>
+    </div>
+  </section>
+
+  <!-- COMBINED SHELF -->
+  <section class="layout" id="shelf">
+    <div class="layout-head">
+      <div class="kicker">Putting it together</div>
+      <h2>One whole shelf</h2>
+      <p class="bestfor">The same layouts mixed the way a real restaurant would: deals slide, mains list, breads compact, drinks slide.</p>
+    </div>
+    <div class="demo">
+      <div class="shelf-head">
+        <div class="rest">Punjabi Kitchen</div>
+        <div class="meta">Open now · Delivery 30–45 min · Pickup 15 min</div>
+      </div>
+      <div class="shelf-sub"><h4>Deals</h4></div>
+      <div class="slide" id="shelfDeals" data-slide></div>
+      <div class="shelf-sub"><h4>Curries</h4></div>
+      <div class="classic" id="shelfMains"></div>
+      <div class="shelf-sub"><h4>Breads &amp; sides</h4></div>
+      <div class="compact" id="shelfBreads"></div>
+      <div class="shelf-sub"><h4>Drinks</h4></div>
+      <div class="slide" id="shelfDrinks" data-slide></div>
+    </div>
+  </section>
+
+  <footer>
+    Preview for layout review only — sample menu, no ordering. Every Add button works so you can feel the tap;
+    the cart count at the top is just for this gallery.
+  </footer>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tagHTML=t=>t?`<span class="tag"><span class="dot ${t==='Veg'?'':'nonveg'}"><i></i></span>${esc(t)}</span>`:'';
+const optHTML=o=>o?`<div class="opt">${esc(o)}</div>`:'';
+
+function classicItem(it){
+  return `<article class="item">
+    <div class="txt"><span class="name">${esc(it.name)}</span>
+      <p class="desc">${esc(it.desc)}</p>${tagHTML(it.tag)}${optHTML(it.opt)}
+      <span class="price">${esc(it.price)}</span></div>
+    <div class="photo-wrap"><img src="images/${it.img}" alt="${esc(it.name)}" loading="lazy">
+      <span class="add-slot" data-add${it.soldout?' data-soldout="1"':''}></span></div>
+  </article>`;
+}
+function gridItem(it){
+  return `<article class="${it.soldout?'is-soldout':''}">
+    <div class="photo-wrap"><img src="images/${it.img}" alt="${esc(it.name)}" loading="lazy">
+      <span class="add-slot" data-add${it.soldout?' data-soldout="1"':''}></span></div>
+    <div class="body"><span class="name">${esc(it.name)}</span>${tagHTML(it.tag)}${optHTML(it.opt)}
+      <span class="price">${esc(it.price)}</span></div>
+  </article>`;
+}
+function slideCard(it){
+  return `<article class="card">
+    <div class="photo-wrap"><img src="images/${it.img}" alt="${esc(it.name)}" loading="lazy">
+      <span class="add-slot" data-add></span></div>
+    <div class="body"><span class="name">${esc(it.name)}</span>${tagHTML(it.tag)}${optHTML(it.opt)}
+      <span class="price">${esc(it.price)}</span></div>
+  </article>`;
+}
+function compactItem(it){
+  return `<article class="item">
+    ${it.img?`<img src="images/${it.img}" alt="${esc(it.name)}" loading="lazy">`:''}
+    <div class="txt"><span class="name">${esc(it.name)}</span>
+      <p class="desc">${esc(it.desc)}</p></div>
+    <span class="price">${esc(it.price)}</span>
+    <span data-add${it.soldout?' data-soldout="1"':''}></span>
+  </article>`;
+}
+function dealCard(d,open){
+  const id='deal-'+Math.random().toString(36).slice(2,8);
+  return `<article class="card deal-card">
+    <div class="photo-wrap"><img src="images/${d.img}" alt="${esc(d.name)}" loading="lazy">
+      <span class="add-slot" data-add></span></div>
+    <div class="body">
+      <span class="offer">${esc(d.offer)}</span>
+      <div class="name">${esc(d.name)}</div>
+      <span class="price">${esc(d.price)}<span class="was">${esc(d.was)}</span></span>
+      <button class="detail-btn" aria-expanded="${open?'true':'false'}" aria-controls="${id}" data-detail>
+        What&rsquo;s inside
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="deal-detail" id="${id}" ${open?'':'hidden'}>
+        <ul>${d.contents.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
+        <p>${esc(d.note)}</p>
+      </div>
+    </div>
+  </article>`;
+}
+function nophotoItem(it){
+  return `<article class="item">
+    <div class="txt"><div class="rule"></div><span class="name">${esc(it.name)}</span>
+      <p class="desc">${esc(it.desc)}</p>${tagHTML(it.tag)}${optHTML(it.opt)}</div>
+    <div class="side"><span class="price">${esc(it.price)}</span>
+      <span data-add${it.soldout?' data-soldout="1"':''}></span></div>
+  </article>`;
+}
+function drinkCard(it){
+  return `<article class="card drink-card">
+    <div class="photo-wrap"><img src="images/${it.img}" alt="${esc(it.name)}" loading="lazy">
+      <span class="add-slot" data-add></span></div>
+    <div class="body"><span class="name">${esc(it.name)}</span>${optHTML(it.opt)}
+      <span class="price">${esc(it.price)}</span></div>
+  </article>`;
+}
+
+const curries=[
+ {name:'Butter Chicken',desc:'Tomato, butter and cream with charred tandoori chicken.',price:'$18.99',img:'butter-chicken-320.jpg',tag:'Non-veg',opt:'Choose spice level'},
+ {name:'Chana Masala',desc:'Chickpeas simmered with onion, tomato and garam masala.',price:'$15.49',img:'chana-320.jpg',tag:'Veg',opt:'Choose spice level'},
+ {name:'Palak Paneer',desc:'Spinach curry with soft paneer and a touch of cream.',price:'$16.99',img:'palak-320.jpg',tag:'Veg'},
+ {name:'Chicken Biryani',desc:'Layered basmati, saffron and chicken, sealed and steamed.',price:'$17.99',img:'biryani-320.jpg',tag:'Non-veg',opt:'Choose spice level'},
+];
+const starters=[
+ {name:'Chicken Tikka',desc:'',price:'$13.99',img:'tikka-320.jpg',tag:'Non-veg'},
+ {name:'Papad & Chutneys',desc:'',price:'$5.49',img:'papad-320.jpg',tag:'Veg'},
+ {name:'Mango Lassi',desc:'',price:'$6.49',img:'mango-lassi-320.jpg',tag:'Veg'},
+ {name:'Cucumber Raita',desc:'',price:'$4.99',img:'raita-320.jpg',tag:'Veg',soldout:true},
+];
+const recommended=[
+ {name:'Butter Chicken',price:'$18.99',img:'butter-chicken-320.jpg',tag:'Non-veg',opt:'Choose spice level'},
+ {name:'Chicken Biryani',price:'$17.99',img:'biryani-320.jpg',tag:'Non-veg',opt:'Choose spice level'},
+ {name:'Lamb Rogan Josh',price:'$21.49',img:'lamb-320.jpg',tag:'Non-veg',opt:'Choose spice level'},
+ {name:'Palak Paneer',price:'$16.99',img:'palak-320.jpg',tag:'Veg'},
+];
+const breads=[
+ {name:'Garlic Naan',desc:'Brushed with garlic butter',price:'$4.49',img:'garlic-naan-320.jpg'},
+ {name:'Plain Naan',desc:'From the tandoor',price:'$3.49',img:'plain-naan-320.jpg'},
+ {name:'Basmati Rice',desc:'Steamed, serves one',price:'$4.99',img:'rice-320.jpg'},
+ {name:'Mint Chutney',desc:'Extra dip',price:'$1.49'},
+ {name:'Extra Raita',desc:'Cooling yogurt dip',price:'$2.49',img:'raita-320.jpg'},
+];
+const deals=[
+ {name:'Family Dinner for Four',offer:'Family bundle · Serves 4',price:'$54.99',was:'$71.96',img:'family-320.jpg',
+  contents:['Butter chicken','Chana masala','4 garlic naan','Large basmati rice','4 pops'],
+  note:'One tap adds the whole bundle. Spice level chosen at checkout.'},
+ {name:'Weekday Lunch Special',offer:'20% off · Until 3 p.m.',price:'$12.79',was:'$15.99',img:'lunch-320.jpg',
+  contents:['Any lunch curry','Naan or rice','One pop'],
+  note:'Weekdays only. Curry chosen when you add it.'},
+ {name:'Naan Night',offer:'Buy 1 get 1 free',price:'$4.49',was:'$8.98',img:'garlic-naan-320.jpg',
+  contents:['2 garlic naan','Mint chutney'],
+  note:'Second naan is free, added automatically.'},
+];
+const tandoor=[
+ {name:'Tandoori Chicken (Half)',desc:'Overnight marinade, roasted in the clay oven, served with mint chutney and onion salad.',price:'$16.99',tag:'Non-veg',opt:'Choose spice level'},
+ {name:'Seekh Kebab',desc:'Hand-minced lamb with ginger, green chilli and coriander, skewered and grilled.',price:'$15.49',tag:'Non-veg'},
+ {name:'Paneer Tikka',desc:'Charred paneer with peppers and onion, dusted with chaat masala.',price:'$14.99',tag:'Veg',opt:'Choose spice level'},
+ {name:'Mixed Grill Platter',desc:'Tikka, kebab and tandoori wings for the table. Serves two to three.',price:'$29.99',tag:'Non-veg'},
+];
+const drinks=[
+ {name:'Pop Can',price:'$1.99',img:'pop-320.jpg',opt:'Choose flavour'},
+ {name:'Mango Lassi',price:'$6.49',img:'mango-lassi-320.jpg'},
+ {name:'Sweet Lassi',price:'$5.99',img:'mango-lassi-320.jpg'},
+ {name:'Masala Chai',price:'$4.49',img:'pop-320.jpg'},
+];
+
+$('#classicList').innerHTML=curries.map(classicItem).join('');
+$('#gridList').innerHTML=starters.map(gridItem).join('');
+$('#slideRow').innerHTML=recommended.map(slideCard).join('');
+$('#compactList').innerHTML=breads.map(compactItem).join('');
+$('#dealRow').innerHTML=deals.map((d,i)=>dealCard(d,i===0)).join('');
+$('#nophotoList').innerHTML=tandoor.map(nophotoItem).join('');
+$('#drinkRow').innerHTML=drinks.map(drinkCard).join('');
+$('#shelfDeals').innerHTML=deals.map((d,i)=>dealCard(d,false)).join('');
+$('#shelfMains').innerHTML=curries.slice(0,3).map(classicItem).join('');
+$('#shelfBreads').innerHTML=breads.slice(0,3).map(compactItem).join('');
+$('#shelfDrinks').innerHTML=drinks.map(drinkCard).join('');
+
+/* Add <-> stepper, one shared cart count for the gallery */
+let cart=0;
+const cartEl=$('#cartCount');
+function paintCart(){cartEl.textContent='Cart · '+cart;}
+function paintSlot(slot){
+  const n=+slot.dataset.qty||0;
+  if(slot.dataset.soldout){slot.innerHTML='<button class="soldout" disabled>Sold out</button>';return;}
+  slot.innerHTML=n===0
+    ? '<button class="addbtn" data-act="add">Add</button>'
+    : `<span class="stepper"><button data-act="minus" aria-label="Remove one">−</button><b>${n}</b><button data-act="plus" aria-label="Add one">+</button></span>`;
+}
+document.querySelectorAll('[data-add]').forEach(paintSlot);
+document.addEventListener('click',e=>{
+  const detail=e.target.closest('[data-detail]');
+  if(detail){
+    const panel=document.getElementById(detail.getAttribute('aria-controls'));
+    const open=detail.getAttribute('aria-expanded')==='true';
+    detail.setAttribute('aria-expanded',String(!open));
+    panel.hidden=open;
+    return;
+  }
+  const btn=e.target.closest('[data-act]');
+  if(!btn)return;
+  const slot=btn.closest('[data-add]');
+  let n=+slot.dataset.qty||0;
+  if(btn.dataset.act==='minus'){n=Math.max(0,n-1);cart=Math.max(0,cart-1);}
+  else{n+=1;cart+=1;}
+  slot.dataset.qty=n;
+  paintSlot(slot);paintCart();
+});
+paintCart();
+</script>
+</body>
+</html>
