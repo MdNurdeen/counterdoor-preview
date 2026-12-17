@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Preview design v5 — Order, Punjabi Kitchen</title>
+<title>Preview design v6 — Order, Punjabi Kitchen</title>
 <meta name="description" content="Order direct from Punjabi Kitchen. Pickup and delivery, same prices as in store.">
 <meta name="theme-color" content="#fafaf9">
 <script src="theme.js"></script>
@@ -25,7 +25,7 @@
 </head>
 <body>
 <a class="skip-link" href="#menuSections">Skip to menu</a>
-<div class="preview-ribbon">PREVIEW DESIGN v5 <span>— audit fixes, not live</span></div>
+<div class="preview-ribbon">PREVIEW DESIGN v6 <span>— not live</span></div>
 
 <header class="site-header">
   <div class="wrap header-inner">
@@ -62,10 +62,14 @@
       <p class="restaurant-meta-line"><span id="restaurantMeta">North Indian &middot; Halifax</span></p>
     </div>
     <div class="fulfilment-toggle" role="group" aria-label="Choose delivery or pickup">
-      <button type="button" aria-pressed="true" data-fulfilment="delivery" class="toggle-btn is-active">Delivery <span class="toggle-time">35&ndash;45 min</span></button>
-      <button type="button" aria-pressed="false" data-fulfilment="pickup" class="toggle-btn">Pickup <span class="toggle-time">20 min</span></button>
+      <button type="button" aria-pressed="true" data-fulfilment="delivery" class="toggle-btn is-active">Delivery <span class="toggle-time" data-fulfilment-time="delivery">35&ndash;45 min</span></button>
+      <button type="button" aria-pressed="false" data-fulfilment="pickup" class="toggle-btn">Pickup <span class="toggle-time" data-fulfilment-time="pickup">20 min</span></button>
     </div>
   </section>
+  <div class="closed-banner" id="closedBanner" role="status" hidden>
+    <strong id="closedBannerTitle">Closed now</strong>
+    <span id="closedBannerText">You can browse the menu, add dishes, and schedule an order for when we open.</span>
+  </div>
 
   <!-- Order again (remembered device) -->
   <section class="order-again" id="orderAgain" hidden>
@@ -135,7 +139,7 @@
       <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
     </div>
     <p class="powered">Ordering powered by CounterDoor &middot; Demo build: sample menu, test code, and test payments &mdash; no real orders yet.</p>
-    <p class="app-version">Preview design v5 — engine 1.15.0 + audit fixes</p>
+    <p class="app-version">Preview design v6 — engine 1.15.0 + audit fixes + closed-hours scheduling</p>
   </section>
 </main>
 
@@ -155,6 +159,7 @@
     <h1>Your order</h1>
   </div>
   <div class="cart-body">
+    <p class="warning-note cart-closed-note" id="cartClosedNote" role="status" hidden></p>
     <div class="empty-state empty-panel cart-empty" id="cartEmpty">
       <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h15l-1.5 9h-12z"/><path d="M6 7L5 3H2"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>
       <p><strong>Your cart is empty.</strong></p>
@@ -232,11 +237,13 @@
             <button type="button" aria-pressed="true" data-when="asap" class="toggle-btn is-active">As soon as possible</button>
             <button type="button" aria-pressed="false" data-when="scheduled" class="toggle-btn">Schedule for later</button>
           </div>
+          <p class="field-note when-note" id="whenNote" role="status"></p>
+          <p class="warning-note lunch-warning" id="lunchWarning" role="status" hidden></p>
         </div>
         <label class="field float-field" id="scheduleField" hidden>
-          <input type="datetime-local" id="scheduleInput" aria-label="Scheduled date and time, up to 3 days ahead">
+          <input type="datetime-local" id="scheduleInput" step="900" aria-label="Scheduled date and time, up to 3 days ahead">
           <span class="float-label" aria-hidden="true">Scheduled date and time</span>
-          <span class="field-hint">Up to 3 days ahead &middot; paid now</span>
+          <span class="field-hint" id="scheduleHint">Up to 3 days ahead &middot; paid now</span>
           <span class="field-error" id="scheduleError" role="alert" hidden></span>
         </label>
       </fieldset>
@@ -354,6 +361,7 @@
     <h1>Your order</h1>
   </div>
   <p class="muted" id="trackingMeta"></p>
+  <p class="scheduled-note" id="trackingScheduled" role="status" hidden></p>
   <div class="panel tracking-recap" id="trackingRecap" hidden></div>
   <ol class="timeline" id="trackingTimeline"></ol>
   <div class="panel tracking-actions">

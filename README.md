@@ -1,11 +1,11 @@
 # Standalone preview app (for home-screen testing)
 
-This folder is the preview design v5 as its OWN site: `index.html` is the
+This folder is the preview design v6 as its OWN site: `index.html` is the
 default page (no .html in the URL) and `manifest.webmanifest` has
 `start_url`/`scope`/`id` = `./`, so Add to Home Screen opens THIS preview
 full-screen — fixing the bug where preview.html inside counterdoor-menu
 pointed at the live site's manifest and the home-screen icon opened live
-v1.15.0. Icons: PNG 192/512 + maskable + apple-touch-icon 180 (iOS ignores
+v1.15.0. v6 (Dec 17): closed-hours scheduling — menu/cart work while closed, checkout preselects Schedule with earliest slot = next opening + prep, ASAP disabled with explanation, Lunch Special judged against the order time — plus clarity rebalance (larger photos/text, looser spacing, full-bleed deal photos, offer label below the photo, no descriptive text on homepage deal cards). Icons: PNG 192/512 + maskable + apple-touch-icon 180 (iOS ignores
 SVG home-screen icons). Preview ribbon kept so Noor can tell it apart.
 Engine logic preserved from v1.15.0 (cart/checkout/verify/security); design layer rebuilt from scratch in v4 after Noor's Dec 17 audit (full-page cart, flush bottom bar, no added popup, compact checkout).
 Intended repo: MdNurdeen/counterdoor-preview ->
@@ -13,7 +13,7 @@ https://mdnurdeen.github.io/counterdoor-preview/
 Test code 123456, test payments only — see below.
 
 ---
-# CounterDoor customer site — Preview design v5 (engine 1.15.0 + audit fixes)
+# CounterDoor customer site — Preview design v6 (engine 1.15.0 + audit fixes + closed-hours scheduling + clarity)
 
 Modern DIGITAL menu redesign, Dec 17 2026 (Noor: not printed-menu inspired; Apple/Uber design as inspiration only, no branding; non-serif; rounded-rectangle buttons, never pill). **Preview only — not live.**
 Live v1.15.0 (`../app/`, mdnurdeen.github.io/counterdoor-menu) is untouched.
@@ -36,7 +36,7 @@ Noor compares side by side and decides before anything replaces live.
   price-rebuild tamper defence, code lockout, remembered verified phone,
   draft persistence, scroll fixes, tap counts: all engine behaviour unchanged.
 - `index.html` — same structure/ids; only preview ribbon, title, version
-  label ("Preview design v5 — audit fixes"), theme switch, theme.js tag.
+  label ("Preview design v6"), theme switch, theme.js tag.
 - `styles.css` — written from scratch; fallback palette = live v1.15.0 colours
   exactly (Dec 17 2026, Noor: embedded ordering copies the restaurant
   site colours, standalone fallback matches v1.15), forest

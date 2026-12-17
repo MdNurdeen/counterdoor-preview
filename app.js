@@ -88,6 +88,7 @@ function spiceOptions() {
 }
 
 /* ---------- state ---------- */
+let scheduleTouched = false;
 const state = {
   fulfilment: "delivery",
   cart: [], // {key, itemId, name, unitCents, qty, detail}
@@ -121,11 +122,119 @@ function lunchAvailable(d) {
   const now = d || new Date(), day = now.getDay();
   return day >= 1 && day <= 5 && now.getHours() >= OPEN_HOUR && now.getHours() < 15;
 }
+/* Closed-hours flow (Noor, Dec 17 ~4 a.m.): closed must never dead-end
+   the customer. Menu stays browsable and dishes stay addable while
+   closed; checkout forces Schedule-for-later with the earliest real
+   slot (next opening + prep). Time-window items (Lunch Special) are
+   judged against the ORDER time (ASAP = now, scheduled = chosen slot),
+   not against the moment of adding — so lunch can be added at night
+   for a weekday-lunch schedule, and is only blocked, with a plain
+   explanation, if the chosen order time is outside its window. */
+function prepMinutes() { return state.fulfilment === "pickup" ? RESTAURANT.pickupMinutes : RESTAURANT.deliveryMinutes[0]; }
+function nextOpening(from) {
+  const now = from || new Date();
+  const open = new Date(now); open.setHours(OPEN_HOUR, 0, 0, 0);
+  if (now < open) return open;
+  open.setDate(open.getDate() + 1); return open;
+}
+function dayLabel(date, now) {
+  const start = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((start(date) - start(now || new Date())) / 864e5);
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  return date.toLocaleDateString("en-CA", { weekday: "long" });
+}
+function timeLabel(date) {
+  return date.toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" })
+    .replace(/\s?a\.m\./i, " a.m.").replace(/\s?p\.m\./i, " p.m.");
+}
+function closedStatusText(now) {
+  const opens = nextOpening(now);
+  return `Closed now \u00b7 Opens ${dayLabel(opens, now)} ${timeLabel(opens)}`;
+}
+function earliestValidSchedule(now) {
+  now = now || new Date();
+  if (!isOpenNow(now)) return new Date(nextOpening(now).getTime() + prepMinutes() * 60000);
+  const soon = new Date(now.getTime() + 30 * 60000);
+  return isOpenNow(soon) ? soon : new Date(nextOpening(soon).getTime() + prepMinutes() * 60000);
+}
+function defaultScheduleSlot(now) {
+  now = now || new Date();
+  if (!isOpenNow(now)) return earliestValidSchedule(now);
+  const slot = new Date(now.getTime() + 45 * 60000);
+  slot.setMinutes(Math.ceil(slot.getMinutes() / 15) * 15, 0, 0);
+  return isOpenNow(slot) ? slot : earliestValidSchedule(now);
+}
+function scheduleDate() {
+  const v = $("scheduleInput") && $("scheduleInput").value;
+  const d = v ? new Date(v) : null;
+  return d && !isNaN(d) ? d : null;
+}
+function effectiveOrderTime() {
+  return state.when === "scheduled" ? (scheduleDate() || defaultScheduleSlot()) : new Date();
+}
+function lunchProblem() {
+  if (!state.cart.some((l) => l.itemId === "lunch")) return "";
+  if (lunchAvailable(effectiveOrderTime())) return "";
+  return state.when === "scheduled"
+    ? "Lunch Special is weekdays until 3 p.m. — pick a weekday lunch time, or remove it from your cart."
+    : "Lunch Special is weekdays until 3 p.m. — schedule it for a weekday lunch, or remove it from your cart.";
+}
+function updateLunchWarning() {
+  const el = $("lunchWarning"); if (!el) return;
+  const msg = lunchProblem();
+  el.hidden = !msg; el.textContent = msg;
+}
+function updateWhenUI() {
+  const open = isOpenNow();
+  const asap = document.querySelector('[data-when="asap"]');
+  if (asap) {
+    asap.disabled = !open;
+    asap.setAttribute("aria-disabled", String(!open));
+    asap.title = open ? "" : closedStatusText();
+  }
+  const note = $("whenNote");
+  if (note) note.textContent = open
+    ? (state.when === "scheduled" ? "Scheduled orders are paid now." : "")
+    : `${closedStatusText()} — as soon as possible is unavailable while we are closed — schedule for later instead. Scheduled orders are paid now.`;
+  const hint = $("scheduleHint");
+  if (hint) hint.textContent =
+    `Earliest ${dayLabel(earliestValidSchedule())} ${timeLabel(earliestValidSchedule())} \u00b7 up to ${RESTAURANT.scheduleMaxDays} days ahead \u00b7 paid now`;
+  updateLunchWarning();
+}
+function refreshOpenState() {
+  const open = isOpenNow();
+  const status = open ? `Open now \u00b7 until ${RESTAURANT.closesAt}` : closedStatusText();
+  const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
+  set("statusText", status);
+  const dot = $("statusDot"); if (dot) dot.classList.toggle("closed", !open);
+  const badge = $("openBadge"); if (badge) badge.classList.toggle("is-closed", !open);
+  const banner = $("closedBanner");
+  if (banner) {
+    banner.hidden = open;
+    if (!open) {
+      set("closedBannerTitle", "Ordering for later is open");
+      set("closedBannerText", `Browse the menu and add dishes now — checkout schedules your order for when we open (${dayLabel(nextOpening())} ${timeLabel(nextOpening())}).`);
+    }
+  }
+  const cartNote = $("cartClosedNote");
+  if (cartNote) {
+    cartNote.hidden = open;
+    if (!open) cartNote.textContent =
+      `${closedStatusText()}. Your cart is saved — checkout will schedule this order for when we open.`;
+  }
+  document.querySelectorAll("[data-fulfilment-time]").forEach((el) => {
+    el.textContent = open
+      ? (el.dataset.fulfilmentTime === "pickup" ? `${RESTAURANT.pickupMinutes} min` : `${RESTAURANT.deliveryMinutes[0]}\u2013${RESTAURANT.deliveryMinutes[1]} min`)
+      : "for later";
+  });
+  if (!open && state.when !== "scheduled") setWhen("scheduled");
+  else updateWhenUI();
+}
 function itemUnavailable(item) {
-  if (item.soldOut) return "soldout";
-  if (!isOpenNow()) return "closed";
-  if (item.id === "lunch" && !lunchAvailable()) return "lunch";
-  return "";
+  /* Only sold-out blocks adding. Closed / lunch-window are order-time
+     rules enforced at checkout (see lunchProblem + setWhen). */
+  return item.soldOut ? "soldout" : "";
 }
 
 /* ---------- menu rendering ---------- */
@@ -206,8 +315,6 @@ function itemQty(itemId) {
 function addControl(item) {
   const un = itemUnavailable(item);
   if (un === "soldout") return `<button type="button" class="add-button" data-add="${esc(item.id)}" disabled aria-label="${esc(item.name)} is sold out"><span>Sold out</span></button>`;
-  if (un === "closed") return `<button type="button" class="add-button" data-add="${esc(item.id)}" disabled aria-label="Restaurant is closed"><span>Closed</span></button>`;
-  if (un === "lunch") return `<button type="button" class="add-button" data-add="${esc(item.id)}" disabled aria-label="Lunch Special is weekdays until 3 p.m."><span>Until 3 p.m.</span></button>`;
   const qty = itemQty(item.id);
   if (qty > 0) return `<span class="row-stepper" role="group" aria-label="${esc(item.name)} quantity in cart">
       <button type="button" data-row-dec="${item.id}" aria-label="Remove one ${esc(item.name)}">&minus;</button>
@@ -240,7 +347,7 @@ function itemCard(item, eager) {
     </div>
     <div class="item-side">
       ${item.dealLabel && !item.soldOut ? `<span class="deal-label">${esc(item.dealLabel)}</span>` : ""}
-      <div class="item-photo"><img src="${esc(item.image.replace(/\.jpg$/, "-320.jpg"))}" srcset="${esc(item.image.replace(/\.jpg$/, "-320.jpg"))} 320w, ${esc(item.image)} 480w" sizes="160px" alt="${esc(item.name)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="320" height="240"></div>
+      <div class="item-photo"><img src="${esc(eager ? item.image : item.image.replace(/\.jpg$/, "-320.jpg"))}" srcset="${esc(item.image.replace(/\.jpg$/, "-320.jpg"))} 320w, ${esc(item.image)} 480w" sizes="${eager ? "(max-width:480px) 74vw, 264px" : "112px"}" alt="${esc(item.name)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="480" height="360"></div>
       <div class="add-wrap" data-add-wrap="${esc(item.id)}">${addControl(item)}</div>
     </div>
   </article>`;
@@ -451,6 +558,7 @@ function renderCart() {
   $("sumTip").textContent = money(t.tip);
   $("sumTotal").textContent = money(t.total);
   updatePlaceOrderButton();
+  updateLunchWarning();
   renderAddControls();
   saveCart();
 }
@@ -488,15 +596,13 @@ function closeItemModal() {
 function openItem(item) {
   const un = itemUnavailable(item);
   if (un === "soldout") { showToast(`${item.name} is sold out today — the rest of the menu is available.`); announce(`${item.name} is sold out today.`); return; }
-  if (un === "closed") { showToast(`Closed right now — opens ${RESTAURANT.opensAt}. You can browse the menu meanwhile, or schedule an order.`); announce(`Closed right now, opens ${RESTAURANT.opensAt}.`); return; }
-  if (un === "lunch") { showToast("Lunch Special is weekdays until 3 p.m."); announce("Lunch Special is weekdays until 3 p.m."); return; }
   if (!item.options || item.options.length === 0) { addLine(item, 1, "", item.priceCents); return; }
   modalItem = item; modalQty = 1;
   modalReturnToCart = state.view === "cart";
   $("itemModalTitle").textContent = item.name;
   $("qtyValue").textContent = "1";
   $("itemModalBody").innerHTML =
-    `<img class="modal-photo" src="${esc(item.image)}" alt="${esc(item.name)}" width="640" height="480"><p class="muted" id="itemModalDesc">${esc(item.desc)}</p>` + item.options.map((group) => `
+    `<img class="modal-photo" src="${esc(item.image)}" alt="${esc(item.name)}" width="480" height="360"><p class="muted" id="itemModalDesc">${esc(item.desc)}</p>${item.dealLabel ? `<p class="modal-deal-line">${esc(item.dealLabel)}${item.meta ? " \u00b7 " + esc(item.meta) : ""}</p>` : ""}` + item.options.map((group) => `
     <fieldset class="option-group" data-group="${esc(group.id)}">
       <legend>${esc(group.label)}${group.required ? "" : " (optional)"}</legend>
       ${group.choices.map((c, idx) => `
@@ -560,6 +666,7 @@ function showView(name, opts) {
   document.body.classList.toggle("has-bottom-bar",
     (name === "menu" && cartTotals().count > 0) ||
     (name === "cart" && cartTotals().count > 0) || name === "checkout");
+  refreshOpenState();
   renderCart();
   /* Instant, not smooth: restoring a place must not animate past it. */
   if (name === "menu" && !opts.top) window.scrollTo({ top: menuScrollY, behavior: "instant" });
@@ -589,6 +696,7 @@ function setFulfilment(value) {
   $("deliveryPanel").hidden = value !== "delivery";
   $("tipPanel").hidden = value !== "delivery";
   renumberSteps();
+  if (state.when === "scheduled") setWhen("scheduled");
   renderCart();
 }
 
@@ -1032,7 +1140,14 @@ $("checkoutButton").addEventListener("click", () => {
 $("backToMenu").addEventListener("click", goBack);
 document.querySelectorAll('input[name="fulfilment"]').forEach((r) =>
   r.addEventListener("change", () => setFulfilment(r.value)));
+function fmtLocalInput(d) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 function setWhen(value) {
+  /* Closed: ASAP is not a real choice — land on Schedule, preselected,
+     with the earliest slot (next opening + prep) already filled in. */
+  if (value === "asap" && !isOpenNow()) value = "scheduled";
   state.when = value;
   document.querySelectorAll("[data-when]").forEach((b) => {
     const active = b.dataset.when === value;
@@ -1042,20 +1157,18 @@ function setWhen(value) {
   $("scheduleField").hidden = value !== "scheduled";
   if (value === "scheduled") {
     const input = $("scheduleInput");
-    const fmt = (d) => { const pad = (n) => String(n).padStart(2, "0");
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-    const now = new Date(), max = new Date(Date.now() + RESTAURANT.scheduleMaxDays * 864e5);
-    input.min = fmt(now); input.max = fmt(max);
-    /* Prefill a sensible slot (45 min out, rounded up to :00/:15/:30/:45)
-       so most people never open the picker at all. */
-    syncFloatLabels();
-    if (!input.value || new Date(input.value) < now) {
-      const slot = new Date(Date.now() + 45 * 60000);
-      slot.setMinutes(Math.ceil(slot.getMinutes() / 15) * 15, 0, 0);
-      input.value = fmt(slot);
-    }
+    const now = new Date(), max = new Date(now.getTime() + RESTAURANT.scheduleMaxDays * 864e5);
+    const earliest = earliestValidSchedule(now);
+    input.min = fmtLocalInput(earliest); input.max = fmtLocalInput(max);
+    const current = scheduleDate();
+    /* Untouched default follows fulfilment (pickup 11:20 vs delivery
+       11:35); once the customer picks a time themselves, keep it. */
+    if (!scheduleTouched || !current || current < earliest || current > max || !isOpenNow(current))
+      input.value = fmtLocalInput(defaultScheduleSlot(now));
+    setFieldError(input, $("scheduleError"), scheduleProblem());
     syncFloatLabels();
   }
+  updateWhenUI();
 }
 document.querySelectorAll("[data-when]").forEach((b) =>
   b.addEventListener("click", () => setWhen(b.dataset.when)));
@@ -1065,18 +1178,27 @@ function scheduleProblem() {
   const when = new Date(v), now = new Date();
   if (isNaN(when)) return "Pick a date and time for your order.";
   if (when < now) return "That time has already passed — pick a later time.";
+  if (!isOpenNow(now) && when < earliestValidSchedule(now)) {
+    const e = earliestValidSchedule(now);
+    return `Earliest is ${dayLabel(e, now)} ${timeLabel(e)} — we open ${dayLabel(nextOpening(now), now)} ${timeLabel(nextOpening(now))} and need prep time.`;
+  }
   if (when < new Date(now.getTime() + 30 * 60000))
     return "Give us at least 30 minutes — pick a time a little later, or choose As soon as possible.";
   if (when > new Date(now.getTime() + RESTAURANT.scheduleMaxDays * 864e5))
     return `We take scheduled orders up to ${RESTAURANT.scheduleMaxDays} days ahead — pick a sooner time.`;
   if (!isOpenNow(when))
     return `We are closed at that time (open ${RESTAURANT.hoursToday}) — pick a time while we are open.`;
+  if (state.cart.some((l) => l.itemId === "lunch") && !lunchAvailable(when))
+    return "Lunch Special is weekdays until 3 p.m. — pick a weekday lunch time, or remove it from your cart.";
   return "";
 }
-$("scheduleInput").addEventListener("input", () =>
-  setFieldError($("scheduleInput"), $("scheduleError"), scheduleProblem()));
-$("scheduleInput").addEventListener("change", () =>
-  setFieldError($("scheduleInput"), $("scheduleError"), scheduleProblem()));
+const onScheduleInput = () => {
+  scheduleTouched = true;
+  setFieldError($("scheduleInput"), $("scheduleError"), scheduleProblem());
+  updateLunchWarning();
+};
+$("scheduleInput").addEventListener("input", onScheduleInput);
+$("scheduleInput").addEventListener("change", onScheduleInput);
 $("sendCodeButton").addEventListener("click", sendCode);
 $("phoneInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendCode(); } });
 $("codeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); verifyCode(); } });
@@ -1151,6 +1273,11 @@ function validateCheckout() {
   }
   if (state.when === "scheduled")
     check($("scheduleInput"), $("scheduleError"), scheduleProblem());
+  else if (lunchProblem()) {
+    updateLunchWarning();
+    ok = false;
+    if (!firstBad) firstBad = document.querySelector('[data-when="scheduled"]');
+  }
   if (firstBad) { firstBad.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); setTimeout(() => firstBad.focus({ preventScroll: true }), 350); }
   return ok;
 }
@@ -1201,7 +1328,9 @@ $("placeOrderButton").addEventListener("click", () => {
     return;
   }
   if (!isOpenNow() && state.when !== "scheduled") {
-    setPlaceNote(`Closed right now — opens ${RESTAURANT.opensAt}. Schedule your order for later, or call us.`, "warning");
+    setWhen("scheduled");
+    setPlaceNote(`${closedStatusText()} — your order is set to schedule for ${dayLabel(scheduleDate())} ${timeLabel(scheduleDate())}. Check the time above, then place the order.`, "warning");
+    $("scheduleInput").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
     return;
   }
   if (!validateCardIfUsed(true)) {
@@ -1222,10 +1351,7 @@ $("placeOrderButton").addEventListener("click", () => {
       lines: state.cart.map((l) => ({ itemId: l.itemId, qty: l.qty, detail: l.detail, unitCents: l.unitCents })),
     }));
   } catch (e) { /* remembered device is optional */ }
-  const schedNote = state.when === "scheduled" && $("scheduleInput").value
-    ? " · Scheduled for " + new Date($("scheduleInput").value).toLocaleString("en-CA",
-        { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
-    : "";
+  const schedNote = ""; /* scheduled detail lives in the banner below */
   placingOrder = true;
   state.orderPlaced = true;
   trackingStep = 1;
@@ -1239,6 +1365,13 @@ $("placeOrderButton").addEventListener("click", () => {
   $("messageBox").hidden = true;
   $("trackingMeta").textContent =
     `Test order #${1000 + Math.floor(Math.random() * 9000)} — no payment taken · ${state.fulfilment === "delivery" ? "Delivery" : "Pickup"}${schedNote}`;
+  const schedBanner = $("trackingScheduled");
+  if (schedBanner) {
+    const when = state.when === "scheduled" ? scheduleDate() : null;
+    schedBanner.hidden = !when;
+    if (when) schedBanner.textContent =
+      `Scheduled for ${when.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })} at ${timeLabel(when)} (${dayLabel(when)}). Paid now in the live version — test mode, no payment taken. We start preparing so it is ready for that time.`;
+  }
   $("trackingStatus").textContent = "";
   const recap = $("trackingRecap");
   recap.hidden = false;
@@ -1707,10 +1840,7 @@ function fillRestaurantInfo() {
   const dir = $("directionsLink");
   if (dir) dir.href = "https://www.google.com/maps/search/?api=1&query=" +
     encodeURIComponent(RESTAURANT.name + " " + RESTAURANT.address);
-  const open = isOpenNow();
-  set("statusText", open ? `Open now · until ${RESTAURANT.closesAt}` : `Closed · opens ${RESTAURANT.opensAt}`);
-  const dot = $("statusDot"); if (dot) dot.classList.toggle("closed", !open);
-  const badge = $("openBadge"); if (badge) badge.classList.toggle("is-closed", !open);
+  refreshOpenState();
 }
 
 /* ---------- init ---------- */
@@ -1718,9 +1848,6 @@ function init() {
   $("restaurantName").textContent = RESTAURANT.name;
   $("restaurantTitle").textContent = RESTAURANT.name;
   $("restaurantMeta").textContent = `${RESTAURANT.cuisine} · ${RESTAURANT.city}`;
-  $("statusText").textContent = isOpenNow() ? "Open now" : `Closed · opens ${RESTAURANT.opensAt}`;
-  $("statusDot").classList.toggle("closed", !isOpenNow());
-  $("openBadge").classList.toggle("is-closed", !isOpenNow());
   fillRestaurantInfo();
   restoreCart();
   loadCodeGuard();
@@ -1757,6 +1884,8 @@ function init() {
     }, { threshold: 0.35 }).observe(placeBlock);
   }
   setFulfilment(state.fulfilment || "delivery");
+  refreshOpenState();
+  setInterval(refreshOpenState, 60000);
   updateOnlineBanner();
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   history.replaceState({ view: "menu" }, "");
