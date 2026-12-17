@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Preview design v7 — Order, Punjabi Kitchen</title>
+<title>Preview design v3 restored — Order, Punjabi Kitchen</title>
 <meta name="description" content="Order direct from Punjabi Kitchen. Pickup and delivery, same prices as in store.">
 <meta name="theme-color" content="#fafaf9">
 <script src="theme.js"></script>
@@ -25,7 +25,7 @@
 </head>
 <body>
 <a class="skip-link" href="#menuSections">Skip to menu</a>
-<div class="preview-ribbon">PREVIEW DESIGN v7 <span>— not live</span></div>
+<div class="preview-ribbon">PREVIEW DESIGN v3 restored <span>— glitches fixed, not live</span></div>
 
 <header class="site-header">
   <div class="wrap header-inner">
@@ -135,7 +135,7 @@
       <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
     </div>
     <p class="powered">Ordering powered by CounterDoor &middot; Demo build: sample menu, test code, and test payments &mdash; no real orders yet.</p>
-    <p class="app-version">Preview design v7 — engine 1.15.0 + audit fixes + closed-hours scheduling</p>
+    <p class="app-version">Preview design v3 restored — glitches fixed, not live</p>
   </section>
 </main>
 
@@ -147,13 +147,7 @@
 
 <!-- Cart: full-screen page, not a sidebar (Noor, Dec 17) -->
 <section class="cart-view wrap" id="cartView" hidden aria-label="Your cart">
-  <div class="page-head">
-    <button type="button" class="text-button back-link" id="closeCart">
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-      Back
-    </button>
-    <h1>Your order</h1>
-  </div>
+  <div class="page-head"><h1>Your order</h1></div>
   <div class="cart-body">
     <p class="warning-note cart-closed-note" id="cartClosedNote" role="status" hidden></p>
     <div class="empty-state empty-panel cart-empty" id="cartEmpty">
@@ -173,9 +167,8 @@
     <div class="totals" id="cartTotals" hidden>
       <div class="total-row"><span>Subtotal</span><span id="subtotalValue">$0.00</span></div>
       <div class="total-row" id="deliveryFeeRow"><span id="deliveryFeeLabel">Delivery fee</span><span id="deliveryFeeValue">$0.00</span></div>
-      <div class="total-row"><span>Tax (15% HST)</span><span id="taxValue">$0.00</span></div>
       <div class="total-row" id="tipRow"><span>Driver tip</span><span id="tipValue">$0.00</span></div>
-      <div class="total-row total-grand"><span id="grandTotalLabel">Total</span><span id="grandTotalValue">$0.00</span></div>
+      <div class="total-row total-grand"><span id="grandTotalLabel">Items total</span><span id="grandTotalValue">$0.00</span></div>
       <div class="minimum-progress" id="minimumProgress" hidden>
         <div class="minimum-progress-track"><div class="minimum-progress-fill" id="minimumProgressFill"></div></div>
       </div>
@@ -185,7 +178,7 @@
   </div>
   <div class="cart-foot" id="cartFoot">
     <p class="warning-note" id="cartFootWarning" role="status" hidden></p>
-    <button type="button" class="btn btn-primary btn-block" id="checkoutButton">Go to checkout</button>
+    <div class="cart-foot-row"><button type="button" class="btn btn-secondary" id="closeCart">Back to menu</button><button type="button" class="btn btn-primary" id="checkoutButton">Checkout</button></div>
   </div>
 </section>
 
@@ -223,7 +216,7 @@
   <div class="checkout-grid">
     <div class="checkout-main">
       <fieldset class="panel">
-        <legend><span class="step-num" aria-hidden="true"></span>Delivery or pickup?</legend>
+        <legend>Delivery or pickup?</legend>
         <div class="choice-row">
           <label class="choice"><input type="radio" name="fulfilment" value="delivery" checked> Delivery</label>
           <label class="choice"><input type="radio" name="fulfilment" value="pickup"> Pickup</label>
@@ -245,7 +238,7 @@
       </fieldset>
 
       <fieldset class="panel" id="deliveryPanel">
-        <legend><span class="step-num" aria-hidden="true"></span>Where should we deliver?</legend>
+        <legend>Where should we deliver?</legend>
         <div class="field float-field address-field">
           <div class="address-wrap">
             <input type="text" id="addressInput" maxlength="160" autocomplete="street-address" placeholder="Street address &mdash; start typing"
@@ -272,7 +265,7 @@
       </fieldset>
 
       <fieldset class="panel">
-        <legend><span class="step-num" aria-hidden="true"></span>Your name and phone</legend>
+        <legend>Your name and phone</legend>
         <p class="saved-note" id="savedDetailsNote" hidden>Saved from your last order on this device. Check it is still right.</p>
         <label class="field float-field"><input type="text" id="nameInput" maxlength="80" autocomplete="name" placeholder="Your name" aria-label="Your name"><span class="float-label" aria-hidden="true">Name</span><span class="field-error" id="nameError" role="alert" hidden></span></label>
         <label class="field float-field"><input type="tel" id="phoneInput" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="Mobile &mdash; (902) 555-0100" aria-label="Mobile number"><span class="float-label" aria-hidden="true">Mobile number</span><span class="field-error" id="phoneError" role="alert" hidden></span></label>
@@ -288,7 +281,7 @@
       </fieldset>
 
       <fieldset class="panel" id="tipPanel">
-        <legend><span class="step-num" aria-hidden="true"></span>Tip for your driver</legend>
+        <legend>Tip for your driver</legend>
         <div class="tip-row" id="tipButtons">
           <button type="button" class="tip-btn is-active" data-tip="0" aria-pressed="true">No tip</button>
           <button type="button" class="tip-btn" data-tip="10" aria-pressed="false">10%</button>
@@ -313,7 +306,7 @@
     </aside>
 
     <fieldset class="panel payment-panel">
-      <legend><span class="step-num" aria-hidden="true"></span>Payment</legend>
+      <legend>Payment</legend>
       <!-- Stripe seam: wallet buttons + card fields are hosted by Stripe
            Elements in production. Card numbers never touch our code/servers.
            Test build: fields validate format only, nothing is stored or sent. -->

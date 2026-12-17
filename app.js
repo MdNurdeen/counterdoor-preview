@@ -332,14 +332,7 @@ document.addEventListener("input", (e) => {
 document.addEventListener("focusout", () => syncFloatLabels());
 /* Checkout step numbers follow the visible panels (pickup hides
    delivery + tip, so numbers never skip). Summary is not a step. */
-function renumberSteps() {
-  const panels = [...document.querySelectorAll(".checkout-main > fieldset, .payment-panel")]
-    .filter((el) => !el.hidden);
-  panels.forEach((el, i) => {
-    const num = el.querySelector(".step-num");
-    if (num) num.textContent = i + 1;
-  });
-}
+function renumberSteps() { /* Noor: no numbered decoration — cards complete one by one */ }
 function highlight(text) {
   const tokens = state.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!tokens.length) return esc(text);
@@ -509,7 +502,7 @@ function renderCart() {
   document.body.classList.toggle("has-bottom-bar", (t.count > 0 && state.view === "menu") || (state.view === "cart" && t.count > 0) || state.view === "checkout");
   $("cartFoot").hidden = t.count === 0;
   $("cartBarLabel").textContent = `View cart · ${t.count} item${t.count === 1 ? "" : "s"}`;
-  $("cartBarTotal").textContent = money(t.total) + (state.fulfilment === "delivery" && !t.deliveryFeeKnown ? " + delivery" : "");
+  $("cartBarTotal").textContent = money(t.subtotal);
   $("cartEmpty").hidden = t.count > 0;
   $("cartTotals").hidden = t.count === 0;
   const belowMinEarly = state.fulfilment === "delivery" && t.subtotal > 0 &&
@@ -545,15 +538,12 @@ function renderCart() {
   $("deliveryFeeValue").textContent = t.deliveryFeeKnown ? money(t.deliveryFee) : state.deliveryOutsideArea ? "Outside delivery area" : "By distance at checkout";
   const feeNote = $("deliveryFeeNote");
   if (feeNote) feeNote.textContent = state.fulfilment === "delivery" && !t.deliveryFeeKnown && t.count > 0
-    ? `Delivery fee is based on distance (${money(RESTAURANT.deliveryBaseFeeCents)} for the first ${RESTAURANT.deliveryIncludedKm} km, then ${money(RESTAURANT.deliveryPerKmCents)}/km) and is added once you enter your address at checkout. Total above does not include the fee or the tax on it yet.`
+    ? `Delivery fee is based on distance (${money(RESTAURANT.deliveryBaseFeeCents)} for the first ${RESTAURANT.deliveryIncludedKm} km, then ${money(RESTAURANT.deliveryPerKmCents)}/km) and is added once you enter your address at checkout. Tax is calculated at checkout, after your address.`
     : "";
-  $("taxValue").textContent = money(t.tax);
   $("tipRow").hidden = state.fulfilment !== "delivery" || t.tip === 0;
   $("tipValue").textContent = money(t.tip);
-  $("grandTotalValue").textContent = money(t.total);
-  const gtl = $("grandTotalLabel");
-  if (gtl) gtl.textContent = state.fulfilment === "delivery" && !t.deliveryFeeKnown
-    ? "Total before delivery fee" : "Total";
+  $("grandTotalValue").textContent = money(t.subtotal);
+  const gtl = $("grandTotalLabel"); if (gtl) gtl.textContent = "Items total";
 
   const belowMin = state.fulfilment === "delivery" && t.subtotal > 0 &&
     t.subtotal < RESTAURANT.minimumDeliveryCents;
@@ -1319,7 +1309,7 @@ function validateCheckout() {
     ok = false;
     if (!firstBad) firstBad = document.querySelector('[data-when="scheduled"]');
   }
-  if (firstBad) { firstBad.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); setTimeout(() => firstBad.focus({ preventScroll: true }), 350); }
+  if (firstBad) { if (window.__openCheckoutCard) window.__openCheckoutCard(firstBad); firstBad.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); setTimeout(() => firstBad.focus({ preventScroll: true }), 350); }
   return ok;
 }
 [["nameInput","nameError"],["addressInput","addressError"]].forEach(([id, errId]) =>
@@ -1784,7 +1774,7 @@ $("cardCvcInput").addEventListener("input", (e) => {
   const brand = cardBrand(cardDigits("cardNumberInput"));
   const want = brand ? brand.cvc : 3;
   if (e.target.value.length === want) checkCardField("cardCvcInput", "placeOrderButton");
-  else if (e.target.value.length > want) checkCardField("cardCvcInput");
+  else if (e.target.value.length >= 2) checkCardField("cardCvcInput");
 });
 CARD_FIELDS.forEach(([id]) => $(id).addEventListener("blur", () => {
   if (cardDigits(id)) checkCardField(id);
@@ -2004,4 +1994,63 @@ $("backToMenuButton").addEventListener("click", () => { menuScrollY = 0; showVie
   };
   wire(document.querySelector(".modal-head"), "y", closeItemModal);
   
+})();
+
+/* Checkout cards completed one by one (Noor, Dec 17): one card open,
+   finished cards collapse to a summary with Edit, payment last.
+   No numbered decoration. */
+(function checkoutCards(){
+  const panels=[...document.querySelectorAll(".checkout-main > fieldset, .payment-panel")];
+  if(!panels.length) return;
+  const summaries=[
+    ()=> (state.fulfilment==="delivery"?"Delivery":"Pickup")+" · "+(state.when==="scheduled"?"Scheduled":"As soon as possible"),
+    ()=> $("addressInput").value.trim()||"Delivery address",
+    ()=> [$("nameInput").value.trim(),$("phoneInput").value.trim()].filter(Boolean).join(" · ")||"Name and phone",
+    ()=> state.tipPercent? state.tipPercent+"% tip":"No tip",
+    ()=> "Payment"
+  ];
+  panels.forEach((p,i)=>{
+    const legend=p.querySelector("legend");
+    const sum=document.createElement("span"); sum.className="card-summary"; legend.appendChild(sum);
+    const edit=document.createElement("button"); edit.type="button"; edit.className="text-button card-edit"; edit.textContent="Edit";
+    edit.addEventListener("click",()=>open(i,true)); legend.appendChild(edit);
+    if(i<panels.length-1){
+      const row=document.createElement("div"); row.className="card-continue-row";
+      const btn=document.createElement("button"); btn.type="button"; btn.className="btn btn-primary card-continue"; btn.textContent="Continue";
+      btn.addEventListener("click",()=>{ if(validatePanel(i)) open(nextVisible(i),true); });
+      row.appendChild(btn); p.appendChild(row);
+    }
+    p._summary=sum; p._summaryFn=summaries[i]||(()=> "");
+  });
+  function visible(){ return panels.filter(p=>!p.hidden); }
+  function nextVisible(i){ const v=visible(); const idx=v.indexOf(panels[i]); return panels.indexOf(v[Math.min(idx+1,v.length-1)]); }
+  function open(i,scroll){
+    panels.forEach((p,j)=>{
+      const isOpen=j===i;
+      p.classList.toggle("is-collapsed",!isOpen);
+      p.classList.toggle("is-done",j<i);
+      if(p._summary) p._summary.textContent=(!isOpen&&j<i)?p._summaryFn():"";
+    });
+    if(scroll) panels[i].scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+  }
+  function validatePanel(i){
+    if(i===0 && state.when==="scheduled"){ const msg=scheduleProblem();
+      setFieldError($("scheduleInput"),$("scheduleError"),msg); return !msg; }
+    if(i===1 && state.fulfilment==="delivery"){
+      let ok=true;
+      if(!$("addressInput").value.trim()){ setFieldError($("addressInput"),$("addressError"),"Add your delivery address, or switch to pickup."); ok=false; }
+      const postal=$("postalInput").value.trim().toUpperCase(); $("postalInput").value=postal;
+      if(!/^[A-Z]\d[A-Z][ -]?\d[A-Z]\d$/.test(postal)){ setFieldError($("postalInput"),$("postalError"),"Add your postal code so we can check the delivery area. Example: B3K 1A1."); ok=false; }
+      return ok;
+    }
+    if(i===2){
+      let ok=true;
+      if(!$("nameInput").value.trim()){ setFieldError($("nameInput"),$("nameError"),"Add your name so the restaurant knows whose order it is."); ok=false; }
+      if(phoneDigits().length!==10){ setFieldError($("phoneInput"),$("phoneError"),"That number does not look right. Example: (902) 555-0100."); ok=false; }
+      return ok;
+    }
+    return true;
+  }
+  window.__openCheckoutCard=(el)=>{ const i=panels.findIndex(p=>p.contains(el)); if(i>=0) open(i,false); };
+  open(0,false);
 })();
