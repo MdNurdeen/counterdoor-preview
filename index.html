@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Preview design v6 — Order, Punjabi Kitchen</title>
+<title>Preview design v7 — Order, Punjabi Kitchen</title>
 <meta name="description" content="Order direct from Punjabi Kitchen. Pickup and delivery, same prices as in store.">
 <meta name="theme-color" content="#fafaf9">
 <script src="theme.js"></script>
@@ -25,7 +25,7 @@
 </head>
 <body>
 <a class="skip-link" href="#menuSections">Skip to menu</a>
-<div class="preview-ribbon">PREVIEW DESIGN v6 <span>— not live</span></div>
+<div class="preview-ribbon">PREVIEW DESIGN v7 <span>— not live</span></div>
 
 <header class="site-header">
   <div class="wrap header-inner">
@@ -66,10 +66,6 @@
       <button type="button" aria-pressed="false" data-fulfilment="pickup" class="toggle-btn">Pickup <span class="toggle-time" data-fulfilment-time="pickup">20 min</span></button>
     </div>
   </section>
-  <div class="closed-banner" id="closedBanner" role="status" hidden>
-    <strong id="closedBannerTitle">Closed now</strong>
-    <span id="closedBannerText">You can browse the menu, add dishes, and schedule an order for when we open.</span>
-  </div>
 
   <!-- Order again (remembered device) -->
   <section class="order-again" id="orderAgain" hidden>
@@ -139,7 +135,7 @@
       <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
     </div>
     <p class="powered">Ordering powered by CounterDoor &middot; Demo build: sample menu, test code, and test payments &mdash; no real orders yet.</p>
-    <p class="app-version">Preview design v6 — engine 1.15.0 + audit fixes + closed-hours scheduling</p>
+    <p class="app-version">Preview design v7 — engine 1.15.0 + audit fixes + closed-hours scheduling</p>
   </section>
 </main>
 
@@ -241,7 +237,7 @@
           <p class="warning-note lunch-warning" id="lunchWarning" role="status" hidden></p>
         </div>
         <label class="field float-field" id="scheduleField" hidden>
-          <input type="datetime-local" id="scheduleInput" step="900" aria-label="Scheduled date and time, up to 3 days ahead">
+          <select id="scheduleInput" aria-label="Scheduled date and time — only available times are shown"></select>
           <span class="float-label" aria-hidden="true">Scheduled date and time</span>
           <span class="field-hint" id="scheduleHint">Up to 3 days ahead &middot; paid now</span>
           <span class="field-error" id="scheduleError" role="alert" hidden></span>

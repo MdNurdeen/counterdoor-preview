@@ -1,4 +1,4 @@
-/* CounterDoor customer ordering — Preview design v6.
+/* CounterDoor customer ordering — Preview design v7.
    Design layer written fresh (Noor, Dec 17 2026): one coherent system,
    appealing enough to sell in a demo — UI appeal is the selling point.
    Engine/behaviour unchanged; this file only dresses the same hooks.
@@ -164,12 +164,8 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 .status-dot.closed{background:var(--amber-ink)}
 .restaurant-meta-line{color:var(--ink-2);font-size:var(--t-desc);margin-top:3px}
 
-/* closed state: clear, honest, never a dead end */
-.closed-banner{margin-top:var(--s3);background:var(--amber-bg);
-  border:1px solid var(--amber-line);border-radius:var(--r-card);
-  padding:13px 15px;color:var(--amber-ink);font-size:15px;line-height:1.45;
-  display:grid;gap:2px}
-.closed-banner strong{font-size:var(--t-body)}
+/* closed state: compact identity badge only — no standalone banner
+   repeating what the customer knows / sees at time selection (Noor). */
 .cart-closed-note{margin:0 0 var(--s3)}
 
 /* order again */
@@ -229,10 +225,14 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 .item-price{margin-top:auto;padding-top:var(--s2);font-weight:700;
   font-size:16.5px;font-variant-numeric:tabular-nums}
 .item-side{flex:none;width:112px;display:flex;flex-direction:column;
-  gap:9px;align-items:flex-end}
+  gap:0;align-items:flex-end}
 .item-photo{flex:none}
 .item-photo img{width:112px;height:112px;object-fit:cover;border-radius:14px}
-.add-wrap{display:flex;justify-content:flex-end;margin:0}
+/* Preferred pattern (Noor, asked for earlier — never regress): Add sits
+   half over the image, half over the card, straddling the photo's bottom
+   edge. Stepper occupies the exact same box, so no layout jump. */
+.add-wrap{display:flex;justify-content:flex-end;margin:-23px 0 0;position:relative;z-index:2}
+.add-wrap .add-button,.add-wrap .row-stepper{box-shadow:0 2px 10px rgba(28,25,23,.18)}
 .item-side .add-button{width:112px}
 .item-side .row-stepper{width:100%;justify-content:space-between}
 
@@ -250,8 +250,13 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
   font-variant-numeric:tabular-nums}
 
 /* ---------- deals: appealing cards, photo clean ---------- */
+/* Rail shares the page gutter: negative margin lets cards scroll to the
+   screen edge, padding + scroll-padding keep first/last card aligned
+   with the heading. scroll-padding is REQUIRED — snap ignores padding
+   alone and snapped card 1 flush to x=0 in v6 (regression). */
 .menu-grid.deals-row{display:flex;overflow-x:auto;scrollbar-width:none;gap:10px;
   padding:1px var(--gutter) var(--s1);margin:0 calc(-1 * var(--gutter));
+  scroll-padding-inline:var(--gutter);
   touch-action:pan-x pan-y;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
 .menu-grid.deals-row::-webkit-scrollbar{display:none}
 .deals-row .menu-item{flex:0 0 min(272px,76vw);scroll-snap-align:start;
@@ -264,7 +269,7 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 /* offer label: clean area BELOW the photo, large — never on the food */
 .deal-label{display:none}
 .deals-row .deal-label{display:inline-flex;align-self:flex-start;
-  margin:var(--s3) 14px 0;max-width:calc(100% - 28px);
+  margin:var(--s3) 14px 0;max-width:calc(100% - 140px);
   background:var(--amber-bg);color:var(--amber-ink);
   border:1px solid var(--amber-line);border-radius:8px;padding:6px 10px;
   font-size:14px;font-weight:800;line-height:1.3}
@@ -272,11 +277,13 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 .deals-row .item-name{font-size:var(--t-deal);line-height:1.3}
 .deals-row .item-desc,.deals-row .badge,.deals-row .item-tags{display:none}
 .deals-row .item-meta{font-size:14px;font-weight:650;color:var(--amber-ink);
-  margin-top:var(--s1);padding-right:124px}
-.deals-row .item-price{padding-right:124px;padding-top:10px;font-size:var(--t-deal)}
-.deals-row .add-wrap{position:absolute;right:14px;bottom:14px;margin:0}
+  margin-top:var(--s1)}
+.deals-row .item-price{padding-top:10px;font-size:var(--t-deal)}
+/* half over the deal photo's bottom edge (164px photo, 48px button) */
+.deals-row .add-wrap{position:absolute;right:14px;top:140px;margin:0}
 .deals-row .add-button{width:112px;min-height:48px}
-.deals-row .row-stepper{width:112px}
+.deals-row .row-stepper{width:112px;height:48px}
+.deals-row .row-stepper button{height:48px}
 
 /* empty / skeleton / info / footer */
 .empty-panel{background:var(--surface);border:1px solid var(--line);
@@ -461,12 +468,12 @@ fieldset.panel legend+*{clear:both}
 .tip-btn.is-active{background:var(--charcoal);border-color:var(--charcoal);color:#fff}
 .field{display:block;margin-top:10px;position:relative}
 .field:first-of-type{margin-top:0}
-.field input[type="text"],.field input[type="tel"],.field input[type="datetime-local"]{
+.field input[type="text"],.field input[type="tel"],.field select{
   width:100%;min-height:50px;padding:var(--s3) 13px;font:inherit;
   font-size:var(--t-body);border:1px solid var(--line-strong);
   border-radius:var(--r-input);background:var(--surface);color:var(--ink);outline:0}
 .field input::placeholder{color:var(--ink-3)}
-.field input:focus{border-color:var(--green);box-shadow:0 0 0 3px var(--green-tint)}
+.field input:focus,.field select:focus{border-color:var(--green);box-shadow:0 0 0 3px var(--green-tint)}
 .field input.is-valid{border-color:var(--green)}
 .float-label{position:absolute;top:-7px;left:11px;z-index:2;padding:0 5px;
   background:var(--surface);font-size:11.5px;font-weight:600;color:var(--ink-2);
@@ -550,6 +557,7 @@ fieldset.panel legend+*{clear:both}
   .menu-section h2{font-size:19.5px}
   .deals-row .menu-item{flex-basis:min(252px,80vw)}
   .deals-row .item-photo img{height:148px}
+  .deals-row .add-wrap{top:124px}
   .item-side{width:96px}
   .item-photo img{width:96px;height:96px}
   .item-side .add-button{width:96px}

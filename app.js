@@ -165,6 +165,56 @@ function defaultScheduleSlot(now) {
   slot.setMinutes(Math.ceil(slot.getMinutes() / 15) * 15, 0, 0);
   return isOpenNow(slot) ? slot : earliestValidSchedule(now);
 }
+/* Available slots ONLY (Noor, Dec 17): scheduling is a choice among
+   real available times, never a free datetime picker. A slot is offered
+   only if it is >= opening + prep/lead time, while open (last slot
+   before close), within the schedule horizon, and — when the cart has a
+   time-window item — inside that item's window. E.g. opens 11 a.m. +
+   35 min delivery prep: first slot 11:45 a.m.; 9 a.m. is never offered. */
+function availableScheduleSlots(now) {
+  now = now || new Date();
+  const bound = earliestValidSchedule(now);
+  const slot = new Date(bound);
+  slot.setSeconds(0, 0);
+  slot.setMinutes(Math.ceil(slot.getMinutes() / 15) * 15);
+  const max = new Date(now.getTime() + RESTAURANT.scheduleMaxDays * 864e5);
+  const lunchInCart = state.cart.some((l) => l.itemId === "lunch");
+  const slots = [];
+  while (slot <= max) {
+    if (isOpenNow(slot) && (!lunchInCart || lunchAvailable(slot)))
+      slots.push(new Date(slot));
+    slot.setMinutes(slot.getMinutes() + 15);
+  }
+  return slots;
+}
+let scheduleOptionsSig = "";
+function buildScheduleOptions() {
+  const input = $("scheduleInput"); if (!input) return;
+  const now = new Date();
+  const slots = availableScheduleSlots(now);
+  const sig = [state.fulfilment, state.cart.some((l) => l.itemId === "lunch"),
+    slots.length, slots[0] && fmtLocalInput(slots[0])].join("|");
+  if (sig === scheduleOptionsSig && input.options.length) return;
+  scheduleOptionsSig = sig;
+  const previous = input.value;
+  const groups = new Map();
+  for (const slot of slots) {
+    const label = `${dayLabel(slot, now)} ${slot.toLocaleDateString("en-CA", { month: "short", day: "numeric" })}`;
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(slot);
+  }
+  input.innerHTML = [...groups.entries()].map(([label, daySlots]) =>
+    `<optgroup label="${esc(label[0].toUpperCase() + label.slice(1))}">` +
+    daySlots.map((slot) =>
+      `<option value="${fmtLocalInput(slot)}">${esc(dayLabel(slot, now))} ${esc(timeLabel(slot))}</option>`).join("") +
+    `</optgroup>`).join("");
+  const values = slots.map(fmtLocalInput);
+  if (scheduleTouched && values.includes(previous)) input.value = previous;
+  else {
+    const wanted = fmtLocalInput(defaultScheduleSlot(now));
+    input.value = values.find((v) => v >= wanted) || values[0] || "";
+  }
+}
 function scheduleDate() {
   const v = $("scheduleInput") && $("scheduleInput").value;
   const d = v ? new Date(v) : null;
@@ -197,9 +247,11 @@ function updateWhenUI() {
   if (note) note.textContent = open
     ? (state.when === "scheduled" ? "Scheduled orders are paid now." : "")
     : `${closedStatusText()} — as soon as possible is unavailable while we are closed — schedule for later instead. Scheduled orders are paid now.`;
+  buildScheduleOptions();
   const hint = $("scheduleHint");
-  if (hint) hint.textContent =
-    `Earliest ${dayLabel(earliestValidSchedule())} ${timeLabel(earliestValidSchedule())} \u00b7 up to ${RESTAURANT.scheduleMaxDays} days ahead \u00b7 paid now`;
+  const firstSlot = availableScheduleSlots()[0];
+  if (hint && firstSlot) hint.textContent =
+    `Only available times shown \u00b7 earliest ${dayLabel(firstSlot)} ${timeLabel(firstSlot)} \u00b7 up to ${RESTAURANT.scheduleMaxDays} days ahead \u00b7 paid now`;
   updateLunchWarning();
 }
 function refreshOpenState() {
@@ -209,14 +261,6 @@ function refreshOpenState() {
   set("statusText", status);
   const dot = $("statusDot"); if (dot) dot.classList.toggle("closed", !open);
   const badge = $("openBadge"); if (badge) badge.classList.toggle("is-closed", !open);
-  const banner = $("closedBanner");
-  if (banner) {
-    banner.hidden = open;
-    if (!open) {
-      set("closedBannerTitle", "Ordering for later is open");
-      set("closedBannerText", `Browse the menu and add dishes now — checkout schedules your order for when we open (${dayLabel(nextOpening())} ${timeLabel(nextOpening())}).`);
-    }
-  }
   const cartNote = $("cartClosedNote");
   if (cartNote) {
     cartNote.hidden = open;
@@ -277,7 +321,7 @@ function showToast(message) { announce(message); }
    typing, autofill, restored details, and programmatic fills. */
 function syncFloatLabels(root) {
   (root || document).querySelectorAll(".float-field").forEach((field) => {
-    const input = field.querySelector("input");
+    const input = field.querySelector("input, select");
     if (input) field.classList.toggle("has-value", !!input.value);
   });
 }
@@ -1156,16 +1200,11 @@ function setWhen(value) {
   });
   $("scheduleField").hidden = value !== "scheduled";
   if (value === "scheduled") {
-    const input = $("scheduleInput");
-    const now = new Date(), max = new Date(now.getTime() + RESTAURANT.scheduleMaxDays * 864e5);
-    const earliest = earliestValidSchedule(now);
-    input.min = fmtLocalInput(earliest); input.max = fmtLocalInput(max);
-    const current = scheduleDate();
-    /* Untouched default follows fulfilment (pickup 11:20 vs delivery
-       11:35); once the customer picks a time themselves, keep it. */
-    if (!scheduleTouched || !current || current < earliest || current > max || !isOpenNow(current))
-      input.value = fmtLocalInput(defaultScheduleSlot(now));
-    setFieldError(input, $("scheduleError"), scheduleProblem());
+    /* Only available slots exist in the select; an untouched default
+       follows fulfilment (pickup prep vs delivery prep), a customer's
+       own pick is kept while it remains an available slot. */
+    buildScheduleOptions();
+    setFieldError($("scheduleInput"), $("scheduleError"), scheduleProblem());
     syncFloatLabels();
   }
   updateWhenUI();
@@ -1190,6 +1229,8 @@ function scheduleProblem() {
     return `We are closed at that time (open ${RESTAURANT.hoursToday}) — pick a time while we are open.`;
   if (state.cart.some((l) => l.itemId === "lunch") && !lunchAvailable(when))
     return "Lunch Special is weekdays until 3 p.m. — pick a weekday lunch time, or remove it from your cart.";
+  if (!availableScheduleSlots(now).some((slot) => fmtLocalInput(slot) === v))
+    return "That time is not available — pick one of the available times.";
   return "";
 }
 const onScheduleInput = () => {
