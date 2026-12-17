@@ -44,8 +44,8 @@ const RESTAURANT = {
 
 const MENU = [
   { id: "deals", title: "Deals", note: "Save when you order direct.", items: [
-    { id: "family", tags:["Spicy option"], image: "images/family.jpg", name: "Family Dinner for Four", desc: "Butter chicken, chana masala, four naan, basmati rice, and four drinks.", priceCents: 5499, badge: "Deal", meta: "Serves 4 · $13.75 per person", options: spiceOptions() },
-    { id: "lunch", tags:["Spicy option"], image: "images/lunch.jpg", name: "Lunch Special", desc: "Any curry, rice, and naan. Weekdays until 3 p.m.", priceCents: 1299, badge: "Deal", meta: "Curry + rice + naan in one price", options: spiceOptions() },
+    { id: "family", tags:["Spicy option"], image: "images/family.jpg", name: "Family Dinner for Four", desc: "Butter chicken, chana masala, four naan, basmati rice, and four drinks.", priceCents: 5499, badge: "Deal", dealLabel: "Family bundle · Serves 4", meta: "Serves 4 · $13.75 per person", options: spiceOptions() },
+    { id: "lunch", tags:["Spicy option"], image: "images/lunch.jpg", name: "Lunch Special", desc: "Any curry, rice, and naan. Weekdays until 3 p.m.", priceCents: 1299, badge: "Deal", dealLabel: "Lunch bundle · Until 3 p.m.", meta: "Curry + rice + naan in one price", options: spiceOptions() },
   ]},
   { id: "rec", title: "Recommended", note: "Most ordered at Punjabi Kitchen.", items: [
     { id: "butter-chicken", tags:["Spicy option"], image: "images/butter-chicken.jpg", name: "Butter Chicken", desc: "Tandoor-roasted chicken simmered in tomato and butter sauce.", priceCents: 1899, badge: "Most ordered", options: spiceOptions() },
@@ -143,15 +143,9 @@ function observeSections() {
   document.querySelectorAll(".menu-section").forEach((s) => sectionObserver.observe(s));
 }
 function announce(message) { const el = $("liveStatus"); if (el) el.textContent = message; }
-let toastTimer = null;
-function showToast(message, withAction) {
-  const toast = $("addedToast"); if (!toast) return;
-  $("addedToastText").textContent = message;
-  $("addedToastView").hidden = !withAction;
-  toast.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 3200);
-}
+/* No added-to-cart popup (Noor, Dec 17): the flush bottom cart bar is
+   the one signal + action. Screen readers still get the announcement. */
+function showToast(message) { announce(message); }
 /* Floating labels: placeholder explains the empty field; the mini
    label appears on the border once it has a value. Sync covers
    typing, autofill, restored details, and programmatic fills. */
@@ -206,8 +200,9 @@ function renderAddControls() {
   });
 }
 function itemCard(item, eager) {
-  const badge = item.soldOut ? ""
-    : item.badge ? `<span class="badge${item.badge === "Deal" ? " badge-deal" : ""}">${esc(item.badge)}</span>` : "";
+  const badgeText = item.dealLabel || item.badge;
+  const badge = item.soldOut || !badgeText ? ""
+    : `<span class="badge${item.dealLabel || item.badge === "Deal" ? " badge-deal" : ""}">${esc(badgeText)}</span>`;
   const tagHtml = (item.tags || []).map((t) =>
     `<span class="tag${t === "Vegan" || t === "Vegetarian" ? " tag-veg" : ""}">${esc(t)}</span>`).join("");
   return `<article class="menu-item${item.soldOut ? " sold-out" : ""}" data-item="${esc(item.id)}" tabindex="0" aria-label="${esc(item.name)}, ${money(item.priceCents)}${item.soldOut ? ", sold out" : ""}. Activate for options.">
@@ -218,8 +213,11 @@ function itemCard(item, eager) {
       ${tagHtml ? `<p class="item-tags">${tagHtml}</p>` : ""}
       <span class="item-price">${money(item.priceCents)}</span>
     </div>
-    <div class="item-photo"><img src="${esc(item.image)}" alt="${esc(item.name)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="640" height="480"></div>
-    <div class="add-wrap" data-add-wrap="${esc(item.id)}">${addControl(item)}</div>
+    <div class="item-side">
+      ${item.dealLabel && !item.soldOut ? `<span class="deal-label">${esc(item.dealLabel)}</span>` : ""}
+      <div class="item-photo"><img src="${esc(item.image)}" alt="${esc(item.name)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="640" height="480"></div>
+      <div class="add-wrap" data-add-wrap="${esc(item.id)}">${addControl(item)}</div>
+    </div>
   </article>`;
 }
 function renderMenu() {
@@ -299,8 +297,6 @@ function addLine(item, qty, detail, unitCents) {
   else state.cart.push({ key, itemId: item.id, name: item.name, unitCents, qty: Math.min(MAX_QTY, qty), detail });
   announce(`${item.name} added to cart.`);
   renderCart();
-  if (state.view === "menu" && $("itemBackdrop").hidden && !$("cartDrawer").classList.contains("is-open"))
-    showToast(`${item.name} added to your order.`, true);
 }
 function renderCart() {
   const t = cartTotals();
@@ -315,7 +311,8 @@ function renderCart() {
     countEl.classList.add("is-bumping");
   }
   $("cartBar").hidden = t.count === 0 || state.view !== "menu";
-  document.body.classList.toggle("has-cart-bar", t.count > 0 && state.view === "menu");
+  document.body.classList.toggle("has-bottom-bar", (t.count > 0 && state.view === "menu") || (state.view === "cart" && t.count > 0) || state.view === "checkout");
+  $("cartFoot").hidden = t.count === 0;
   $("cartBarLabel").textContent = `View cart · ${t.count} item${t.count === 1 ? "" : "s"}`;
   $("cartBarTotal").textContent = money(t.total);
   $("cartEmpty").hidden = t.count > 0;
@@ -336,7 +333,7 @@ function renderCart() {
     </li>`;
   $("cartLines").innerHTML = state.cart.map(lineHtml).join("");
   /* Quantity steppers live in the checkout summary too, so changing a
-     quantity never needs an Edit-cart trip into the drawer. */
+     quantity never needs an Edit-cart trip. */
   $("summaryLines").innerHTML = state.cart.map(lineHtml).join("");
 
   $("subtotalValue").textContent = money(t.subtotal);
@@ -357,9 +354,12 @@ function renderCart() {
 
   const belowMin = state.fulfilment === "delivery" && t.subtotal > 0 &&
     t.subtotal < RESTAURANT.minimumDeliveryCents;
-  $("minimumWarning").hidden = !belowMin;
+  $("minimumWarning").hidden = true; /* fixed cart foot carries it, always visible */
   if (belowMin) $("minimumWarning").textContent =
     `Add ${money(RESTAURANT.minimumDeliveryCents - t.subtotal)} more to reach the ${money(RESTAURANT.minimumDeliveryCents)} delivery minimum. Pickup has no minimum.`;
+  const footWarn = $("cartFootWarning");
+  if (footWarn) { footWarn.hidden = !belowMin;
+    if (belowMin) footWarn.textContent = $("minimumWarning").textContent; }
   const prog = $("minimumProgress");
   if (prog) {
     prog.hidden = !belowMin;
@@ -404,7 +404,7 @@ function renderCart() {
 }
 
 /* ---------- item modal ---------- */
-let modalItem = null, modalQty = 1, lastFocus = null, modalReturnToDrawer = false;
+let modalItem = null, modalQty = 1, lastFocus = null, modalReturnToCart = false;
 /* One-tap Add: dishes whose required choices all have a sensible default
    (spice = Medium) add straight from the menu row. Tapping the dish itself
    still opens options to change spice/extras. Items with a real required
@@ -424,12 +424,12 @@ function quickAdd(item) {
   const sel = quickAddSelection(item);
   if (!sel) { openItem(item); return false; }
   addLine(item, 1, sel.detail, sel.unitCents);
-  if (sel.detail) showToast(`${item.name} (${sel.detail}) added. Tap the dish to change it.`, true);
+  if (sel.detail) announce(`${item.name} (${sel.detail}) added. Tap the dish to change it.`);
   return true;
 }
 function closeItemModal() {
   $("itemBackdrop").hidden = true;
-  if (!$("cartDrawer").classList.contains("is-open")) document.body.classList.remove("no-scroll");
+  document.body.classList.remove("no-scroll");
   if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
 function openItem(item) {
@@ -437,7 +437,7 @@ function openItem(item) {
   if (!RESTAURANT.open) { showToast(`Closed right now — opens ${RESTAURANT.opensAt}. You can browse the menu meanwhile.`); return; }
   if (!item.options || item.options.length === 0) { addLine(item, 1, "", item.priceCents); return; }
   modalItem = item; modalQty = 1;
-  modalReturnToDrawer = $("cartDrawer").classList.contains("is-open");
+  modalReturnToCart = state.view === "cart";
   $("itemModalTitle").textContent = item.name;
   $("qtyValue").textContent = "1";
   $("itemModalBody").innerHTML =
@@ -483,33 +483,26 @@ function flashAdded(itemId) {
   setTimeout(() => { btn.innerHTML = original; }, 1100);
 }
 
-/* ---------- drawer / views ---------- */
-function openDrawer() {
-  $("addedToast").hidden = true; clearTimeout(toastTimer);
-  lastFocus = document.activeElement;
-  $("drawerBackdrop").hidden = false;
-  $("cartDrawer").classList.add("is-open");
-  $("cartDrawer").setAttribute("aria-hidden", "false");
-  $("cartDrawer").inert = false;
-  document.body.classList.add("no-scroll");
-  $("cartDrawer").focus({ preventScroll: true });
+/* ---------- cart page / views ---------- */
+/* Cart is a full-screen page (Noor, Dec 17), never a sidebar. It is a
+   normal view like checkout/tracking, so the dish sheet (fixed, z 100+)
+   always opens ON TOP of it — pop flavour from cart included. */
+let cartReturnView = "menu";
+function openCart() {
+  if (state.view !== "cart") cartReturnView = state.view;
+  showView("cart");
 }
-function closeDrawer() {
-  const wasOpen = $("cartDrawer").classList.contains("is-open");
-  $("drawerBackdrop").hidden = true;
-  $("cartDrawer").classList.remove("is-open");
-  $("cartDrawer").setAttribute("aria-hidden", "true");
-  $("cartDrawer").inert = true;
-  if ($("itemBackdrop").hidden) document.body.classList.remove("no-scroll");
-  if (wasOpen && lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus();
-}
+function closeCart() { showView(cartReturnView === "cart" ? "menu" : cartReturnView); }
 function showView(name) {
-  $("addedToast").hidden = true; clearTimeout(toastTimer);
   state.view = name;
   document.querySelector("main").hidden = name !== "menu";
-  renderCart();
+  $("cartView").hidden = name !== "cart";
   $("checkoutView").hidden = name !== "checkout";
   $("trackingView").hidden = name !== "tracking";
+  document.body.classList.toggle("has-bottom-bar",
+    (name === "menu" && cartTotals().count > 0) ||
+    (name === "cart" && cartTotals().count > 0) || name === "checkout");
+  renderCart();
   window.scrollTo({ top: 0 });
 }
 function setFulfilment(value) {
@@ -550,10 +543,9 @@ function setVerifiedUI() {
   $("codeStatus").classList.add("is-success");
   $("codeStatus").textContent = "Phone verified.";
   setFieldError($("phoneInput"), $("phoneError"), "");
-  $("sendCodeButton").textContent = "Verified";
-  $("sendCodeButton").disabled = true;
-  $("verifyCodeButton").textContent = "Verified";
-  $("verifyCodeButton").disabled = true;
+  $("sendCodeButton").hidden = true;
+  $("codeRow").hidden = true;
+  $("testCodeNote").hidden = true;
   $("codeInput").readOnly = true;
   delete $("placeOrderNote").dataset.error;
   $("placeOrderNote").classList.remove("status-error", "status-warning");
@@ -562,8 +554,8 @@ function clearVerifiedUI() {
   state.phoneVerified = false; state.verifiedPhoneDigits = "";
   $("sendCodeButton").textContent = "Send text code";
   $("sendCodeButton").disabled = false;
-  $("verifyCodeButton").textContent = "Verify";
-  $("verifyCodeButton").disabled = false;
+  $("sendCodeButton").hidden = false;
+  $("testCodeNote").hidden = false;
   $("codeInput").readOnly = false;
   $("codeInput").value = "";
   $("codeRow").hidden = true;
@@ -613,6 +605,7 @@ function focusAfterVerify() {
 }
 function verifyCode() {
   if (state.phoneVerified) return;
+  if (Date.now() < codeLockUntil) { showLockoutCountdown(); return; }
   $("codeInput").value = $("codeInput").value.replace(/\D/g, "").slice(0, 6);
   if ($("codeInput").value.length < 6) {
     $("codeStatus").textContent = "Enter the 6-digit code from the text message.";
@@ -733,7 +726,7 @@ function renderOrderAgain() {
         }
       });
     };
-    $("orderAgainButton").onclick = () => { refill(); openDrawer(); };
+    $("orderAgainButton").onclick = () => { refill(); openCart(); };
     $("orderAgainCheckoutButton").onclick = () => { refill(); showView("checkout"); renderCart(); };
     $("notYouButton").onclick = () => {
       localStorage.removeItem("counterdoor-last-order");
@@ -773,8 +766,8 @@ document.addEventListener("click", (e) => {
       addLine(item, 1, "", item.priceCents);
       setTimeout(() => { state.justAddedUpsell = null; renderCart(); }, 1300);
     } else {
-      // Needs a choice (e.g. pop flavour): dialog opens ABOVE the drawer
-      // (.modal-backdrop z-index 60 > .drawer 51).
+      // Needs a choice (e.g. pop flavour): sheet opens ON TOP of the
+      // cart page (fixed backdrop z-100; cart is normal flow).
       openItem(item);
     }
     return;
@@ -809,7 +802,7 @@ $("clearSearchButton").addEventListener("click", clearSearch);
 document.querySelectorAll("[data-suggest]").forEach((b) => b.addEventListener("click", () => {
   state.search = b.dataset.suggest; $("searchInput").value = state.search; renderMenu();
 }));
-$("browseMenuButton").addEventListener("click", () => { closeDrawer(); showView("menu"); });
+$("browseMenuButton").addEventListener("click", () => showView("menu"));
 document.querySelectorAll("[data-nav]").forEach((link) => link.addEventListener("click", (e) => {
   e.preventDefault();
   if (state.view !== "menu") showView("menu");
@@ -826,11 +819,9 @@ $("categoryNav").addEventListener("click", (e) => {
   const section = $("section-" + link.dataset.section);
   if (section) section.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 });
-$("addedToastView").addEventListener("click", () => { $("addedToast").hidden = true; openDrawer(); });
-$("cartButton").addEventListener("click", openDrawer);
-$("cartBar").addEventListener("click", openDrawer);
-$("closeDrawer").addEventListener("click", closeDrawer);
-$("drawerBackdrop").addEventListener("click", closeDrawer);
+$("cartButton").addEventListener("click", openCart);
+$("cartBar").addEventListener("click", openCart);
+$("closeCart").addEventListener("click", closeCart);
 $("closeItemModal").addEventListener("click", closeItemModal);
 $("itemBackdrop").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeItemModal(); });
 $("itemModalBody").addEventListener("change", updateModalButton);
@@ -839,16 +830,16 @@ $("qtyMinus").addEventListener("click", () => { modalQty = Math.max(1, modalQty 
 $("qtyPlus").addEventListener("click", () => { modalQty = Math.min(MAX_QTY, modalQty + 1); $("qtyValue").textContent = modalQty; updateModalButton(); });
 $("addToCartButton").addEventListener("click", () => {
   const sel = modalSelection(), item = modalItem, qty = modalQty;
-  const backToDrawer = modalReturnToDrawer;
+  const backToCart = modalReturnToCart;
   closeItemModal();
   addLine(item, qty, sel.detail, sel.unitCents);
-  /* From the menu: stay on the menu (toast + cart bar) so adding the next
-     dish needs no drawer-close tap. From the drawer (upsell): go back. */
-  if (backToDrawer) openDrawer();
+  /* From the menu: stay on the menu (cart bar updates) so adding the next
+     dish needs no extra tap. From the cart page (upsell): stay there. */
+  if (backToCart) openCart();
 });
 $("checkoutButton").addEventListener("click", () => {
   if (cartTotals().count === 0) { announce("Your cart is empty. Add something from the menu first."); $("browseMenuButton").focus(); return; }
-  closeDrawer(); showView("checkout"); renderCart();
+  showView("checkout"); renderCart();
 });
 $("backToMenu").addEventListener("click", () => showView("menu"));
 document.querySelectorAll('input[name="fulfilment"]').forEach((r) =>
@@ -884,8 +875,8 @@ $("sendCodeButton").addEventListener("click", sendCode);
 $("phoneInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendCode(); } });
 $("codeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); verifyCode(); } });
 /* Auto-verify: the moment the full correct code is in — typed, pasted, or
-   autofilled — it verifies itself. No Verify tap needed (button stays as
-   a fallback). Wrong full code shows an error and can be corrected. */
+   autofilled — it verifies itself. No Verify tap needed.
+   Wrong full code shows an error and can be corrected. */
 $("codeInput").addEventListener("input", (e) => {
   e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6);
   if (e.target.value.length === 6 && !state.phoneVerified) verifyCode();
@@ -966,7 +957,7 @@ $("placeOrderButton").addEventListener("click", () => {
   if (cartTotals().count === 0) { setPlaceNote("Your cart is empty — add something from the menu first.", "warning"); return; }
   if (state.fulfilment === "delivery" && cartTotals().subtotal < RESTAURANT.minimumDeliveryCents) {
     setPlaceNote(`Delivery minimum is ${money(RESTAURANT.minimumDeliveryCents)} — add ${money(RESTAURANT.minimumDeliveryCents - cartTotals().subtotal)} more, or switch to pickup.`, "warning");
-    openDrawer(); return;
+    openCart(); return;
   }
   if (!state.phoneVerified) {
     /* One tap does the next step: if the number is ready, send the code
@@ -1026,7 +1017,6 @@ $("simulateStepButton").addEventListener("click", () => {
   renderTracking(trackingStep);
   if (trackingStep >= trackingSteps().length - 1) $("simulateStepButton").hidden = true;
 });
-$("verifyCodeButton").addEventListener("click", verifyCode);
 let selectedStars = 0;
 let ratingSent = false;
 $("starRow").addEventListener("click", (e) => {
@@ -1057,7 +1047,7 @@ $("messageDriverButton").addEventListener("click", () => {
   $("trackingStatus").textContent = "Driver messaging starts once a driver is assigned.";
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { if (!$("itemBackdrop").hidden) closeItemModal(); else closeDrawer(); }
+  if (e.key === "Escape") { if (!$("itemBackdrop").hidden) closeItemModal(); else closeCart(); }
   if ((e.key === "Enter" || e.key === " ") && e.target.classList &&
       e.target.classList.contains("menu-item")) {
     e.preventDefault();
@@ -1196,11 +1186,10 @@ $("useLocationButton").addEventListener("click", () => {
   }, { timeout: 10000, maximumAge: 60000 });
 });
 
-/* Focus trap: Tab stays inside the open modal / drawer. */
+/* Focus trap: Tab stays inside the open modal. */
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Tab") return;
-  const container = !$("itemBackdrop").hidden ? $("itemModal")
-    : $("cartDrawer").classList.contains("is-open") ? $("cartDrawer") : null;
+  const container = !$("itemBackdrop").hidden ? $("itemModal") : null;
   if (!container) return;
   const focusables = [...container.querySelectorAll(
     'button:not([disabled]), input:not([disabled]), select, a[href], [tabindex]:not([tabindex="-1"])')]
@@ -1214,7 +1203,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 $("stickyPlaceButton").addEventListener("click", () => $("placeOrderButton").click());
-if ($("editCartButton")) $("editCartButton").addEventListener("click", openDrawer);
+if ($("editCartButton")) $("editCartButton").addEventListener("click", openCart);
 function walletPay(name) {
   const note = $("paymentNote");
   note.hidden = false;
@@ -1365,6 +1354,32 @@ $("cardCvcInput").addEventListener("input", (e) => {
 CARD_FIELDS.forEach(([id]) => $(id).addEventListener("blur", () => {
   if (cardDigits(id)) checkCardField(id);
 }));
+/* A short CVC/expiry left sitting is wrong, not "still typing": flag it
+   after a brief pause so it is caught before Place Order. Typing again
+   clears the timer (and the error) first. */
+[["cardExpiryInput", 4], ["cardCvcInput", 3]].forEach(([id, want]) => {
+  let timer = null;
+  $(id).addEventListener("input", () => {
+    clearTimeout(timer);
+    const digits = cardDigits(id);
+    const need = id === "cardCvcInput" && cardBrand(cardDigits("cardNumberInput"))
+      ? cardBrand(cardDigits("cardNumberInput")).cvc : want;
+    if (digits && digits.length < need)
+      timer = setTimeout(() => { if (cardDigits(id).length < need) checkCardField(id); }, 900);
+  });
+});
+/* Keyboard open: the checkout sticky bar steps aside while typing so it
+   never covers the focused field; it returns when typing ends. */
+document.addEventListener("focusin", (e) => {
+  if (e.target.matches("#checkoutView input, #checkoutView textarea, #checkoutView select"))
+    document.body.classList.add("keyboard-open");
+});
+document.addEventListener("focusout", () => {
+  setTimeout(() => {
+    if (!document.activeElement?.matches?.("#checkoutView input, #checkoutView textarea, #checkoutView select"))
+      document.body.classList.remove("keyboard-open");
+  }, 60);
+});
 $("printReceiptButton").addEventListener("click", () => window.print());
 
 
@@ -1404,6 +1419,7 @@ window.addEventListener("popstate", () => {
 const _showView = showView;
 showView = function (name) {
   if (name === "menu" && window.__resetPlacing) window.__resetPlacing();
+  if (name === "menu") renderOrderAgain(); /* fresh after an order, no reload needed */
   _showView(name);
   if (name !== "menu") history.pushState({ view: name }, "");
 };
@@ -1467,7 +1483,6 @@ function init() {
         $("checkoutStickyBar").classList.toggle("is-yielded", entry.isIntersecting));
     }, { threshold: 0.35 }).observe(placeBlock);
   }
-  $("cartDrawer").inert = true;
   setFulfilment(state.fulfilment || "delivery");
   updateOnlineBanner();
 }
@@ -1506,6 +1521,7 @@ document.addEventListener("error", (e) => {
 })();
 
 $("backToMenuButton").addEventListener("click", () => showView("menu"));
+if ($("backToMenuTop")) $("backToMenuTop").addEventListener("click", () => showView("menu"));
 
 /* Category tab bar is flat until it sticks under the header,
    then a soft shadow separates it from scrolling dishes. */
@@ -1524,8 +1540,7 @@ $("backToMenuButton").addEventListener("click", () => showView("menu"));
   update();
 })();
 
-/* Swipe-to-close from the dialog/drawer head (body scroll untouched):
-   drag the dish sheet down or the cart drawer right past 70px. */
+/* Swipe-to-close from the dish sheet head (body scroll untouched). */
 (function swipeClose() {
   const wire = (head, axis, close) => {
     if (!head) return;
@@ -1544,5 +1559,5 @@ $("backToMenuButton").addEventListener("click", () => showView("menu"));
     }, { passive: true });
   };
   wire(document.querySelector(".modal-head"), "y", closeItemModal);
-  wire(document.querySelector(".drawer-head"), "x", closeDrawer);
+  
 })();

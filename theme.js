@@ -1,4 +1,4 @@
-/* Preview v2 theme — priority order (Noor, Dec 17 2026):
+/* Preview v4 theme — priority order (Noor, Dec 17 2026):
    1. Host restaurant website theme, when passed. The ordering page is
       embedded in the restaurant's own site, so it must never show light
       while the restaurant site around it is dark (or vice versa).

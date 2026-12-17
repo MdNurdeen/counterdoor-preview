@@ -1,19 +1,19 @@
 # Standalone preview app (for home-screen testing)
 
-This folder is the preview design v3 as its OWN site: `index.html` is the
+This folder is the preview design v4 as its OWN site: `index.html` is the
 default page (no .html in the URL) and `manifest.webmanifest` has
 `start_url`/`scope`/`id` = `./`, so Add to Home Screen opens THIS preview
 full-screen — fixing the bug where preview.html inside counterdoor-menu
 pointed at the live site's manifest and the home-screen icon opened live
 v1.15.0. Icons: PNG 192/512 + maskable + apple-touch-icon 180 (iOS ignores
 SVG home-screen icons). Preview ribbon kept so Noor can tell it apart.
-Engine `app.js` byte-identical to live v1.15.0; ordering logic unchanged.
+Engine logic preserved from v1.15.0 (cart/checkout/verify/security); design layer rebuilt from scratch in v4 after Noor's Dec 17 audit (full-page cart, flush bottom bar, no added popup, compact checkout).
 Intended repo: MdNurdeen/counterdoor-preview ->
 https://mdnurdeen.github.io/counterdoor-preview/
 Test code 123456, test payments only — see below.
 
 ---
-# CounterDoor customer site — Preview design v3 (engine 1.15.0)
+# CounterDoor customer site — Preview design v4 (engine 1.15.0)
 
 Modern DIGITAL menu redesign, Dec 17 2026 (Noor: not printed-menu inspired; Apple/Uber design as inspiration only, no branding; non-serif; rounded-rectangle buttons, never pill). **Preview only — not live.**
 Live v1.15.0 (`../app/`, mdnurdeen.github.io/counterdoor-menu) is untouched.
@@ -25,13 +25,13 @@ Noor compares side by side and decides before anything replaces live.
   price-rebuild tamper defence, code lockout, remembered verified phone,
   draft persistence, scroll fixes, tap counts: all engine behaviour unchanged.
 - `index.html` — same structure/ids; only preview ribbon, title, version
-  label ("Preview design v3 — engine 1.15.0"), theme switch, theme.js tag.
+  label ("Preview design v4 — engine 1.15.0"), theme switch, theme.js tag.
 - `styles.css` — written from scratch; fallback palette = live v1.15.0 colours
   exactly (Dec 17 2026, Noor: embedded ordering copies the restaurant
   site colours, standalone fallback matches v1.15), forest
   green = tap-this only, modern sans-serif everywhere (Noor, Dec 17 2026), one spacing rhythm, one type
   scale, grouped inset cards with subtle separators, radius system (buttons 14, chips 10, inputs 12, cards 16, sheets 20), no field headers (floating mini-labels),
-  one warnings family, bottom-sheet/drawer popup system.
+  one warnings family, full-page cart + bottom-sheet dish popup.
 - `theme.js` — new, theme only (see below). No ordering logic.
 
 ## Dark mode / host theme hook (for whoever embeds this in a restaurant site)
