@@ -1,0 +1,92 @@
+# CounterDoor — Restaurant Web App Tree Map
+
+Sequence: 1) fix customer preview, 2) build restaurant app, 3) connect & sync both, later) delivery company.
+
+Marks: [Decided] settled in plan · [To plan] needs planning · [Parked] later. Staff/Owner = who can use it.
+
+- **1 · Customer ordering page — the shelf** [Decided] (Customer) — Design is being fixed now (preview v3 look). This page has nothing of its own: menu, photos, deals, tax, delivery zone, hours and colours all come from the restaurant setup/database.
+  - **Menu sections & layouts** [Decided] — Sections in owner-chosen order and display style: signature, classic list, grid, slide row, compact rows, deal card, no-photo, drink tiles. Search, filter tabs, order again, open/closed and time promise.
+  - **Cart** [Decided] — Full page, quantity steppers, drink/dip/side suggestions, minimum-order progress, items total. Tax is calculated at the end, after address.
+  - **Checkout cards** [Decided] — Small cards completed one by one: delivery/pickup and time, address, name and phone code, tip, payment last. Online payment only: Apple Pay, Google Pay, card.
+  - **Tracking & messages** [Decided] — Placed, preparing, ready, driver assigned, picked up, on the way, nearby, delivered with proof photo. Message restaurant/driver, call driver.
+  - **Rating** [Decided] — One star rating for the whole experience after delivery, optional comment. Not split restaurant vs delivery.
+- **2 · RESTAURANT WEB APP** [Decided] (Staff + Owner) — The main build after the customer preview is fixed. Opens on Orders. Same design on counter tablet and phone; really fast on a cheap tablet.
+  - **Sign-in & access** [Decided] (Staff + Owner) — No passwords anywhere. The tablet stays signed in as Staff all day; owner access is a separate unlock.
+    - **Staff mode** [Decided] (Staff) — Tablet stays signed in for orders, stock switches, pause orders, printer and everyday settings.
+    - **Owner access** [Decided] (Owner) — Owner taps Owner access and enters a text code sent to the owner's phone. Unlocks menu editing, prices, Money, business settings, bank and subscription.
+    - **Auto-lock** [Decided] (Owner) — Owner mode locks back to Staff after a few minutes idle, so a customer or new hire cannot reach money or prices.
+    - **Owner phone change** [To plan] (Owner) — Change the owner phone number safely — old number confirms, or a recovery path we still need to plan.
+    - **Manager level** [Decided] (Manager) — Manager can see the daily summary. Detailed Money and analytics stay owner-only.
+  - **Orders — opens here** [Decided] (Staff) — One order list on phone and tablet. Kitchen works from Live; All shows the whole day in arrival order.
+    - **Tabs: Live · Ready · In Delivery · All** [Decided] (Staff) — Counts on each tab. Opens on Live Orders. Live sorted by urgency; delivered orders sink to the bottom, greyed out, in All.
+    - **Top bar** [Decided] (Staff) — Restaurant name, open/paused state, current prep time, Pause Orders button.
+    - **New-order alert** [Decided] (Staff) — Full-screen takeover with a loud repeating sound until accepted. Volume adjustable, with a test sound.
+    - **Pre-accept screen** [Decided] (Staff) — Full order plus prep-time selector. Accept, reject with a specific reason, or mark an item out of stock and send it back for customer review before accepting.
+    - **Order cards by status** [Decided] (Staff) — Being Prepared cards show full items, options, notes, timer and Mark Ready with no tap needed. Ready and In Delivery cards shrink to a summary. Plain status words on every card.
+    - **Ready tab actions** [Decided] (Staff) — Pickup and delivery in one list, minutes waiting shown, orange after 10+ minutes. Pickup: Handed to Customer button. Delivery: driver name and distance, leaves automatically on pickup.
+    - **In Delivery tab** [Decided] (Staff) — Driver name, Picked Up / On the Way / Nearby / Delivered, time since pickup. Late delivery shows extra time on the card, no sound alert. No staff button — the driver moves this tab.
+    - **Full order screen** [Decided] (Staff) — Tap any order: items/options/notes, customer, address, money split, driver, exact timeline, GPS proof and proof photo, messages, substitution, refund, complaint, rating.
+      - **Messages + quick replies** [Decided] (Staff) — Customer message is a badge on the order card — no separate inbox. Soft sound repeats until opened. Thread and quick replies live inside the order. Customer–driver chat is visible here too.
+      - **Refund** [Decided] (Staff / Owner) — Staff may refund a same-day order up to its amount; every refund shows on the owner's Money screen. Larger or older refunds need owner access.
+      - **Print / Reprint** [Decided] (Staff) — Inside the full order screen only, never on the card. Receipt auto-prints when staff tap Accept — not when the order arrives.
+      - **Substitution after acceptance** [Decided] (Staff) — Text the customer an approve/decline link. No approval: call the verified number, then finalize swap, partial refund or cancellation in the app, recorded on the order.
+      - **Cancel rules** [Decided] (Staff) — Customer can cancel before acceptance with automatic refund. After acceptance: no cancel, messaging only. Restaurant rejection refunds automatically with a polite message.
+    - **Forward to Delivery Company** [Decided] (Staff) — Button lives in the Orders tab, where staff work. Connection on/off and auto-send live in Settings. Built with Part 3; designed now.
+    - **Scheduled / upcoming orders** [Decided] (Staff) — Always paid now. Sits in an upcoming list; the loud alert fires at start-cooking time (scheduled time minus prep time), not when placed. Window: a few days ahead, owner sets the maximum.
+    - **Pause orders** [Decided] (Staff) — Pause 15 / 30 / 60 minutes; customer page says temporarily not taking orders and when it returns; auto-resume. Longer prep time is the softer option.
+  - **Menu** [Decided] (Staff / Owner) — What the owner puts here is what customers see. Saved changes go live on the customer page immediately — no publish step.
+    - **Groups / categories** [Decided] (Owner) — Owner-defined groups in owner-chosen order — vegetarian together, curries, breads, whatever they sell.
+    - **Items** [Decided] (Owner) — Photo with crop/zoom/fit and live preview, name, description, price, options/extras/spice, tags (vegetarian, halal, spicy). Never stretched photos; warn if too small or blurry.
+    - **Deals & recommended** [Decided] (Owner) — Bundles and offers with the deal written on the card (20% off, buy one get one, family bundle). Recommended items owner-picked.
+    - **Stock switches** [Decided] (Staff) — Staff flip In Stock / Out of Stock only. Editing items, photos and prices needs owner access.
+    - **Add item & search** [Decided] (Owner) — Add Item button, search the menu, reorder items inside a group.
+    - **Morning back-in-stock reminder** [Decided] (Staff) — Items marked out last night: 'Is it back today?' — one tap yes or no per item.
+    - **Menu import** [Decided] (Owner) — Paste a menu link or upload photo/PDF/scan; system builds the menu; owner confirms every price once before live. Never auto-publish an import.
+  - **Your Page — shelf designer** [Decided] (Owner) — How the empty shelf looks is in the owner's hands, with guardrails so it always stays readable and professional on a phone.
+    - **Logo, colours, font** [Decided] (Owner) — Upload logo, pick colour theme, choose or upload font style. The customer page takes them over automatically.
+    - **Layout blocks, drag-and-drop** [Decided] (Owner) — Drag blocks into place with a live phone preview: header/hero optional, delivery–pickup top or bottom, cart left or right, deals, each menu group.
+    - **Per-section layout choice** [Decided] (Owner) — Owner's items shown in different display ways; they pick one per section and it becomes part of the shelf. Drinks as a slide row is the classic example.
+    - **Filter tabs** [Decided] (Owner) — Owner builds and names the tabs — Recommended, Deals, Vegetarian, Curries, Breads, anything — and builds the menu under them.
+  - **Money** [Decided] (Owner) — Owner-only, except the daily summary a manager may see. No comparison against DoorDash or any other company, anywhere.
+    - **Daily summary** [Decided] (Manager) — Today's sales, orders and average at a glance.
+    - **Sales graph** [Decided] (Owner) — Day-by-day bar graph: which days do well, which do not.
+    - **Order count & average** [Decided] (Owner) — Orders, average order value, pickup vs delivery split.
+    - **Delivery-side amounts** [Decided] (Owner) — Amount paid to the delivery side per order and in total. If the restaurant's own driver: fee and tip stay with the restaurant.
+    - **Balance & payouts** [Decided] (Owner) — Balance waiting, payouts sent to bank. Daily automatic payout standard; weekly only if the owner asks. CounterDoor invoice is separate — never a cut of orders.
+    - **Refunds list** [Decided] (Owner) — Every refund, who did it, on which order. Money actions always leave a record.
+    - **Item sales** [Decided] (Owner) — Best sellers and items that do not sell at all, so the owner can fix or drop dead items.
+    - **Customer funnel** [Decided] (Owner) — Plain counts: opened menu, added to cart, started checkout, verified phone, reached payment, completed. Where people leave. Counts only — no tracking individual visitors.
+    - **Card fees** [Decided] (Owner) — Restaurant absorbs card-processing fees, shown clearly per payout. No customer service fee.
+  - **History** [Decided] (Staff / Owner) — Past orders grouped by day, newest first, loaded in pages so the app never slows down.
+    - **Search & filters** [Decided] (Staff) — Search by customer phone, address, driver name or order number. Filters: pickup, delivery, refunded, complaints, low rating.
+    - **Full order evidence** [Decided] (Staff) — Same full order screen: items, money split, timeline, GPS route, proof photo, messages, rating, refund. Complaints answered from evidence, not memory.
+    - **Archive** [Decided] (Owner) — Searchable in-app for at least one year; older orders archived and downloadable by the owner.
+  - **Settings** [Decided] (Staff / Owner) — Split in two: everyday settings staff can reach, business settings behind owner access.
+    - **Everyday — staff** [Decided] (Staff) — Printer reconnect and test print, alert volume and test sound, current prep time, pause orders, today's open/close change, text size and language, help/support, internet and printer status.
+    - **Business — owner** [Decided] (Owner) — Permanent hours, closed days and holiday overrides; delivery zone, delivery fee formula (base radius + per-km) and minimum order; tax percentage; restaurant name/logo/colours; bank and payout; subscription; owner phone.
+      - **Delivery connection** [Decided] (Owner) — Connection on/off is an owner setting. Auto-send switch lives in Settings: on = every delivery order forwards automatically; off = staff press Forward per order.
+  - **Setup / onboarding** [Decided] (Owner) — Built for older, non-technical owners: one question per screen, big buttons, plain words, progress saved at every step. Done-for-you setup is also offered; we never keep the owner's credentials.
+    - **Setup steps** [Decided] (Owner) — Phone code → name, address, hours → menu by link, photo/PDF or manual, with price confirmation → delivery area and minimum → bank and printer → customer preview → Go Live ordering link.
+    - **Demo go-live without bank** [Decided] (Owner) — Go Live is not blocked by bank or printer setup. The full flow can be shown without bank information; real paid orders need payout setup first, and the app says so plainly.
+  - **Failure states** [Decided] (Staff) — No silent failures. Every problem shows a clear message with the next step.
+    - **Printer offline** [Decided] (Staff) — Never blocks accepting an order. Clear 'Printer not connected' warning; reprint from the order screen once reconnected.
+    - **Internet down** [Decided] (Staff) — Ordering stops: banner on the tablet, customer page pauses politely instead of taking paid orders nobody sees. Accepted orders stay visible; auto-reconnect with a back-online note.
+    - **Tablet dead / app closed** [Decided] (Owner) — Orders also alert on the owner's phone so nothing is missed.
+- **3 · Database & sync — the wires** [To plan] (System) — Connected after the restaurant app is built. One source of truth: change it in the restaurant app, the customer page updates. No separate editing of the website menu.
+  - **What lives in the database** [To plan] — Restaurant config (name, logo, colours, font, hours, tax %, delivery zone, fee formula, minimum, layout blocks, filter tabs), menu groups/items/photos/prices/options/deals, orders and their timeline, customers (verified phone, saved address), messages, ratings, refunds, payout records.
+  - **Sync to customer page** [To plan] — Menu, photos, prices, deals, stock, hours/open-closed, pause state, prep-time promise, delivery zone and fee formula, layout and theme — the shelf fills itself from setup.
+  - **Sync back to restaurant** [To plan] — New orders with full detail, scheduled orders, customer messages, cancellations before acceptance, ratings and complaints.
+  - **Order status sync** [To plan] — Accept/preparing/ready in the restaurant app moves the customer's tracking page and sends the text updates.
+  - **Security rules** [Decided] — Each restaurant sees only its own data (row-level security on every table). Customers see only their own orders. Card details never touch CounterDoor servers — Stripe only. Phone-code verification, least-privilege access, audit trail on refunds and payouts. Full security review before real customers or real money.
+  - **Payments split** [Decided] — Per order: food + tax to the restaurant, delivery fee + tip to the delivery side. Bank payout batched. Restaurant money never sits in CounterDoor's account.
+- **4 · Delivery company + driver — Part 3** [Parked] (Parked) — Parked until Parts 1–2 are built and owners want the connection. Separate software, outwardly separate, permissioned connection between the two.
+  - **Dispatch board** [Parked] (Delivery co.) — Delivery company receives forwarded orders, assigns its own drivers, decides driver pay.
+  - **Driver app** [Parked] (Driver) — Accept/decline, navigate, picked up, delivered with proof photo. Driver cannot cancel after pickup.
+  - **Connection & money** [Parked] — Order, delivery fee and customer tip pass through. Drivers are the delivery company's employees. Noor sells software only and never touches driver money or tips.
+- **Decisions still open** [To plan] (Noor) — Only real open items — everything else above is decided in the plan.
+  - **Name** [To plan] — CounterDoor is doubted (sounds like countertops). Alternatives checked and dropped. Decide before printing cards or signing restaurants. Domains not bought yet.
+  - **Final pricing** [To plan] — $149/month first location is a working price; ~$70–80 per extra branch with delivery; rural own-driver branches may need an ordering-only price. $199 setup, waived on 12-month commitment — decided.
+  - **Payout timing to verify** [To plan] — Stripe Canada timing (funds ~3 business days, first payout ~7 days) must be verified before quoting owners.
+  - **Trademark & handles** [To plan] — Canadian trademark and social-handle checks still open for any final name.
+  - **Validation** [To plan] — 10 screened owner conversations, 3 real yeses at the working price. Prospect list not yet approved to build.
+  - **SMS & Stripe accounts** [To plan] — Real text-message and payment accounts to be set up in Noor's name when connecting; test code and test payments until then.

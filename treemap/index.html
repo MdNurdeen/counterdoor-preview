@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en-CA"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CounterDoor — Restaurant Web App Tree Map</title>
+<style>
+:root{--ink:#22271f;--muted:#687064;--green:#1e5b3a;--green2:#e7f0e9;--bg:#f7f8f5;--card:#fff;--line:#dde2d9;--amber:#8a5a00;--amberbg:#fdf3dd;--greybg:#eef0ec}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+header{padding:22px 18px 14px;max-width:860px;margin:auto}
+.eyebrow{font-size:12px;letter-spacing:.14em;font-weight:700;color:var(--green);text-transform:uppercase}
+h1{font-size:30px;line-height:1.12;margin:6px 0 8px;letter-spacing:-.02em}
+.sub{color:var(--muted);font-size:16px;line-height:1.45;margin:0}
+.sequence{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.sequence span{flex:1 1 42%;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:14px;font-weight:600}
+.sequence b{color:var(--green)}
+.controls{position:sticky;top:0;z-index:5;background:rgba(247,248,245,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 14px}
+.controls-in{max-width:860px;margin:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=search]{flex:1 1 190px;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font-size:16px;background:#fff;color:var(--ink)}
+button{font:inherit;cursor:pointer}
+.ctl{min-height:44px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:0 14px;font-weight:650;color:var(--ink)}
+.ctl:active,.row:active{background:var(--green2)}
+.legend{max-width:860px;margin:auto;padding:12px 18px 2px;display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:13.5px}
+main{max-width:860px;margin:auto;padding:10px 14px 44px}
+.branch{background:var(--card);border:1px solid var(--line);border-radius:16px;margin:14px 0;overflow:hidden}
+.branch> .node > .row{padding:16px}
+.branch-title{font-size:20px!important}
+.children{margin-left:17px;border-left:2px solid var(--line);padding-left:8px}
+.children .children{margin-left:13px}
+.node{border-top:1px solid #edf0ea}
+.branch>.node{border-top:0}
+.row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;padding:11px 8px;min-height:48px;color:var(--ink)}
+.chev{flex:0 0 22px;width:22px;height:22px;border:1px solid var(--line);border-radius:7px;display:grid;place-items:center;color:var(--green);font-weight:800;background:#fff}
+.chev.leaf{visibility:hidden}
+.title{font-size:16.5px;font-weight:650;line-height:1.25;flex:1}
+.badges{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.badge{font-size:11px;font-weight:750;letter-spacing:.02em;border-radius:7px;padding:3px 7px;white-space:nowrap}
+.decided{background:var(--green2);color:var(--green)} .toplan{background:var(--amberbg);color:var(--amber)} .parked{background:var(--greybg);color:#5d665c}
+.access{background:#f1f3ef;color:#4d574c;border:1px solid var(--line)}
+.note{display:none;margin:0 10px 12px 38px;color:#465044;font-size:15px;line-height:1.45;background:#fafbF8;border:1px solid #edf0ea;border-radius:12px;padding:11px 13px}
+.node.open-note>.note{display:block}
+.hidden{display:none!important}
+.count{color:var(--muted);font-size:13px;font-weight:600}
+footer{max-width:860px;margin:auto;padding:0 18px 36px;color:var(--muted);font-size:14px;line-height:1.5}
+@media(max-width:430px){h1{font-size:27px}.title{font-size:15.5px}.badges{max-width:42%}.children{margin-left:10px;padding-left:5px}.note{margin-left:30px}}
+</style></head><body>
+<header>
+<div class="eyebrow">CounterDoor planning</div>
+<h1>Restaurant web app tree map</h1>
+<p class="sub">The whole system on one page. Tap a branch to open it. Tap a name to read what it does, in plain words.</p>
+<div class="sequence"><span><b>1</b> Fix customer preview</span><span><b>2</b> Build restaurant app</span><span><b>3</b> Connect &amp; sync both</span><span><b>Later</b> Delivery company</span></div>
+</header>
+<div class="controls"><div class="controls-in">
+<input id="search" type="search" placeholder="Search — printer, refund…" aria-label="Search the tree">
+<button class="ctl" id="expand">Expand all</button><button class="ctl" id="collapse">Collapse</button>
+</div></div>
+<div class="legend"><span><span class="badge decided">Decided</span> settled in plan</span><span><span class="badge toplan">To plan</span> needs planning</span><span><span class="badge parked">Parked</span> later</span><span><span class="badge access">Staff / Owner</span> who can use it</span></div>
+<main id="tree" aria-label="CounterDoor system tree"></main>
+<footer>Planning only — this map does not build the restaurant app. Customer page is the empty shelf; everything on it comes from the restaurant setup and database. Sample names and prices are not real restaurant data.</footer>
+<script>
+const D="decided",P="toplan",K="parked";
+const T=(t,s,a,n,c=[])=>({t,s,a,n,c});
+const data=[
+T("1 · Customer ordering page — the shelf",D,"Customer","Design is being fixed now (preview v3 look). This page has nothing of its own: menu, photos, deals, tax, delivery zone, hours and colours all come from the restaurant setup/database.",[
+ T("Menu sections & layouts",D,"","Sections in owner-chosen order and display style: signature, classic list, grid, slide row, compact rows, deal card, no-photo, drink tiles. Search, filter tabs, order again, open/closed and time promise."),
+ T("Cart",D,"","Full page, quantity steppers, drink/dip/side suggestions, minimum-order progress, items total. Tax is calculated at the end, after address."),
+ T("Checkout cards",D,"","Small cards completed one by one: delivery/pickup and time, address, name and phone code, tip, payment last. Online payment only: Apple Pay, Google Pay, card."),
+ T("Tracking & messages",D,"","Placed, preparing, ready, driver assigned, picked up, on the way, nearby, delivered with proof photo. Message restaurant/driver, call driver."),
+ T("Rating",D,"","One star rating for the whole experience after delivery, optional comment. Not split restaurant vs delivery."),
+]),
+T("2 · RESTAURANT WEB APP",D,"Staff + Owner","The main build after the customer preview is fixed. Opens on Orders. Same design on counter tablet and phone; really fast on a cheap tablet.",[
+ T("Sign-in & access",D,"Staff + Owner","No passwords anywhere. The tablet stays signed in as Staff all day; owner access is a separate unlock.",[
+   T("Staff mode",D,"Staff","Tablet stays signed in for orders, stock switches, pause orders, printer and everyday settings."),
+   T("Owner access",D,"Owner","Owner taps Owner access and enters a text code sent to the owner's phone. Unlocks menu editing, prices, Money, business settings, bank and subscription."),
+   T("Auto-lock",D,"Owner","Owner mode locks back to Staff after a few minutes idle, so a customer or new hire cannot reach money or prices."),
+   T("Owner phone change",P,"Owner","Change the owner phone number safely — old number confirms, or a recovery path we still need to plan."),
+   T("Manager level",D,"Manager","Manager can see the daily summary. Detailed Money and analytics stay owner-only."),
+ ]),
+ T("Orders — opens here",D,"Staff","One order list on phone and tablet. Kitchen works from Live; All shows the whole day in arrival order.",[
+   T("Tabs: Live · Ready · In Delivery · All",D,"Staff","Counts on each tab. Opens on Live Orders. Live sorted by urgency; delivered orders sink to the bottom, greyed out, in All."),
+   T("Top bar",D,"Staff","Restaurant name, open/paused state, current prep time, Pause Orders button."),
+   T("New-order alert",D,"Staff","Full-screen takeover with a loud repeating sound until accepted. Volume adjustable, with a test sound."),
+   T("Pre-accept screen",D,"Staff","Full order plus prep-time selector. Accept, reject with a specific reason, or mark an item out of stock and send it back for customer review before accepting."),
+   T("Order cards by status",D,"Staff","Being Prepared cards show full items, options, notes, timer and Mark Ready with no tap needed. Ready and In Delivery cards shrink to a summary. Plain status words on every card."),
+   T("Ready tab actions",D,"Staff","Pickup and delivery in one list, minutes waiting shown, orange after 10+ minutes. Pickup: Handed to Customer button. Delivery: driver name and distance, leaves automatically on pickup."),
+   T("In Delivery tab",D,"Staff","Driver name, Picked Up / On the Way / Nearby / Delivered, time since pickup. Late delivery shows extra time on the card, no sound alert. No staff button — the driver moves this tab."),
+   T("Full order screen",D,"Staff","Tap any order: items/options/notes, customer, address, money split, driver, exact timeline, GPS proof and proof photo, messages, substitution, refund, complaint, rating.",[
+     T("Messages + quick replies",D,"Staff","Customer message is a badge on the order card — no separate inbox. Soft sound repeats until opened. Thread and quick replies live inside the order. Customer–driver chat is visible here too."),
+     T("Refund",D,"Staff / Owner","Staff may refund a same-day order up to its amount; every refund shows on the owner's Money screen. Larger or older refunds need owner access."),
+     T("Print / Reprint",D,"Staff","Inside the full order screen only, never on the card. Receipt auto-prints when staff tap Accept — not when the order arrives."),
+     T("Substitution after acceptance",D,"Staff","Text the customer an approve/decline link. No approval: call the verified number, then finalize swap, partial refund or cancellation in the app, recorded on the order."),
+     T("Cancel rules",D,"Staff","Customer can cancel before acceptance with automatic refund. After acceptance: no cancel, messaging only. Restaurant rejection refunds automatically with a polite message."),
+   ]),
+   T("Forward to Delivery Company",D,"Staff","Button lives in the Orders tab, where staff work. Connection on/off and auto-send live in Settings. Built with Part 3; designed now."),
+   T("Scheduled / upcoming orders",D,"Staff","Always paid now. Sits in an upcoming list; the loud alert fires at start-cooking time (scheduled time minus prep time), not when placed. Window: a few days ahead, owner sets the maximum."),
+   T("Pause orders",D,"Staff","Pause 15 / 30 / 60 minutes; customer page says temporarily not taking orders and when it returns; auto-resume. Longer prep time is the softer option."),
+ ]),
+ T("Menu",D,"Staff / Owner","What the owner puts here is what customers see. Saved changes go live on the customer page immediately — no publish step.",[
+   T("Groups / categories",D,"Owner","Owner-defined groups in owner-chosen order — vegetarian together, curries, breads, whatever they sell."),
+   T("Items",D,"Owner","Photo with crop/zoom/fit and live preview, name, description, price, options/extras/spice, tags (vegetarian, halal, spicy). Never stretched photos; warn if too small or blurry."),
+   T("Deals & recommended",D,"Owner","Bundles and offers with the deal written on the card (20% off, buy one get one, family bundle). Recommended items owner-picked."),
+   T("Stock switches",D,"Staff","Staff flip In Stock / Out of Stock only. Editing items, photos and prices needs owner access."),
+   T("Add item & search",D,"Owner","Add Item button, search the menu, reorder items inside a group."),
+   T("Morning back-in-stock reminder",D,"Staff","Items marked out last night: 'Is it back today?' — one tap yes or no per item."),
+   T("Menu import",D,"Owner","Paste a menu link or upload photo/PDF/scan; system builds the menu; owner confirms every price once before live. Never auto-publish an import."),
+ ]),
+ T("Your Page — shelf designer",D,"Owner","How the empty shelf looks is in the owner's hands, with guardrails so it always stays readable and professional on a phone.",[
+   T("Logo, colours, font",D,"Owner","Upload logo, pick colour theme, choose or upload font style. The customer page takes them over automatically."),
+   T("Layout blocks, drag-and-drop",D,"Owner","Drag blocks into place with a live phone preview: header/hero optional, delivery–pickup top or bottom, cart left or right, deals, each menu group."),
+   T("Per-section layout choice",D,"Owner","Owner's items shown in different display ways; they pick one per section and it becomes part of the shelf. Drinks as a slide row is the classic example."),
+   T("Filter tabs",D,"Owner","Owner builds and names the tabs — Recommended, Deals, Vegetarian, Curries, Breads, anything — and builds the menu under them."),
+ ]),
+ T("Money",D,"Owner","Owner-only, except the daily summary a manager may see. No comparison against DoorDash or any other company, anywhere.",[
+   T("Daily summary",D,"Manager","Today's sales, orders and average at a glance."),
+   T("Sales graph",D,"Owner","Day-by-day bar graph: which days do well, which do not."),
+   T("Order count & average",D,"Owner","Orders, average order value, pickup vs delivery split."),
+   T("Delivery-side amounts",D,"Owner","Amount paid to the delivery side per order and in total. If the restaurant's own driver: fee and tip stay with the restaurant."),
+   T("Balance & payouts",D,"Owner","Balance waiting, payouts sent to bank. Daily automatic payout standard; weekly only if the owner asks. CounterDoor invoice is separate — never a cut of orders."),
+   T("Refunds list",D,"Owner","Every refund, who did it, on which order. Money actions always leave a record."),
+   T("Item sales",D,"Owner","Best sellers and items that do not sell at all, so the owner can fix or drop dead items."),
+   T("Customer funnel",D,"Owner","Plain counts: opened menu, added to cart, started checkout, verified phone, reached payment, completed. Where people leave. Counts only — no tracking individual visitors."),
+   T("Card fees",D,"Owner","Restaurant absorbs card-processing fees, shown clearly per payout. No customer service fee."),
+ ]),
+ T("History",D,"Staff / Owner","Past orders grouped by day, newest first, loaded in pages so the app never slows down.",[
+   T("Search & filters",D,"Staff","Search by customer phone, address, driver name or order number. Filters: pickup, delivery, refunded, complaints, low rating."),
+   T("Full order evidence",D,"Staff","Same full order screen: items, money split, timeline, GPS route, proof photo, messages, rating, refund. Complaints answered from evidence, not memory."),
+   T("Archive",D,"Owner","Searchable in-app for at least one year; older orders archived and downloadable by the owner."),
+ ]),
+ T("Settings",D,"Staff / Owner","Split in two: everyday settings staff can reach, business settings behind owner access.",[
+   T("Everyday — staff",D,"Staff","Printer reconnect and test print, alert volume and test sound, current prep time, pause orders, today's open/close change, text size and language, help/support, internet and printer status."),
+   T("Business — owner",D,"Owner","Permanent hours, closed days and holiday overrides; delivery zone, delivery fee formula (base radius + per-km) and minimum order; tax percentage; restaurant name/logo/colours; bank and payout; subscription; owner phone.",[
+     T("Delivery connection",D,"Owner","Connection on/off is an owner setting. Auto-send switch lives in Settings: on = every delivery order forwards automatically; off = staff press Forward per order."),
+   ]),
+ ]),
+ T("Setup / onboarding",D,"Owner","Built for older, non-technical owners: one question per screen, big buttons, plain words, progress saved at every step. Done-for-you setup is also offered; we never keep the owner's credentials.",[
+   T("Setup steps",D,"Owner","Phone code → name, address, hours → menu by link, photo/PDF or manual, with price confirmation → delivery area and minimum → bank and printer → customer preview → Go Live ordering link."),
+   T("Demo go-live without bank",D,"Owner","Go Live is not blocked by bank or printer setup. The full flow can be shown without bank information; real paid orders need payout setup first, and the app says so plainly."),
+ ]),
+ T("Failure states",D,"Staff","No silent failures. Every problem shows a clear message with the next step.",[
+   T("Printer offline",D,"Staff","Never blocks accepting an order. Clear 'Printer not connected' warning; reprint from the order screen once reconnected."),
+   T("Internet down",D,"Staff","Ordering stops: banner on the tablet, customer page pauses politely instead of taking paid orders nobody sees. Accepted orders stay visible; auto-reconnect with a back-online note."),
+   T("Tablet dead / app closed",D,"Owner","Orders also alert on the owner's phone so nothing is missed."),
+ ]),
+]),
+T("3 · Database & sync — the wires",P,"System","Connected after the restaurant app is built. One source of truth: change it in the restaurant app, the customer page updates. No separate editing of the website menu.",[
+ T("What lives in the database",P,"","Restaurant config (name, logo, colours, font, hours, tax %, delivery zone, fee formula, minimum, layout blocks, filter tabs), menu groups/items/photos/prices/options/deals, orders and their timeline, customers (verified phone, saved address), messages, ratings, refunds, payout records."),
+ T("Sync to customer page",P,"","Menu, photos, prices, deals, stock, hours/open-closed, pause state, prep-time promise, delivery zone and fee formula, layout and theme — the shelf fills itself from setup."),
+ T("Sync back to restaurant",P,"","New orders with full detail, scheduled orders, customer messages, cancellations before acceptance, ratings and complaints."),
+ T("Order status sync",P,"","Accept/preparing/ready in the restaurant app moves the customer's tracking page and sends the text updates."),
+ T("Security rules",D,"","Each restaurant sees only its own data (row-level security on every table). Customers see only their own orders. Card details never touch CounterDoor servers — Stripe only. Phone-code verification, least-privilege access, audit trail on refunds and payouts. Full security review before real customers or real money."),
+ T("Payments split",D,"","Per order: food + tax to the restaurant, delivery fee + tip to the delivery side. Bank payout batched. Restaurant money never sits in CounterDoor's account."),
+]),
+T("4 · Delivery company + driver — Part 3",K,"Parked","Parked until Parts 1–2 are built and owners want the connection. Separate software, outwardly separate, permissioned connection between the two.",[
+ T("Dispatch board",K,"Delivery co.","Delivery company receives forwarded orders, assigns its own drivers, decides driver pay."),
+ T("Driver app",K,"Driver","Accept/decline, navigate, picked up, delivered with proof photo. Driver cannot cancel after pickup."),
+ T("Connection & money",K,"","Order, delivery fee and customer tip pass through. Drivers are the delivery company's employees. Noor sells software only and never touches driver money or tips."),
+]),
+T("Decisions still open",P,"Noor","Only real open items — everything else above is decided in the plan.",[
+ T("Name",P,"","CounterDoor is doubted (sounds like countertops). Alternatives checked and dropped. Decide before printing cards or signing restaurants. Domains not bought yet."),
+ T("Final pricing",P,"","$149/month first location is a working price; ~$70–80 per extra branch with delivery; rural own-driver branches may need an ordering-only price. $199 setup, waived on 12-month commitment — decided."),
+ T("Payout timing to verify",P,"","Stripe Canada timing (funds ~3 business days, first payout ~7 days) must be verified before quoting owners."),
+ T("Trademark & handles",P,"","Canadian trademark and social-handle checks still open for any final name."),
+ T("Validation",P,"","10 screened owner conversations, 3 real yeses at the working price. Prospect list not yet approved to build."),
+ T("SMS & Stripe accounts",P,"","Real text-message and payment accounts to be set up in Noor's name when connecting; test code and test payments until then."),
+]),
+];
+const tree=document.getElementById('tree');
+function badge(txt,cls){const s=document.createElement('span');s.className='badge '+cls;s.textContent=txt;return s}
+function render(node,depth,parent){
+ const wrap=document.createElement('div');wrap.className='node';wrap.dataset.title=node.t.toLowerCase();wrap.dataset.note=(node.n||'').toLowerCase();
+ const row=document.createElement('button');row.className='row';row.type='button';
+ const chev=document.createElement('span');chev.className='chev'+(node.c.length?'':' leaf');chev.textContent='›';
+ const title=document.createElement('span');title.className='title'+(depth===0?' branch-title':'');title.textContent=node.t;
+ const badges=document.createElement('span');badges.className='badges';
+ badges.append(badge(node.s===D?'Decided':node.s===P?'To plan':'Parked',node.s));
+ if(node.a)badges.append(badge(node.a,'access'));
+ row.append(chev,title,badges);wrap.append(row);
+ const note=document.createElement('div');note.className='note';note.textContent=node.n||'';wrap.append(note);
+ let kids=null;
+ if(node.c.length){kids=document.createElement('div');kids.className='children';node.c.forEach(ch=>render(ch,depth+1,kids));wrap.append(kids);
+   const open=depth===0; kids.classList.toggle('hidden',!open); chev.textContent=open?'⌄':'›'; wrap.dataset.open=open?'1':'0';}
+ row.addEventListener('click',()=>{
+   if(kids){const open=wrap.dataset.open!=='1';wrap.dataset.open=open?'1':'0';kids.classList.toggle('hidden',!open);chev.textContent=open?'⌄':'›';
+     if(open&&node.n)wrap.classList.add('open-note');}
+   else wrap.classList.toggle('open-note');
+ });
+ parent.append(wrap);return wrap;
+}
+data.forEach(n=>{const b=document.createElement('section');b.className='branch';render(n,0,b);tree.append(b)});
+function setAll(open){document.querySelectorAll('.node').forEach(w=>{const k=w.querySelector(':scope > .children');if(k){w.dataset.open=open?'1':'0';k.classList.toggle('hidden',!open);w.querySelector(':scope > .row .chev').textContent=open?'⌄':'›'}})}
+document.getElementById('expand').onclick=()=>setAll(true);
+document.getElementById('collapse').onclick=()=>{setAll(false);document.querySelectorAll('.branch > .node').forEach(w=>{w.dataset.open='1';w.querySelector(':scope > .children').classList.remove('hidden');w.querySelector(':scope > .row .chev').textContent='⌄'})};
+const search=document.getElementById('search');
+search.addEventListener('input',()=>{
+ const q=search.value.trim().toLowerCase();
+ document.querySelectorAll('.branch').forEach(b=>b.classList.remove('hidden'));
+ document.querySelectorAll('.node').forEach(w=>w.classList.remove('hidden'));
+ if(!q){document.getElementById('collapse').click();return}
+ document.querySelectorAll('.node').forEach(w=>{
+   const match=w.dataset.title.includes(q)||w.dataset.note.includes(q);
+   const childMatch=[...w.querySelectorAll('.node')].some(c=>c.dataset.title.includes(q)||c.dataset.note.includes(q));
+   w.classList.toggle('hidden',!(match||childMatch));
+   if(childMatch){const k=w.querySelector(':scope > .children');if(k){w.dataset.open='1';k.classList.remove('hidden');w.querySelector(':scope > .row .chev').textContent='⌄'}}
+   if(match)w.classList.add('open-note');
+ });
+ document.querySelectorAll('.branch').forEach(b=>{if(![...b.querySelectorAll('.node')].some(w=>!w.classList.contains('hidden')))b.classList.add('hidden')});
+});
+</script></body></html>
