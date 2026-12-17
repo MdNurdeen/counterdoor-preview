@@ -743,3 +743,99 @@ fieldset.panel legend{float:none;width:auto;display:flex;flex-wrap:wrap;align-it
 
 .deals-row .menu-item{padding-bottom:18px}
 fieldset.panel legend{float:left;width:100%}
+
+/* ===== audit pass Dec 17 (Noor corrections, inside v3 look) ===== */
+/* Deal cards: Add/stepper on the right at price level, NOT half on the
+   image (Noor 09:12, his v3 screenshot). Regular dishes keep the
+   half-overlap. Price sits at card bottom; centre Add on that row. */
+.deals-row .add-wrap{top:auto;bottom:9px;right:16px;width:auto}
+.deals-row .item-price{font-size:17px}
+/* View cart bar raised a little above the bottom edge with safe-area
+   spacing, fully visible/tappable (Noor 09:12; supersedes flush).
+   Small raise, not a big floating gap. Content padded clear of it. */
+.cart-bar{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));
+  border-radius:16px;min-height:58px;padding-bottom:0}
+@media (min-width:768px){.cart-bar{left:auto;right:16px;width:400px}}
+body.has-bottom-bar{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+.cart-foot{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.checkout-sticky-bar{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.cart-view{padding-bottom:132px}
+/* Small decision text up a step (tags/badges/status are read to decide) */
+.badge{font-size:12px}
+.tag{font-size:12.5px;padding:3px 8px}
+.open-badge{font-size:13px}
+.toggle-btn .toggle-time{font-size:13px}
+/* 320px clarity floor: dish photo 104px, Add still half-overlaps */
+@media (max-width:380px){
+  .item-photo{width:104px;height:104px}
+  .menu-item{grid-template-columns:1fr 104px}
+  .add-wrap{width:104px;top:98px}
+  .deals-row .add-wrap{top:auto;bottom:9px;width:auto}
+}
+/* Tip lives inside the money summary (Noor Dec 17), not its own step */
+.tip-block{margin:12px 0 4px;padding-top:12px;border-top:1px solid var(--line)}
+.tip-block .tip-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tip-custom input{width:92px;min-height:44px;border:1px solid var(--line-strong);
+  border-radius:var(--r-chip);background:var(--surface);color:var(--ink);
+  font:inherit;font-size:14px;padding:0 12px;outline:none}
+.tip-custom input:focus{border-color:var(--green);box-shadow:0 0 0 3px var(--green-tint)}
+/* Address card spacing: unit/postal must not stick to delivery notes */
+#deliveryPanel .field-row{gap:14px;margin-bottom:4px}
+#deliveryPanel > .field{margin-top:16px}
+/* 3-step checkout (Noor Dec 17 09:21): Delivery details / Your details /
+   Review and pay, labelled progress, completed steps checked+tappable */
+.steps-progress{display:flex;gap:8px;list-style:none;margin:14px 0 4px;padding:0}
+.steps-progress li{flex:1}
+.steps-progress button{width:100%;min-height:42px;border:1px solid var(--line);
+  border-radius:var(--r-chip);background:var(--surface);color:var(--ink-2);
+  font:inherit;font-size:13.5px;font-weight:650}
+.steps-progress li.is-current button{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.steps-progress li.is-done button{color:var(--green-text);border-color:var(--green-text)}
+.address-block{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+.address-heading{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.checkout-summary{margin:4px 0 18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.checkout-summary h2{font-size:16px;font-weight:700;margin-bottom:8px}
+@keyframes panelIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.panel:not(.is-collapsed){animation:panelIn .25s ease}
+@media (prefers-reduced-motion:reduce){.panel:not(.is-collapsed){animation:none}}
+/* First screen: deal price/Add in view at 390x844, slight tighten only */
+.hero img{height:clamp(128px,30vw,260px)}
+.restaurant-head{padding-top:14px}
+.search-row{margin-top:14px}
+.category-nav{margin-top:10px}
+.menu-section{padding-top:18px}
+.deals-row .item-photo{height:132px}
+.search-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.hero{margin-top:12px}
+.restaurant-head{gap:10px}
+.restaurant-meta-line{margin-top:3px}
+/* when-note must never overlap the schedule float label */
+.when-note{margin-bottom:4px;line-height:1.45}
+#scheduleField{margin-top:20px}
+.checkout-sticky-total strong{white-space:nowrap}
+/* Step bar: 3 visible segments filling green (Noor 09:21) */
+.steps-progress{gap:6px}
+.steps-progress button{border-radius:10px;position:relative;overflow:hidden}
+.steps-progress li.is-current button{background:var(--green);border-color:var(--green);color:#fff}
+.steps-progress li.is-done button{background:var(--green-tint)}
+/* New design ideas inside v3 (Noor 09:22-09:24) */
+.time-promise{margin-top:14px;font-size:13.5px;font-weight:600;color:var(--ok-ink);
+  background:var(--ok-bg);border-radius:var(--r-input);padding:10px 14px}
+.diet-filter{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.diet-filter .chip-btn{min-height:40px;padding:7px 13px;font-size:13.5px}
+.diet-filter .chip-btn.is-active{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.story-card{margin-top:26px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r-card);padding:20px;box-shadow:var(--shadow-card)}
+.story-card h2{font-size:19px;font-weight:700;margin-bottom:8px}
+.story-card p{font-size:14.5px;color:var(--ink-2);line-height:1.55}
+.pairs-well{margin-top:18px}
+.pairs-well h3{font-size:15px;font-weight:700;margin-bottom:10px}
+.pairs-row{display:flex;gap:8px;flex-wrap:wrap}
+.pair-chip{min-height:42px;border:1px solid var(--line-strong);border-radius:var(--r-chip);
+  background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;padding:8px 13px}
+html.large-text body{font-size:18px}
+html.large-text .item-name{font-size:18px}
+html.large-text .item-desc{font-size:16px}
+html.large-text .item-price{font-size:17.5px}
+@keyframes cartBump{30%{transform:scale(1.03)}}
+.cart-bar.bump{animation:cartBump .25s ease}

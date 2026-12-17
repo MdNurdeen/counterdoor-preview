@@ -27,7 +27,18 @@ const RESTAURANT = {
   deliveryBaseFeeCents: 500,
   deliveryIncludedKm: 3,
   deliveryPerKmCents: 100,
-  deliveryMaxKm: 20,
+  /* Delivery zone is owner setup/database data, never page logic
+     (Noor, Dec 17). Sample zone below: postal-prefix -> approx km.
+     Production reads the zone + fee formula from the restaurant
+     setup; enforcement here only applies whatever config says. */
+  deliveryZone: {
+    label: "Halifax peninsula and nearby",
+    maxKm: 20,
+    postalKm: { B2W:7, B2Y:6, B3A:8, B3B:9, B3H:2, B3J:1, B3K:3, B3L:4, B3M:6, B3N:8, B3P:5, B3S:10, B3T:12, B3V:14, B3W:9, B3X:11, B3Y:13, B3Z:15, B4A:9, B4B:11, B4C:13, B4E:16, B4G:18, B4H:17 },
+  },
+  timezone: "America/Halifax",
+  hours: { openHour: 11, closeHour: 22, opensAt: "11 a.m.", closesAt: "10 p.m.", today: "11 a.m. \u2013 10 p.m." },
+  lunch: { days: [1,2,3,4,5], untilHour: 15 },
   lat: 44.6425, lon: -63.5780, /* sample restaurant location */
   minimumDeliveryCents: 2000,
   taxRate: 0.15, // Nova Scotia HST
@@ -36,15 +47,12 @@ const RESTAURANT = {
   address: "1234 Spring Garden Road, Halifax, NS",
   phoneDisplay: "(902) 555-0142",
   phoneHref: "tel:+19025550142",
-  hoursToday: "11 a.m. – 10 p.m.",
-  opensAt: "11 a.m.",
-  closesAt: "10 p.m.",
-  deliveryArea: "Halifax peninsula and nearby",
+  /* hours/zone labels derive from config above */
 };
 
 const MENU = [
   { id: "deals", title: "Deals", note: "Save when you order direct.", items: [
-    { id: "family", tags:["Spicy option"], image: "images/family.jpg", name: "Family Dinner for Four", desc: "Butter chicken, chana masala, four naan, basmati rice, and four drinks.", priceCents: 5499, badge: "Deal", dealLabel: "Family bundle · Serves 4", meta: "Serves 4 · $13.75 per person", options: spiceOptions() },
+    { id: "family", tags:["Spicy option"], image: "images/family.jpg", name: "Family Dinner for Four", desc: "Butter chicken, chana masala, four naan, basmati rice, and four drinks.", priceCents: 5499, badge: "Deal", dealLabel: "Family bundle · Serves 4", meta: "$13.75 per person", options: spiceOptions() },
     { id: "lunch", tags:["Spicy option"], image: "images/lunch.jpg", name: "Lunch Special", desc: "Any curry, rice, and naan. Weekdays until 3 p.m.", priceCents: 1299, badge: "Deal", dealLabel: "Lunch bundle · Until 3 p.m.", meta: "Curry + rice + naan in one price", options: spiceOptions() },
   ]},
   { id: "rec", title: "Recommended", note: "Most ordered at Punjabi Kitchen.", items: [
@@ -92,13 +100,14 @@ let scheduleTouched = false;
 const state = {
   fulfilment: "delivery",
   cart: [], // {key, itemId, name, unitCents, qty, detail}
-  tipPercent: 0, /* no preselected tip: customer chooses (audit 10) */
+  tipPercent: 15, /* preselected 15% in the summary; one tap to change/no tip (Noor Dec 17) */
   view: "menu",
   phoneVerified: false,
   verifiedPhoneDigits: "",
   when: "asap",
   justAddedUpsell: null,
   search: "",
+  diet: "all",
   deliveryDistanceKm: null, // set from address suggestion / location
   deliveryDistanceEstimated: false,
   deliveryOutsideArea: false, /* postal prefix we do not serve (audit 1) */
@@ -116,11 +125,39 @@ const MAX_QTY = 20; // per line; larger orders should call the restaurant
 /* Sample hours 11 a.m.–10 p.m. daily, checked against the real clock
    (audit 13: no static "Open now" at 2 a.m.). Owner hours come from
    the restaurant app in production. */
-const OPEN_HOUR = 11, CLOSE_HOUR = 22;
-function isOpenNow(d) { const h = (d || new Date()).getHours(); return h >= OPEN_HOUR && h < CLOSE_HOUR; }
+const OPEN_HOUR = RESTAURANT.hours.openHour, CLOSE_HOUR = RESTAURANT.hours.closeHour;
+/* Restaurant wall-clock time, whatever timezone the customer's phone
+   is set to (audit3 #1). Returns a Date whose local fields read as
+   restaurant time; all hours/slot logic below uses it consistently. */
+function restaurantNow(d) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: RESTAURANT.timezone,
+    year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit",
+    minute:"2-digit", second:"2-digit", hourCycle:"h23" }).formatToParts(d || new Date());
+  const v = {}; parts.forEach((x) => { v[x.type] = Number(x.value); });
+  return new Date(v.year, v.month - 1, v.day, v.hour % 24, v.minute, v.second);
+}
+function isOpenNow(d) { const h = (d || restaurantNow()).getHours(); return h >= OPEN_HOUR && h < CLOSE_HOUR; }
 function lunchAvailable(d) {
-  const now = d || new Date(), day = now.getDay();
-  return day >= 1 && day <= 5 && now.getHours() >= OPEN_HOUR && now.getHours() < 15;
+  const now = d || restaurantNow(), day = now.getDay();
+  return RESTAURANT.lunch.days.includes(day) && now.getHours() >= OPEN_HOUR && now.getHours() < RESTAURANT.lunch.untilHour;
+}
+/* Last ASAP order (audit3 #2): an ASAP order must still arrive before
+   close. Delivery promise is 35-45 min, pickup 20 min, so ASAP stops
+   that long before close; scheduling for tomorrow stays open. */
+function lunchCountdownLabel() {
+  const now = restaurantNow();
+  const end = new Date(now); end.setHours(RESTAURANT.lunch.untilHour, 0, 0, 0);
+  const mins = Math.max(0, Math.round((end - now) / 60000));
+  return `Lunch bundle \u00b7 ends in ${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m`;
+}
+function asapProblem(now) {
+  now = now || restaurantNow();
+  if (!isOpenNow(now)) return closedStatusText(now);
+  const promise = state.fulfilment === "pickup" ? RESTAURANT.pickupMinutes : RESTAURANT.deliveryMinutes[1];
+  const close = new Date(now); close.setHours(CLOSE_HOUR, 0, 0, 0);
+  if (now.getTime() + promise * 60000 > close.getTime())
+    return `Too late for as-soon-as-possible tonight \u2014 we close at ${RESTAURANT.hours.closesAt} and ${state.fulfilment} takes about ${promise} minutes. Schedule for tomorrow instead.`;
+  return "";
 }
 /* Closed-hours flow (Noor, Dec 17 ~4 a.m.): closed must never dead-end
    the customer. Menu stays browsable and dishes stay addable while
@@ -132,14 +169,14 @@ function lunchAvailable(d) {
    explanation, if the chosen order time is outside its window. */
 function prepMinutes() { return state.fulfilment === "pickup" ? RESTAURANT.pickupMinutes : RESTAURANT.deliveryMinutes[0]; }
 function nextOpening(from) {
-  const now = from || new Date();
+  const now = from || restaurantNow();
   const open = new Date(now); open.setHours(OPEN_HOUR, 0, 0, 0);
   if (now < open) return open;
   open.setDate(open.getDate() + 1); return open;
 }
 function dayLabel(date, now) {
   const start = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const days = Math.round((start(date) - start(now || new Date())) / 864e5);
+  const days = Math.round((start(date) - start(now || restaurantNow())) / 864e5);
   if (days === 0) return "today";
   if (days === 1) return "tomorrow";
   return date.toLocaleDateString("en-CA", { weekday: "long" });
@@ -153,13 +190,13 @@ function closedStatusText(now) {
   return `Closed now \u00b7 Opens ${dayLabel(opens, now)} ${timeLabel(opens)}`;
 }
 function earliestValidSchedule(now) {
-  now = now || new Date();
+  now = now || restaurantNow();
   if (!isOpenNow(now)) return new Date(nextOpening(now).getTime() + prepMinutes() * 60000);
   const soon = new Date(now.getTime() + 30 * 60000);
   return isOpenNow(soon) ? soon : new Date(nextOpening(soon).getTime() + prepMinutes() * 60000);
 }
 function defaultScheduleSlot(now) {
-  now = now || new Date();
+  now = now || restaurantNow();
   if (!isOpenNow(now)) return earliestValidSchedule(now);
   const slot = new Date(now.getTime() + 45 * 60000);
   slot.setMinutes(Math.ceil(slot.getMinutes() / 15) * 15, 0, 0);
@@ -172,7 +209,7 @@ function defaultScheduleSlot(now) {
    time-window item — inside that item's window. E.g. opens 11 a.m. +
    35 min delivery prep: first slot 11:45 a.m.; 9 a.m. is never offered. */
 function availableScheduleSlots(now) {
-  now = now || new Date();
+  now = now || restaurantNow();
   const bound = earliestValidSchedule(now);
   const slot = new Date(bound);
   slot.setSeconds(0, 0);
@@ -190,7 +227,7 @@ function availableScheduleSlots(now) {
 let scheduleOptionsSig = "";
 function buildScheduleOptions() {
   const input = $("scheduleInput"); if (!input) return;
-  const now = new Date();
+  const now = restaurantNow();
   const slots = availableScheduleSlots(now);
   const sig = [state.fulfilment, state.cart.some((l) => l.itemId === "lunch"),
     slots.length, slots[0] && fmtLocalInput(slots[0])].join("|");
@@ -221,7 +258,7 @@ function scheduleDate() {
   return d && !isNaN(d) ? d : null;
 }
 function effectiveOrderTime() {
-  return state.when === "scheduled" ? (scheduleDate() || defaultScheduleSlot()) : new Date();
+  return state.when === "scheduled" ? (scheduleDate() || defaultScheduleSlot()) : restaurantNow();
 }
 function lunchProblem() {
   if (!state.cart.some((l) => l.itemId === "lunch")) return "";
@@ -235,18 +272,26 @@ function updateLunchWarning() {
   const msg = lunchProblem();
   el.hidden = !msg; el.textContent = msg;
 }
+function lastOrderLabel() {
+  const promise = state.fulfilment === "pickup" ? RESTAURANT.pickupMinutes : RESTAURANT.deliveryMinutes[1];
+  const d = restaurantNow(); d.setHours(CLOSE_HOUR, 0, 0, 0);
+  return timeLabel(new Date(d.getTime() - promise * 60000));
+}
 function updateWhenUI() {
   const open = isOpenNow();
+  const problem = asapProblem();
   const asap = document.querySelector('[data-when="asap"]');
   if (asap) {
-    asap.disabled = !open;
-    asap.setAttribute("aria-disabled", String(!open));
-    asap.title = open ? "" : closedStatusText();
+    asap.disabled = !!problem;
+    asap.setAttribute("aria-disabled", String(!!problem));
+    asap.title = problem;
   }
   const note = $("whenNote");
-  if (note) note.textContent = open
-    ? (state.when === "scheduled" ? "Scheduled orders are paid now." : "")
-    : `${closedStatusText()} — as soon as possible is unavailable while we are closed — schedule for later instead. Scheduled orders are paid now.`;
+  if (note) note.textContent = problem
+    ? (open ? `${problem} Scheduled orders are paid now.`
+      : `${closedStatusText()} — as soon as possible is unavailable while we are closed — schedule for later instead. Scheduled orders are paid now.`)
+    : (state.when === "scheduled" ? "Scheduled orders are paid now."
+      : `Order by ${lastOrderLabel()} for ${state.fulfilment} tonight.`);
   buildScheduleOptions();
   const hint = $("scheduleHint");
   const firstSlot = availableScheduleSlots()[0];
@@ -255,8 +300,13 @@ function updateWhenUI() {
   updateLunchWarning();
 }
 function refreshOpenState() {
+  const strip = $("timePromise");
+  if (strip) strip.textContent = isOpenNow()
+    ? (asapProblem() ? "Kitchen is winding down tonight \u2014 schedule for tomorrow."
+      : `Kitchen is cooking now \u00b7 ready in about ${RESTAURANT.pickupMinutes} min for pickup, ${RESTAURANT.deliveryMinutes[0]}\u2013${RESTAURANT.deliveryMinutes[1]} min delivered.`)
+    : `Kitchen opens ${RESTAURANT.hours.opensAt} \u00b7 browse now, schedule ahead.`;
   const open = isOpenNow();
-  const status = open ? `Open now \u00b7 until ${RESTAURANT.closesAt}` : closedStatusText();
+  const status = open ? `Open now \u00b7 until ${RESTAURANT.hours.closesAt}` : closedStatusText();
   const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
   set("statusText", status);
   const dot = $("statusDot"); if (dot) dot.classList.toggle("closed", !open);
@@ -272,7 +322,7 @@ function refreshOpenState() {
       ? (el.dataset.fulfilmentTime === "pickup" ? `${RESTAURANT.pickupMinutes} min` : `${RESTAURANT.deliveryMinutes[0]}\u2013${RESTAURANT.deliveryMinutes[1]} min`)
       : "for later";
   });
-  if (!open && state.when !== "scheduled") setWhen("scheduled");
+  if (asapProblem() && state.when !== "scheduled") setWhen("scheduled");
   else updateWhenUI();
 }
 function itemUnavailable(item) {
@@ -334,7 +384,7 @@ document.addEventListener("focusout", () => syncFloatLabels());
    delivery + tip, so numbers never skip). Summary is not a step. */
 function renumberSteps() { /* Noor: no numbered decoration — cards complete one by one */ }
 function highlight(text) {
-  const tokens = state.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const tokens = searchNorm(state.search).split(/\s+/).filter(Boolean);
   if (!tokens.length) return esc(text);
   const lower = text.toLowerCase();
   let out = "", i = 0;
@@ -370,7 +420,7 @@ function renderAddControls() {
 }
 function itemCard(item, eager) {
   const badgeText = item.dealLabel || item.badge;
-  const badge = item.soldOut || !badgeText ? ""
+  const badge = item.soldOut || !badgeText || item.dealLabel ? "" /* deal label carries the offer; no duplicate badge */
     : `<span class="badge${item.dealLabel || item.badge === "Deal" ? " badge-deal" : ""}">${esc(badgeText)}</span>`;
   const tagHtml = (item.tags || []).map((t) =>
     `<span class="tag${t === "Vegan" || t === "Vegetarian" ? " tag-veg" : ""}">${esc(t)}</span>`).join("");
@@ -383,14 +433,15 @@ function itemCard(item, eager) {
       <span class="item-price">${money(item.priceCents)}</span>
     </div>
     <div class="item-side">
-      ${item.dealLabel && !item.soldOut ? `<span class="deal-label">${esc(item.dealLabel)}</span>` : ""}
+      ${item.dealLabel && !item.soldOut ? `<span class="deal-label">${esc(item.id === "lunch" && lunchAvailable() ? lunchCountdownLabel() : item.dealLabel)}</span>` : ""}
       <div class="item-photo"><img src="${esc(eager ? item.image : item.image.replace(/\.jpg$/, "-320.jpg"))}" srcset="${esc(item.image.replace(/\.jpg$/, "-320.jpg"))} 320w, ${esc(item.image)} 480w" sizes="${eager ? "(max-width:480px) 74vw, 264px" : "112px"}" alt="${esc(item.name)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="480" height="360"></div>
       <div class="add-wrap" data-add-wrap="${esc(item.id)}">${addControl(item)}</div>
     </div>
   </article>`;
 }
+const searchNorm = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 function renderMenu() {
-  const tokens = state.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const tokens = searchNorm(state.search).split(/\s+/).filter(Boolean);
   const q = tokens.join(" ");
   let visible = 0;
   const seen = new Set(); /* search shows each dish once, not per section */
@@ -399,19 +450,35 @@ function renderMenu() {
     const items = section.items.filter((i) => {
       if (!q) return true;
       if (seen.has(i.id)) return false;
-      const hay = (i.name + " " + i.desc + " " + (i.tags || []).join(" ") + " " +
-        (i.options || []).flatMap((g) => g.choices.map((c) => c.label)).join(" ")).toLowerCase();
+      /* Dish name/desc/tags only: option labels ("Extra chicken") must
+         not pull vegetarian dishes into a "chicken" search (audit3 #6). */
+      const hay = searchNorm(i.name + " " + i.desc + " " + (i.tags || []).join(" "));
       const ok = tokens.every((t) => hay.includes(t));
       if (ok) seen.add(i.id);
       return ok;
     });
-    visible += items.length;
-    if (!items.length) return "";
+    const dietItems = items.filter((i) => {
+      if (state.diet === "vegetarian") return (i.tags || []).some((t) => /vegetarian|vegan/i.test(t));
+      if (state.diet === "vegan") return (i.tags || []).some((t) => /vegan/i.test(t));
+      if (state.diet === "no-spice") return !(i.tags || []).some((t) => /spicy/i.test(t));
+      return true;
+    });
+    visible += dietItems.length;
+    if (!dietItems.length) return "";
     return `<section class="menu-section" id="section-${esc(section.id)}">
       <h2>${esc(section.title)}</h2>
-      <div class="menu-grid${section.id === "deals" && !q ? " deals-row" : ""}">${items.map((i) => itemCard(i, section.id === "deals" && !q)).join("")}</div>
+      <div class="menu-grid${section.id === "deals" && !q ? " deals-row" : ""}">${dietItems.map((i) => itemCard(i, section.id === "deals" && !q)).join("")}</div>
     </section>`;
   }).join("");
+  if (!q && state.diet === "all") {
+    const mains = $("section-mains");
+    if (mains) mains.insertAdjacentHTML("afterend",
+      `<section class="story-card"><h2>From our kitchen</h2><p>Every curry starts with onions, ginger, and whole spices ground in-house each morning — the way it has been done in our family for three generations.</p><p class="muted">Sample story — the restaurant writes its own in setup.</p></section>`);
+  }
+  /* Time strip + diet filter sit after Deals: first screen keeps a
+     price and Add in view (density rule), filter still precedes dishes. */
+  const rec = $("section-rec");
+  if (rec && $("timePromise")) { rec.before($("dietFilterRow")); rec.before($("timePromise")); }
   $("searchEmpty").hidden = visible > 0;
   $("searchClear").hidden = !q;
   const status = $("searchStatus");
@@ -441,7 +508,7 @@ function setDeliveryDistance(km, estimated) {
   if (note) {
     if (state.deliveryDistanceKm == null)
       note.textContent = `Delivery fee depends on distance: ${money(RESTAURANT.deliveryBaseFeeCents)} covers the first ${RESTAURANT.deliveryIncludedKm} km, then ${money(RESTAURANT.deliveryPerKmCents)} per extra km. Enter your address to see your exact fee before you pay.`;
-    else if (state.deliveryDistanceKm > RESTAURANT.deliveryMaxKm)
+    else if (state.deliveryDistanceKm > RESTAURANT.deliveryZone.maxKm)
       note.textContent = `That address is about ${state.deliveryDistanceKm.toFixed(1)} km away, outside our delivery area. Choose pickup, or call us and we will see what we can do.`;
     else if (state.deliveryOutsideArea)
       note.textContent = "That postal code is outside our delivery area. Choose pickup, or call us and we will see what we can do.";
@@ -450,9 +517,10 @@ function setDeliveryDistance(km, estimated) {
   }
   renderCart();
 }
-/* Sample postal-area distances (km) when no exact coordinates are known.
-   Real system geocodes the address server-side. */
-const POSTAL_KM = { B3H:2, B3J:1, B3K:3, B3L:4, B3M:6, B3N:8, B3P:5, B3S:10, B3T:12, B3V:14, B3W:9, B3X:11, B3Y:13, B3Z:15, B4A:9, B4B:11, B4C:13, B4E:16, B4G:18, B4H:17 };
+/* Zone distances come from restaurant config (setup/database in
+   production). Exact address distance is geocoded server-side there;
+   this sample estimates from the configured zone only. */
+const POSTAL_KM = RESTAURANT.deliveryZone.postalKm;
 function estimateFromPostal() {
   if (state.deliveryDistanceKm != null && !state.deliveryDistanceEstimated) return;
   const postal = ($("postalInput").value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -468,7 +536,7 @@ function estimateFromPostal() {
 function cartTotals() {
   const subtotal = state.cart.reduce((sum, l) => sum + l.unitCents * l.qty, 0);
   const feeKnown = state.fulfilment === "delivery" && state.deliveryDistanceKm != null &&
-    state.deliveryDistanceKm <= RESTAURANT.deliveryMaxKm;
+    state.deliveryDistanceKm <= RESTAURANT.deliveryZone.maxKm;
   const deliveryFee = state.fulfilment === "delivery" && subtotal > 0 && feeKnown
     ? deliveryFeeForKm(state.deliveryDistanceKm) : 0;
   const tax = Math.round((subtotal + deliveryFee) * RESTAURANT.taxRate);
@@ -559,7 +627,6 @@ function renderCart() {
     if (belowMin) $("minimumProgressFill").style.width =
       Math.min(100, Math.round(t.subtotal / RESTAURANT.minimumDeliveryCents * 100)) + "%";
   }
-  if ($("stickyTotal")) $("stickyTotal").textContent = money(t.total);
   const checkoutWarn = $("checkoutMinimumWarning");
   if (checkoutWarn) {
     checkoutWarn.hidden = !belowMin;
@@ -587,10 +654,17 @@ function renderCart() {
   $("sumDeliveryRow").hidden = state.fulfilment !== "delivery";
   $("sumDeliveryLabel").textContent = feeLabel;
   $("sumDelivery").textContent = t.deliveryFeeKnown ? money(t.deliveryFee) : state.deliveryOutsideArea ? "Outside area" : "Enter address";
-  $("sumTax").textContent = money(t.tax);
-  $("sumTipRow").hidden = state.fulfilment !== "delivery" || t.tip === 0;
+  /* Tax is calculated at the end, after the address (Noor): until the
+     delivery fee is known (or pickup), show no tax/total figure that
+     would jump later. */
+  const taxReady = state.fulfilment === "pickup" || t.deliveryFeeKnown;
+  $("sumTax").textContent = taxReady ? money(t.tax) : "At payment";
+  $("sumTotal").textContent = taxReady ? money(t.total) : money(t.subtotal + t.tip) + " + tax";
+  if ($("stickyTotal")) $("stickyTotal").textContent = taxReady ? money(t.total) : money(t.subtotal + t.tip);
+  const stickyLabel = document.querySelector(".checkout-sticky-total span");
+  if (stickyLabel) stickyLabel.textContent = taxReady ? "Total" : "Before tax";
+  $("tipBlock").hidden = state.fulfilment !== "delivery";
   $("sumTip").textContent = money(t.tip);
-  $("sumTotal").textContent = money(t.total);
   updatePlaceOrderButton();
   updateLunchWarning();
   renderAddControls();
@@ -635,6 +709,7 @@ function openItem(item) {
   modalReturnToCart = state.view === "cart";
   $("itemModalTitle").textContent = item.name;
   $("qtyValue").textContent = "1";
+  const pairs = MENU.filter((x) => x.id !== item.id && ["drinks","breads"].includes(x.section) && !x.soldOut).slice(0, 3);
   $("itemModalBody").innerHTML =
     `<img class="modal-photo" src="${esc(item.image)}" alt="${esc(item.name)}" width="480" height="360"><p class="muted" id="itemModalDesc">${esc(item.desc)}</p>${item.dealLabel ? `<p class="modal-deal-line">${esc(item.dealLabel)}${item.meta ? " \u00b7 " + esc(item.meta) : ""}</p>` : ""}` + item.options.map((group) => `
     <fieldset class="option-group" data-group="${esc(group.id)}">
@@ -651,6 +726,10 @@ function openItem(item) {
         </label>`).join("")}
     </fieldset>`).join("") +
     `<label class="field float-field"><input type="text" id="itemNote" maxlength="120" placeholder="Note for the kitchen (optional)" aria-label="Note for the kitchen, optional"><span class="float-label" aria-hidden="true">Kitchen note</span></label>`;
+  if (pairs.length) $("itemModalBody").insertAdjacentHTML("beforeend",
+    `<div class="pairs-well"><h3>Pairs well with</h3><div class="pairs-row">` +
+    pairs.map((x) => `<button type="button" class="pair-chip" data-pair="${esc(x.id)}">${esc(x.name)} \u00b7 ${money(x.priceCents)}</button>`).join("") +
+    `</div></div>`);
   updateModalButton();
   lastFocus = document.activeElement;
   $("itemBackdrop").hidden = false;
@@ -689,8 +768,13 @@ function openCart() {
   showView("cart");
 }
 function closeCart() { goBack(); }
+let histIdx = 0, curHistIdx = 0;
 function showView(name, opts) {
   opts = opts || {};
+  /* Re-opening the view already showing (pop added from cart) must not
+     push a duplicate history entry — Back then lands on the same view
+     and the menu place is lost (audit Dec 17). */
+  if (name === state.view && !opts.fromHistory && !opts.top) { renderCart(); return; }
   if (state.view === "menu" && name !== "menu") menuScrollY = window.scrollY;
   state.view = name;
   document.querySelector("main").hidden = name !== "menu";
@@ -709,10 +793,11 @@ function showView(name, opts) {
   /* One history entry per view: browser Back/Forward walk the same
      path the customer took (menu -> cart -> checkout -> tracking),
      never skipping the cart or leaving dead entries (audit 5). */
-  if (!opts.fromHistory && !opts.replace)
-    history.pushState({ view: name }, "");
-  else if (opts.replace)
-    history.replaceState({ view: name }, "");
+  if (!opts.fromHistory && !opts.replace) {
+    histIdx += 1; curHistIdx = histIdx;
+    history.pushState({ view: name, idx: histIdx }, "");
+  } else if (opts.replace)
+    history.replaceState({ view: name, idx: curHistIdx }, "");
 }
 function goBack() {
   if (history.state && history.state.view === state.view && state.view !== "menu")
@@ -728,8 +813,9 @@ function setFulfilment(value) {
   });
   document.querySelectorAll('input[name="fulfilment"]').forEach((r) => { r.checked = r.value === value; });
   $("deliveryPanel").hidden = value !== "delivery";
-  $("tipPanel").hidden = value !== "delivery";
+  $("tipBlock").hidden = value !== "delivery";
   renumberSteps();
+  if (window.__refreshContinueLabels) window.__refreshContinueLabels();
   if (state.when === "scheduled") setWhen("scheduled");
   renderCart();
 }
@@ -939,7 +1025,7 @@ function updatePlaceOrderButton() {
   btn.classList.toggle("is-blocked", !state.phoneVerified || t.count === 0 || belowMin);
   btn.textContent = !state.phoneVerified ? "Verify phone to continue"
     : belowMin ? `Add ${money(RESTAURANT.minimumDeliveryCents - t.subtotal)} more for delivery`
-    : "Place test order";
+    : `Place order \u00b7 ${money(t.total)}`;
   const sticky = $("stickyPlaceButton");
   if (sticky) { sticky.textContent = btn.textContent; sticky.classList.toggle("is-blocked", btn.classList.contains("is-blocked")); }
   if (!$("placeOrderNote").dataset.error)
@@ -1046,6 +1132,14 @@ function renderOrderAgain() {
 }
 
 /* ---------- wiring ---------- */
+document.addEventListener("input", (e) => {
+  if (e.target.id === "customTipInput") {
+    const v = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+    state.tipPercent = v;
+    document.querySelectorAll("[data-tip]").forEach((b) => { b.classList.remove("is-active"); b.setAttribute("aria-pressed","false"); });
+    renderCart(); saveDraft();
+  }
+});
 document.addEventListener("click", (e) => {
   const add = e.target.closest("[data-add]");
   if (add) {
@@ -1121,6 +1215,24 @@ document.addEventListener("click", (e) => {
   if (star) { renderStars(Number(star.dataset.star)); return; }
 });
 let searchTimer = null;
+$("searchInput").addEventListener("focus", () => { if (!$("searchInput").value) $("searchChips").hidden = false; });
+$("searchInput").addEventListener("blur", () => setTimeout(() => { $("searchChips").hidden = true; }, 180));
+document.addEventListener("click", (e) => {
+  const pair = e.target.closest("[data-pair]");
+  if (pair) { const it = findItem(pair.dataset.pair); if (it) openItemModal(it); return; }
+  const diet = e.target.closest("[data-diet]");
+  if (diet) { state.diet = diet.dataset.diet;
+    document.querySelectorAll("[data-diet]").forEach((b) => { b.classList.toggle("is-active", b === diet); b.setAttribute("aria-pressed", String(b === diet)); });
+    renderMenu(); return; }
+  if (e.target.closest("#largeTextToggle")) {
+    const on = document.documentElement.classList.toggle("large-text");
+    $("largeTextToggle").setAttribute("aria-pressed", String(on));
+    $("largeTextToggle").classList.toggle("is-active", on); return; }
+  const chip = e.target.closest("[data-search-chip]");
+  if (chip) { $("searchInput").value = chip.dataset.searchChip;
+    $("searchInput").dispatchEvent(new Event("input", { bubbles: true }));
+    $("searchChips").hidden = true; }
+});
 $("searchInput").addEventListener("input", (e) => {
   state.search = e.target.value;
   clearTimeout(searchTimer);
@@ -1181,7 +1293,7 @@ function fmtLocalInput(d) {
 function setWhen(value) {
   /* Closed: ASAP is not a real choice — land on Schedule, preselected,
      with the earliest slot (next opening + prep) already filled in. */
-  if (value === "asap" && !isOpenNow()) value = "scheduled";
+  if (value === "asap" && asapProblem()) value = "scheduled";
   state.when = value;
   document.querySelectorAll("[data-when]").forEach((b) => {
     const active = b.dataset.when === value;
@@ -1204,7 +1316,7 @@ document.querySelectorAll("[data-when]").forEach((b) =>
 function scheduleProblem() {
   const v = $("scheduleInput").value;
   if (!v) return "Pick a date and time for your order.";
-  const when = new Date(v), now = new Date();
+  const when = new Date(v), now = restaurantNow();
   if (isNaN(when)) return "Pick a date and time for your order.";
   if (when < now) return "That time has already passed — pick a later time.";
   if (!isOpenNow(now) && when < earliestValidSchedule(now)) {
@@ -1216,7 +1328,7 @@ function scheduleProblem() {
   if (when > new Date(now.getTime() + RESTAURANT.scheduleMaxDays * 864e5))
     return `We take scheduled orders up to ${RESTAURANT.scheduleMaxDays} days ahead — pick a sooner time.`;
   if (!isOpenNow(when))
-    return `We are closed at that time (open ${RESTAURANT.hoursToday}) — pick a time while we are open.`;
+    return `We are closed at that time (open ${RESTAURANT.hours.today}) — pick a time while we are open.`;
   if (state.cart.some((l) => l.itemId === "lunch") && !lunchAvailable(when))
     return "Lunch Special is weekdays until 3 p.m. — pick a weekday lunch time, or remove it from your cart.";
   if (!availableScheduleSlots(now).some((slot) => fmtLocalInput(slot) === v))
@@ -1278,6 +1390,22 @@ function setFieldError(input, errorEl, message) {
   if (errorEl) { errorEl.hidden = !message; errorEl.textContent = message || ""; }
   return !message;
 }
+/* Address sanity (client-side only; real geocoding is server-side):
+   a street address needs a house number, and a typed city must not
+   contradict the postal code's area. */
+function addressProblem() {
+  const addr = $("addressInput").value.trim();
+  if (!addr) return "Add your delivery address, or switch to pickup.";
+  if (!/\d/.test(addr)) return "Add the house number and street, like 123 Robie Street.";
+  const postal = $("postalInput").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const areas = [["dartmouth", ["B2W","B2Y","B3A","B3B"]], ["bedford", ["B4A","B4B"]],
+    ["sackville", ["B4C","B4E","B4G"]], ["halifax", ["B3H","B3J","B3K","B3L","B3M","B3N","B3P","B3S","B3T","B3V","B3W","B3X","B3Y","B3Z"]]];
+  const lower = addr.toLowerCase();
+  for (const [city, prefixes] of areas)
+    if (lower.includes(city) && postal.length >= 3 && postal.slice(0,3) in POSTAL_KM && !prefixes.includes(postal.slice(0,3)))
+      return `That address says ${city[0].toUpperCase()+city.slice(1)} but the postal code is for a different area \u2014 check both.`;
+  return "";
+}
 function validateCheckout() {
   let ok = true, firstBad = null;
   const check = (input, errorEl, message) => {
@@ -1285,7 +1413,7 @@ function validateCheckout() {
   };
   check($("nameInput"), $("nameError"), $("nameInput").value.trim() ? "" : "Add your name so the restaurant knows whose order it is.");
   if (state.fulfilment === "delivery") {
-    check($("addressInput"), $("addressError"), $("addressInput").value.trim() ? "" : "Add your delivery address, or switch to pickup.");
+    check($("addressInput"), $("addressError"), addressProblem());
     $("postalInput").value = $("postalInput").value.trim().toUpperCase();
     const postal = $("postalInput").value;
     if (!postal)
@@ -1294,11 +1422,11 @@ function validateCheckout() {
       check($("postalInput"), $("postalError"), "That postal code does not look right. Example: B3K 1A1.");
     else if (!postal.startsWith("B") || !(postal.replace(/[^A-Z0-9]/g, "").slice(0, 3) in POSTAL_KM) &&
         !(state.deliveryDistanceKm != null && !state.deliveryDistanceEstimated &&
-          state.deliveryDistanceKm <= RESTAURANT.deliveryMaxKm))
+          state.deliveryDistanceKm <= RESTAURANT.deliveryZone.maxKm))
       check($("postalInput"), $("postalError"), "That postal code is outside our delivery area. Choose pickup, or call us and we will see what we can do.");
     else {
       check($("postalInput"), $("postalError"), "");
-      if (state.deliveryDistanceKm != null && state.deliveryDistanceKm > RESTAURANT.deliveryMaxKm)
+      if (state.deliveryDistanceKm != null && state.deliveryDistanceKm > RESTAURANT.deliveryZone.maxKm)
         check($("addressInput"), $("addressError"), `That address is about ${state.deliveryDistanceKm.toFixed(1)} km away, outside our delivery area. Choose pickup, or call us and we will see what we can do.`);
     }
   }
@@ -1358,9 +1486,9 @@ $("placeOrderButton").addEventListener("click", () => {
     setPlaceNote("You are offline — reconnect and place the order again. Your cart is saved on this device.", "warning");
     return;
   }
-  if (!isOpenNow() && state.when !== "scheduled") {
+  if (state.when !== "scheduled" && asapProblem()) {
     setWhen("scheduled");
-    setPlaceNote(`${closedStatusText()} — your order is set to schedule for ${dayLabel(scheduleDate())} ${timeLabel(scheduleDate())}. Check the time above, then place the order.`, "warning");
+    setPlaceNote(`${asapProblem()} Your order is set to schedule for ${dayLabel(scheduleDate())} ${timeLabel(scheduleDate())}. Check the time above, then place the order.`, "warning");
     $("scheduleInput").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
     return;
   }
@@ -1835,7 +1963,7 @@ function restoreCart() {
           qty: Math.min(MAX_QTY, Math.max(1, Math.floor(l.qty) || 1)),
           detail }; });
     if (saved.fulfilment === "delivery" || saved.fulfilment === "pickup") state.fulfilment = saved.fulfilment;
-    if ([0, 10, 15, 20].includes(saved.tipPercent)) state.tipPercent = saved.tipPercent;
+    if (typeof saved.tipPercent === "number" && saved.tipPercent >= 0 && saved.tipPercent <= 100) state.tipPercent = saved.tipPercent;
   } catch (e) { /* fresh cart */ }
 }
 function updateOnlineBanner() {
@@ -1849,8 +1977,14 @@ window.addEventListener("offline", updateOnlineBanner);
    done) and lands on tracking/menu instead of a stale checkout. */
 window.addEventListener("popstate", (e) => {
   const view = (e.state && e.state.view) || "menu";
+  const idx = (e.state && e.state.idx) || 0;
+  const dir = idx < curHistIdx ? -1 : 1;
+  curHistIdx = idx;
   if (state.orderPlaced && (view === "cart" || view === "checkout")) {
-    history.back();
+    /* Skip the finished order's cart/checkout in whichever direction
+       the customer is travelling, so Forward still reaches tracking
+       (audit Dec 17: always-back made Forward dead). */
+    if (dir < 0) history.back(); else history.forward();
     return;
   }
   showView(view, { fromHistory: true });
@@ -1862,8 +1996,8 @@ function fillRestaurantInfo() {
      cart/checkout, where the customer needs them before paying. */
   const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
   set("infoAddress", RESTAURANT.address);
-  set("infoHours", `Open today ${RESTAURANT.hoursToday}`);
-  set("infoArea", `Delivery: ${RESTAURANT.deliveryArea}. Area is checked before payment.`);
+  set("infoHours", `Open today ${RESTAURANT.hours.today}`);
+  set("infoArea", `Delivery: ${RESTAURANT.deliveryZone.label}. Area is checked before payment.`);
   const call = $("callRestaurantLink");
   if (call) { call.href = RESTAURANT.phoneHref; call.setAttribute("aria-label", `Call ${RESTAURANT.name} at ${RESTAURANT.phoneDisplay}`); }
   const callText = $("callRestaurantText");
@@ -1919,9 +2053,13 @@ function init() {
   setInterval(refreshOpenState, 60000);
   updateOnlineBanner();
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-  history.replaceState({ view: "menu" }, "");
+  history.replaceState({ view: "menu", idx: 0 }, "");
 }
 init();
+/* Offline shell: network-first service worker (sw.js) so a reload with
+   no connection still shows the menu; fresh code always wins online. */
+if ("serviceWorker" in navigator && location.protocol.startsWith("http"))
+  navigator.serviceWorker.register("sw.js").catch(() => {});
 
 /* Image retry (delegated; no inline handlers, CSP-safe). */
 document.addEventListener("error", (e) => {
@@ -2000,14 +2138,12 @@ $("backToMenuButton").addEventListener("click", () => { menuScrollY = 0; showVie
    finished cards collapse to a summary with Edit, payment last.
    No numbered decoration. */
 (function checkoutCards(){
-  const panels=[...document.querySelectorAll(".checkout-main > fieldset, .payment-panel")];
+  const panels=[...document.querySelectorAll(".checkout-main > fieldset, .payment-panel")]; /* 3 steps: Delivery details, Your details, Review and pay */
   if(!panels.length) return;
   const summaries=[
-    ()=> (state.fulfilment==="delivery"?"Delivery":"Pickup")+" · "+(state.when==="scheduled"?"Scheduled":"As soon as possible"),
-    ()=> $("addressInput").value.trim()||"Delivery address",
+    ()=> (state.fulfilment==="delivery"?"Delivery":"Pickup")+" · "+(state.when==="scheduled"?"Scheduled":"As soon as possible")+(state.fulfilment==="delivery"&&$("addressInput").value.trim()?" · "+$("addressInput").value.trim():""),
     ()=> [$("nameInput").value.trim(),$("phoneInput").value.trim()].filter(Boolean).join(" · ")||"Name and phone",
-    ()=> state.tipPercent? state.tipPercent+"% tip":"No tip",
-    ()=> "Payment"
+    ()=> "Review and pay"
   ];
   panels.forEach((p,i)=>{
     const legend=p.querySelector("legend");
@@ -2016,7 +2152,7 @@ $("backToMenuButton").addEventListener("click", () => { menuScrollY = 0; showVie
     edit.addEventListener("click",()=>open(i,true)); legend.appendChild(edit);
     if(i<panels.length-1){
       const row=document.createElement("div"); row.className="card-continue-row";
-      const btn=document.createElement("button"); btn.type="button"; btn.className="btn btn-primary card-continue"; btn.textContent="Continue";
+      const btn=document.createElement("button"); btn.type="button"; btn.className="btn btn-primary card-continue"; btn.dataset.panel=i;
       btn.addEventListener("click",()=>{ if(validatePanel(i)) open(nextVisible(i),true); });
       row.appendChild(btn); p.appendChild(row);
     }
@@ -2031,19 +2167,26 @@ $("backToMenuButton").addEventListener("click", () => { menuScrollY = 0; showVie
       p.classList.toggle("is-done",j<i);
       if(p._summary) p._summary.textContent=(!isOpen&&j<i)?p._summaryFn():"";
     });
+    document.querySelectorAll("#stepsProgress li").forEach((li,j)=>{
+      li.classList.toggle("is-current",j===i);
+      li.classList.toggle("is-done",j<i);
+      const b=li.querySelector("button");
+      b.textContent=(j<i?"\u2713 ":"")+["Delivery","Details","Payment"][j];
+      b.setAttribute("aria-current",j===i?"step":"false");
+    });
     if(scroll) panels[i].scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
   }
   function validatePanel(i){
     if(i===0 && state.when==="scheduled"){ const msg=scheduleProblem();
-      setFieldError($("scheduleInput"),$("scheduleError"),msg); return !msg; }
-    if(i===1 && state.fulfilment==="delivery"){
+      setFieldError($("scheduleInput"),$("scheduleError"),msg); if(msg) return false; }
+    if(i===0 && state.fulfilment==="delivery"){
       let ok=true;
-      if(!$("addressInput").value.trim()){ setFieldError($("addressInput"),$("addressError"),"Add your delivery address, or switch to pickup."); ok=false; }
+      const ap=addressProblem(); if(ap){ setFieldError($("addressInput"),$("addressError"),ap); ok=false; }
       const postal=$("postalInput").value.trim().toUpperCase(); $("postalInput").value=postal;
       if(!/^[A-Z]\d[A-Z][ -]?\d[A-Z]\d$/.test(postal)){ setFieldError($("postalInput"),$("postalError"),"Add your postal code so we can check the delivery area. Example: B3K 1A1."); ok=false; }
       return ok;
     }
-    if(i===2){
+    if(i===1){
       let ok=true;
       if(!$("nameInput").value.trim()){ setFieldError($("nameInput"),$("nameError"),"Add your name so the restaurant knows whose order it is."); ok=false; }
       if(phoneDigits().length!==10){ setFieldError($("phoneInput"),$("phoneError"),"That number does not look right. Example: (902) 555-0100."); ok=false; }
@@ -2052,5 +2195,11 @@ $("backToMenuButton").addEventListener("click", () => { menuScrollY = 0; showVie
     return true;
   }
   window.__openCheckoutCard=(el)=>{ const i=panels.findIndex(p=>p.contains(el)); if(i>=0) open(i,false); };
+  const nextLabel=(i)=> i===0 ? "Confirm phone number" : "Review order";
+  window.__refreshContinueLabels=()=>document.querySelectorAll(".card-continue")
+    .forEach((b)=>{ b.textContent=nextLabel(Number(b.dataset.panel)); });
+  window.__refreshContinueLabels();
+  document.querySelectorAll("#stepsProgress li button").forEach((b,j)=>
+    b.addEventListener("click",()=>{ if(b.parentElement.classList.contains("is-done")) open(j,true); }));
   open(0,false);
 })();

@@ -90,6 +90,21 @@
       </button>
     </label>
     <p class="search-status" id="searchStatus" role="status" hidden></p>
+    <div class="search-chips" id="searchChips" hidden aria-label="Popular searches">
+      <button type="button" class="chip-btn" data-search-chip="butter chicken">Butter chicken</button>
+      <button type="button" class="chip-btn" data-search-chip="naan">Naan</button>
+      <button type="button" class="chip-btn" data-search-chip="biryani">Biryani</button>
+      <button type="button" class="chip-btn" data-search-chip="vegetarian">Vegetarian</button>
+    </div>
+  </div>
+
+  <p class="time-promise" id="timePromise" role="status"></p>
+  <div class="diet-filter" id="dietFilterRow" role="group" aria-label="Filter by diet">
+    <button type="button" class="chip-btn is-active" data-diet="all" aria-pressed="true">Everything</button>
+    <button type="button" class="chip-btn" data-diet="vegetarian" aria-pressed="false">Vegetarian</button>
+    <button type="button" class="chip-btn" data-diet="vegan" aria-pressed="false">Vegan</button>
+    <button type="button" class="chip-btn" data-diet="no-spice" aria-pressed="false">No spice</button>
+    <button type="button" class="chip-btn" id="largeTextToggle" aria-pressed="false">Large text</button>
   </div>
 
   <!-- Categories -->
@@ -135,7 +150,7 @@
       <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
     </div>
     <p class="powered">Ordering powered by CounterDoor &middot; Demo build: sample menu, test code, and test payments &mdash; no real orders yet.</p>
-    <p class="app-version">Preview design v3 restored — glitches fixed, not live</p>
+    <p class="app-version">Preview design v3 restored — glitches fixed, not live · audit pass Dec 17</p>
   </section>
 </main>
 
@@ -213,10 +228,15 @@
     <h1>Checkout</h1>
   </div>
 
+  <ol class="steps-progress" id="stepsProgress" aria-label="Checkout progress">
+    <li data-step="0"><button type="button">Delivery</button></li>
+    <li data-step="1"><button type="button">Details</button></li>
+    <li data-step="2"><button type="button">Payment</button></li>
+  </ol>
   <div class="checkout-grid">
     <div class="checkout-main">
       <fieldset class="panel">
-        <legend>Delivery or pickup?</legend>
+        <legend>Delivery details</legend>
         <div class="choice-row">
           <label class="choice"><input type="radio" name="fulfilment" value="delivery" checked> Delivery</label>
           <label class="choice"><input type="radio" name="fulfilment" value="pickup"> Pickup</label>
@@ -235,10 +255,9 @@
           <span class="field-hint" id="scheduleHint">Up to 3 days ahead &middot; paid now</span>
           <span class="field-error" id="scheduleError" role="alert" hidden></span>
         </label>
-      </fieldset>
-
-      <fieldset class="panel" id="deliveryPanel">
-        <legend>Where should we deliver?</legend>
+      
+      <div class="address-block" id="deliveryPanel">
+        <p class="address-heading">Where should we deliver?</p>
         <div class="field float-field address-field">
           <div class="address-wrap">
             <input type="text" id="addressInput" maxlength="160" autocomplete="street-address" placeholder="Street address &mdash; start typing"
@@ -262,10 +281,12 @@
         </div>
         <label class="field float-field"><input type="text" id="notesInput" maxlength="200" placeholder="Delivery notes (optional)" aria-label="Delivery notes, optional"><span class="float-label" aria-hidden="true">Delivery notes</span></label>
         <p class="field-note" id="areaNote">We check your postal code is in the delivery area before you pay.</p>
+      </div>
       </fieldset>
 
+
       <fieldset class="panel">
-        <legend>Your name and phone</legend>
+        <legend>Your details</legend>
         <p class="saved-note" id="savedDetailsNote" hidden>Saved from your last order on this device. Check it is still right.</p>
         <label class="field float-field"><input type="text" id="nameInput" maxlength="80" autocomplete="name" placeholder="Your name" aria-label="Your name"><span class="float-label" aria-hidden="true">Name</span><span class="field-error" id="nameError" role="alert" hidden></span></label>
         <label class="field float-field"><input type="tel" id="phoneInput" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="Mobile &mdash; (902) 555-0100" aria-label="Mobile number"><span class="float-label" aria-hidden="true">Mobile number</span><span class="field-error" id="phoneError" role="alert" hidden></span></label>
@@ -280,33 +301,33 @@
         <p class="test-note" id="testCodeNote">Temporary test code: <strong>123456</strong> &mdash; real text codes coming with SMS setup.</p>
       </fieldset>
 
-      <fieldset class="panel" id="tipPanel">
-        <legend>Tip for your driver</legend>
-        <div class="tip-row" id="tipButtons">
-          <button type="button" class="tip-btn is-active" data-tip="0" aria-pressed="true">No tip</button>
-          <button type="button" class="tip-btn" data-tip="10" aria-pressed="false">10%</button>
-          <button type="button" class="tip-btn" data-tip="15" aria-pressed="false">15%</button>
-          <button type="button" class="tip-btn" data-tip="20" aria-pressed="false">20%</button>
-        </div>
-        <p class="field-note">100% of your tip goes to your driver.</p>
-      </fieldset>
-
     </div>
 
-    <aside class="panel checkout-summary" aria-label="Order summary">
+
+    <fieldset class="panel payment-panel">
+      <legend>Review and pay</legend>
+    <aside class="checkout-summary" aria-label="Order summary">
       <h2>Order summary</h2>
       <ul class="cart-lines" id="summaryLines"></ul>
       <div class="totals">
         <div class="total-row"><span>Subtotal</span><span id="sumSubtotal">$0.00</span></div>
         <div class="total-row" id="sumDeliveryRow"><span id="sumDeliveryLabel">Delivery fee</span><span id="sumDelivery">$0.00</span></div>
         <div class="total-row"><span>Tax (15% HST)</span><span id="sumTax">$0.00</span></div>
-        <div class="total-row" id="sumTipRow"><span>Driver tip</span><span id="sumTip">$0.00</span></div>
+        <div class="tip-block" id="tipBlock">
+          <div class="total-row"><span>Tip for your driver</span><span id="sumTip">$0.00</span></div>
+          <div class="tip-row" id="tipButtons">
+            <button type="button" class="tip-btn" data-tip="0" aria-pressed="false">No tip</button>
+            <button type="button" class="tip-btn" data-tip="10" aria-pressed="false">10%</button>
+            <button type="button" class="tip-btn is-active" data-tip="15" aria-pressed="true">15%</button>
+            <button type="button" class="tip-btn" data-tip="20" aria-pressed="false">20%</button>
+            <label class="tip-custom"><input type="number" id="customTipInput" min="0" max="100" inputmode="numeric" placeholder="Custom %" aria-label="Custom tip percent"></label>
+          </div>
+          <p class="field-note">100% of your tip goes to your driver.</p>
+        </div>
         <div class="total-row total-grand"><span>Total</span><span id="sumTotal">$0.00</span></div>
       </div>
     </aside>
 
-    <fieldset class="panel payment-panel">
-      <legend>Payment</legend>
       <!-- Stripe seam: wallet buttons + card fields are hosted by Stripe
            Elements in production. Card numbers never touch our code/servers.
            Test build: fields validate format only, nothing is stored or sent. -->
