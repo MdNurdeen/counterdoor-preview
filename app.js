@@ -91,7 +91,7 @@ function spiceOptions() {
 const state = {
   fulfilment: "delivery",
   cart: [], // {key, itemId, name, unitCents, qty, detail}
-  tipPercent: 15,
+  tipPercent: 0, /* no preselected tip: customer chooses (audit 10) */
   view: "menu",
   phoneVerified: false,
   verifiedPhoneDigits: "",
@@ -100,6 +100,8 @@ const state = {
   search: "",
   deliveryDistanceKm: null, // set from address suggestion / location
   deliveryDistanceEstimated: false,
+  deliveryOutsideArea: false, /* postal prefix we do not serve (audit 1) */
+  orderPlaced: false,
 };
 const $ = (id) => document.getElementById(id);
 const money = (cents) => "$" + (cents / 100).toFixed(2);
@@ -110,6 +112,21 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) =>
 const allItems = () => MENU.flatMap((s) => s.items.map((i) => ({ ...i, section: s.id })));
 const findItem = (id) => allItems().find((i) => i.id === id);
 const MAX_QTY = 20; // per line; larger orders should call the restaurant
+/* Sample hours 11 a.m.–10 p.m. daily, checked against the real clock
+   (audit 13: no static "Open now" at 2 a.m.). Owner hours come from
+   the restaurant app in production. */
+const OPEN_HOUR = 11, CLOSE_HOUR = 22;
+function isOpenNow(d) { const h = (d || new Date()).getHours(); return h >= OPEN_HOUR && h < CLOSE_HOUR; }
+function lunchAvailable(d) {
+  const now = d || new Date(), day = now.getDay();
+  return day >= 1 && day <= 5 && now.getHours() >= OPEN_HOUR && now.getHours() < 15;
+}
+function itemUnavailable(item) {
+  if (item.soldOut) return "soldout";
+  if (!isOpenNow()) return "closed";
+  if (item.id === "lunch" && !lunchAvailable()) return "lunch";
+  return "";
+}
 
 /* ---------- menu rendering ---------- */
 function renderCategories() {
@@ -171,18 +188,26 @@ function renumberSteps() {
   });
 }
 function highlight(text) {
-  const q = state.search.trim();
-  if (!q) return esc(text);
-  const i = text.toLowerCase().indexOf(q.toLowerCase());
-  if (i < 0) return esc(text);
-  return esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + q.length)) + "</mark>" + esc(text.slice(i + q.length));
+  const tokens = state.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return esc(text);
+  const lower = text.toLowerCase();
+  let out = "", i = 0;
+  while (i < text.length) {
+    let hit = null;
+    for (const t of tokens) if (lower.startsWith(t, i) && (!hit || t.length > hit.length)) hit = t;
+    if (hit) { out += "<mark>" + esc(text.slice(i, i + hit.length)) + "</mark>"; i += hit.length; }
+    else { out += esc(text[i]); i += 1; }
+  }
+  return out;
 }
 function itemQty(itemId) {
   return state.cart.filter((l) => l.itemId === itemId).reduce((n, l) => n + l.qty, 0);
 }
 function addControl(item) {
-  if (item.soldOut) return `<button type="button" class="add-button" data-add="${esc(item.id)}" disabled aria-label="${esc(item.name)} is sold out"><span>Sold out</span></button>`;
-  if (!RESTAURANT.open) return `<button type="button" class="add-button" data-add="${esc(item.id)}" disabled aria-label="Restaurant is closed"><span>Closed</span></button>`;
+  const un = itemUnavailable(item);
+  if (un === "soldout") return `<button type="button" class="add-button" data-add="${esc(item.id)}" disabled aria-label="${esc(item.name)} is sold out"><span>Sold out</span></button>`;
+  if (un === "closed") return `<button type="button" class="add-button" data-add="${esc(item.id)}" disabled aria-label="Restaurant is closed"><span>Closed</span></button>`;
+  if (un === "lunch") return `<button type="button" class="add-button" data-add="${esc(item.id)}" disabled aria-label="Lunch Special is weekdays until 3 p.m."><span>Until 3 p.m.</span></button>`;
   const qty = itemQty(item.id);
   if (qty > 0) return `<span class="row-stepper" role="group" aria-label="${esc(item.name)} quantity in cart">
       <button type="button" data-row-dec="${item.id}" aria-label="Remove one ${esc(item.name)}">&minus;</button>
@@ -215,17 +240,27 @@ function itemCard(item, eager) {
     </div>
     <div class="item-side">
       ${item.dealLabel && !item.soldOut ? `<span class="deal-label">${esc(item.dealLabel)}</span>` : ""}
-      <div class="item-photo"><img src="${esc(item.image)}" alt="${esc(item.name)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="640" height="480"></div>
+      <div class="item-photo"><img src="${esc(item.image.replace(/\.jpg$/, "-320.jpg"))}" srcset="${esc(item.image.replace(/\.jpg$/, "-320.jpg"))} 320w, ${esc(item.image)} 480w" sizes="160px" alt="${esc(item.name)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="320" height="240"></div>
       <div class="add-wrap" data-add-wrap="${esc(item.id)}">${addControl(item)}</div>
     </div>
   </article>`;
 }
 function renderMenu() {
-  const q = state.search.trim().toLowerCase();
+  const tokens = state.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const q = tokens.join(" ");
   let visible = 0;
+  const seen = new Set(); /* search shows each dish once, not per section */
+  $("categoryNav").hidden = !!q; /* tabs are meaningless mid-search */
   $("menuSections").innerHTML = MENU.map((section) => {
-    const items = section.items.filter((i) =>
-      !q || (i.name + " " + i.desc + " " + (i.tags || []).join(" ")).toLowerCase().includes(q));
+    const items = section.items.filter((i) => {
+      if (!q) return true;
+      if (seen.has(i.id)) return false;
+      const hay = (i.name + " " + i.desc + " " + (i.tags || []).join(" ") + " " +
+        (i.options || []).flatMap((g) => g.choices.map((c) => c.label)).join(" ")).toLowerCase();
+      const ok = tokens.every((t) => hay.includes(t));
+      if (ok) seen.add(i.id);
+      return ok;
+    });
     visible += items.length;
     if (!items.length) return "";
     return `<section class="menu-section" id="section-${esc(section.id)}">
@@ -257,12 +292,15 @@ function distanceKm(lat1, lon1, lat2, lon2) {
 function setDeliveryDistance(km, estimated) {
   state.deliveryDistanceKm = km == null ? null : Math.round(km * 10) / 10;
   state.deliveryDistanceEstimated = !!estimated;
+  if (km != null) state.deliveryOutsideArea = false;
   const note = $("areaNote");
   if (note) {
     if (state.deliveryDistanceKm == null)
       note.textContent = `Delivery fee depends on distance: ${money(RESTAURANT.deliveryBaseFeeCents)} covers the first ${RESTAURANT.deliveryIncludedKm} km, then ${money(RESTAURANT.deliveryPerKmCents)} per extra km. Enter your address to see your exact fee before you pay.`;
     else if (state.deliveryDistanceKm > RESTAURANT.deliveryMaxKm)
       note.textContent = `That address is about ${state.deliveryDistanceKm.toFixed(1)} km away, outside our delivery area. Choose pickup, or call us and we will see what we can do.`;
+    else if (state.deliveryOutsideArea)
+      note.textContent = "That postal code is outside our delivery area. Choose pickup, or call us and we will see what we can do.";
     else
       note.textContent = `About ${state.deliveryDistanceKm.toFixed(1)} km away${estimated ? " (estimated from postal code)" : ""} — delivery fee ${money(deliveryFeeForKm(state.deliveryDistanceKm))}, shown in your total before you pay.`;
   }
@@ -276,8 +314,12 @@ function estimateFromPostal() {
   const postal = ($("postalInput").value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
   const addr = ($("addressInput").value || "").trim();
   const km = POSTAL_KM[postal.slice(0,3)];
+  /* Unknown B-prefix = outside the area we serve, never a free pass:
+     no fee is invented and checkout blocks delivery (audit 1). */
+  state.deliveryOutsideArea = postal.length >= 3 && km == null;
   if (addr && km != null) setDeliveryDistance(km, true);
   else if (state.deliveryDistanceEstimated) setDeliveryDistance(null, false);
+  else renderCart();
 }
 function cartTotals() {
   const subtotal = state.cart.reduce((sum, l) => sum + l.unitCents * l.qty, 0);
@@ -304,6 +346,8 @@ function renderCart() {
   const prevCount = Number(countEl.dataset.count || 0);
   countEl.hidden = t.count === 0;
   countEl.textContent = t.count;
+  $("cartButton").setAttribute("aria-label",
+    t.count === 0 ? "Open cart, empty" : `Open cart, ${t.count} item${t.count === 1 ? "" : "s"}`);
   countEl.dataset.count = t.count;
   if (t.count > prevCount && prevCount > 0) {
     countEl.classList.remove("is-bumping");
@@ -314,10 +358,15 @@ function renderCart() {
   document.body.classList.toggle("has-bottom-bar", (t.count > 0 && state.view === "menu") || (state.view === "cart" && t.count > 0) || state.view === "checkout");
   $("cartFoot").hidden = t.count === 0;
   $("cartBarLabel").textContent = `View cart · ${t.count} item${t.count === 1 ? "" : "s"}`;
-  $("cartBarTotal").textContent = money(t.total);
+  $("cartBarTotal").textContent = money(t.total) + (state.fulfilment === "delivery" && !t.deliveryFeeKnown ? " + delivery" : "");
   $("cartEmpty").hidden = t.count > 0;
   $("cartTotals").hidden = t.count === 0;
-  $("checkoutButton").disabled = t.count === 0;
+  const belowMinEarly = state.fulfilment === "delivery" && t.subtotal > 0 &&
+    t.subtotal < RESTAURANT.minimumDeliveryCents;
+  $("checkoutButton").disabled = t.count === 0 || belowMinEarly;
+  $("checkoutButton").textContent = belowMinEarly
+    ? `Add ${money(RESTAURANT.minimumDeliveryCents - t.subtotal)} more for delivery`
+    : "Go to checkout";
 
   const lineHtml = (l) => `<li class="cart-line">
       <div class="cart-line-body">
@@ -342,15 +391,18 @@ function renderCart() {
     ? `Delivery (${state.deliveryDistanceKm.toFixed(1)} km${state.deliveryDistanceEstimated ? ", est." : ""})`
     : "Delivery fee";
   $("deliveryFeeLabel").textContent = feeLabel;
-  $("deliveryFeeValue").textContent = t.deliveryFeeKnown ? money(t.deliveryFee) : "By distance at checkout";
+  $("deliveryFeeValue").textContent = t.deliveryFeeKnown ? money(t.deliveryFee) : state.deliveryOutsideArea ? "Outside delivery area" : "By distance at checkout";
   const feeNote = $("deliveryFeeNote");
   if (feeNote) feeNote.textContent = state.fulfilment === "delivery" && !t.deliveryFeeKnown && t.count > 0
-    ? `Delivery fee is based on distance (${money(RESTAURANT.deliveryBaseFeeCents)} for the first ${RESTAURANT.deliveryIncludedKm} km, then ${money(RESTAURANT.deliveryPerKmCents)}/km) and is added once you enter your address at checkout. Total above does not include it yet.`
+    ? `Delivery fee is based on distance (${money(RESTAURANT.deliveryBaseFeeCents)} for the first ${RESTAURANT.deliveryIncludedKm} km, then ${money(RESTAURANT.deliveryPerKmCents)}/km) and is added once you enter your address at checkout. Total above does not include the fee or the tax on it yet.`
     : "";
   $("taxValue").textContent = money(t.tax);
-  $("tipRow").hidden = state.fulfilment !== "delivery";
+  $("tipRow").hidden = state.fulfilment !== "delivery" || t.tip === 0;
   $("tipValue").textContent = money(t.tip);
   $("grandTotalValue").textContent = money(t.total);
+  const gtl = $("grandTotalLabel");
+  if (gtl) gtl.textContent = state.fulfilment === "delivery" && !t.deliveryFeeKnown
+    ? "Total before delivery fee" : "Total";
 
   const belowMin = state.fulfilment === "delivery" && t.subtotal > 0 &&
     t.subtotal < RESTAURANT.minimumDeliveryCents;
@@ -393,9 +445,9 @@ function renderCart() {
   $("sumSubtotal").textContent = money(t.subtotal);
   $("sumDeliveryRow").hidden = state.fulfilment !== "delivery";
   $("sumDeliveryLabel").textContent = feeLabel;
-  $("sumDelivery").textContent = t.deliveryFeeKnown ? money(t.deliveryFee) : "Enter address";
+  $("sumDelivery").textContent = t.deliveryFeeKnown ? money(t.deliveryFee) : state.deliveryOutsideArea ? "Outside area" : "Enter address";
   $("sumTax").textContent = money(t.tax);
-  $("sumTipRow").hidden = state.fulfilment !== "delivery";
+  $("sumTipRow").hidden = state.fulfilment !== "delivery" || t.tip === 0;
   $("sumTip").textContent = money(t.tip);
   $("sumTotal").textContent = money(t.total);
   updatePlaceOrderButton();
@@ -421,6 +473,7 @@ function quickAddSelection(item) {
   return { detail: labels.join(", "), unitCents: item.priceCents + extra };
 }
 function quickAdd(item) {
+  if (itemUnavailable(item)) { openItem(item); return false; }
   const sel = quickAddSelection(item);
   if (!sel) { openItem(item); return false; }
   addLine(item, 1, sel.detail, sel.unitCents);
@@ -433,8 +486,10 @@ function closeItemModal() {
   if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
 function openItem(item) {
-  if (item.soldOut) { showToast(`${item.name} is sold out today — the rest of the menu is available.`); announce(`${item.name} is sold out today.`); return; }
-  if (!RESTAURANT.open) { showToast(`Closed right now — opens ${RESTAURANT.opensAt}. You can browse the menu meanwhile.`); return; }
+  const un = itemUnavailable(item);
+  if (un === "soldout") { showToast(`${item.name} is sold out today — the rest of the menu is available.`); announce(`${item.name} is sold out today.`); return; }
+  if (un === "closed") { showToast(`Closed right now — opens ${RESTAURANT.opensAt}. You can browse the menu meanwhile, or schedule an order.`); announce(`Closed right now, opens ${RESTAURANT.opensAt}.`); return; }
+  if (un === "lunch") { showToast("Lunch Special is weekdays until 3 p.m."); announce("Lunch Special is weekdays until 3 p.m."); return; }
   if (!item.options || item.options.length === 0) { addLine(item, 1, "", item.priceCents); return; }
   modalItem = item; modalQty = 1;
   modalReturnToCart = state.view === "cart";
@@ -488,12 +543,15 @@ function flashAdded(itemId) {
    normal view like checkout/tracking, so the dish sheet (fixed, z 100+)
    always opens ON TOP of it — pop flavour from cart included. */
 let cartReturnView = "menu";
+let menuScrollY = 0; /* customer's place in the menu (audit 4) */
 function openCart() {
   if (state.view !== "cart") cartReturnView = state.view;
   showView("cart");
 }
-function closeCart() { showView(cartReturnView === "cart" ? "menu" : cartReturnView); }
-function showView(name) {
+function closeCart() { goBack(); }
+function showView(name, opts) {
+  opts = opts || {};
+  if (state.view === "menu" && name !== "menu") menuScrollY = window.scrollY;
   state.view = name;
   document.querySelector("main").hidden = name !== "menu";
   $("cartView").hidden = name !== "cart";
@@ -503,7 +561,22 @@ function showView(name) {
     (name === "menu" && cartTotals().count > 0) ||
     (name === "cart" && cartTotals().count > 0) || name === "checkout");
   renderCart();
-  window.scrollTo({ top: 0 });
+  /* Instant, not smooth: restoring a place must not animate past it. */
+  if (name === "menu" && !opts.top) window.scrollTo({ top: menuScrollY, behavior: "instant" });
+  else window.scrollTo({ top: 0, behavior: "instant" });
+  if (name === "menu") { renderOrderAgain(); if (window.__resetPlacing) window.__resetPlacing(); }
+  /* One history entry per view: browser Back/Forward walk the same
+     path the customer took (menu -> cart -> checkout -> tracking),
+     never skipping the cart or leaving dead entries (audit 5). */
+  if (!opts.fromHistory && !opts.replace)
+    history.pushState({ view: name }, "");
+  else if (opts.replace)
+    history.replaceState({ view: name }, "");
+}
+function goBack() {
+  if (history.state && history.state.view === state.view && state.view !== "menu")
+    history.back();
+  else showView("menu");
 }
 function setFulfilment(value) {
   state.fulfilment = value;
@@ -521,12 +594,73 @@ function setFulfilment(value) {
 
 /* ---------- phone verification (SMS seam) ---------- */
 let codeCooldownUntil = 0, codeAttempts = 0, codeLockUntil = 0, codeLockTimer = null;
+/* Lockout + attempts + cooldown survive reload (audit 2). Client-side
+   persistence only raises the bar — real SMS MUST rate-limit attempts
+   server-side; a determined attacker can clear site data. */
+function saveCodeGuard() {
+  try { localStorage.setItem("counterdoor-code-guard", JSON.stringify(
+    { attempts: codeAttempts, lockUntil: codeLockUntil, cooldownUntil: codeCooldownUntil })); }
+  catch (e) { /* optional */ }
+}
+function loadCodeGuard() {
+  try {
+    const g = JSON.parse(localStorage.getItem("counterdoor-code-guard") || "null");
+    if (!g) return;
+    codeAttempts = Math.min(20, Math.max(0, Number(g.attempts) || 0));
+    codeLockUntil = Number(g.lockUntil) || 0;
+    codeCooldownUntil = Number(g.cooldownUntil) || 0;
+    if (Date.now() >= codeLockUntil && codeLockUntil) { codeAttempts = 0; codeLockUntil = 0; saveCodeGuard(); }
+  } catch (e) { /* fresh guard */ }
+}
+/* Verified-device proof (audit 3): a plain verifiedPhone flag in
+   storage was forgeable by writing one key. Now verification issues a
+   tamper-evident proof bound to a random per-device secret + expiry;
+   the naive write no longer verifies. Honest limit: anyone with full
+   device/storage access can still forge it — only a server session
+   (real SMS + backend) truly closes this. */
+function deviceSecret() {
+  try {
+    let s = localStorage.getItem("counterdoor-device-secret");
+    if (!s) {
+      s = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+        (b) => b.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem("counterdoor-device-secret", s);
+    }
+    return s;
+  } catch (e) { return "no-storage"; }
+}
+function proofHash(str) { /* cyrb53 — tamper-evidence, not cryptography */
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+}
+function issueVerifiedProof(digits) {
+  const issuedAt = Date.now();
+  const proof = { v: 2, phone: digits, issuedAt,
+    mac: proofHash(digits + "|" + issuedAt + "|" + deviceSecret()) };
+  try { localStorage.setItem("counterdoor-verified", JSON.stringify(proof)); } catch (e) {}
+  return proof;
+}
+function readVerifiedProof(digits) {
+  try {
+    const p = JSON.parse(localStorage.getItem("counterdoor-verified") || "null");
+    if (!p || p.v !== 2 || p.phone !== digits || !p.issuedAt) return false;
+    if (Date.now() - p.issuedAt > 90 * 864e5) return false; /* re-verify after 90 days */
+    return p.mac === proofHash(p.phone + "|" + p.issuedAt + "|" + deviceSecret());
+  } catch (e) { return false; }
+}
 function showLockoutCountdown() {
   clearInterval(codeLockTimer);
   const tick = () => {
     const left = Math.ceil((codeLockUntil - Date.now()) / 1000);
     if (left <= 0) {
       clearInterval(codeLockTimer);
+      codeAttempts = 0; codeLockUntil = 0; saveCodeGuard();
       $("codeStatus").classList.remove("is-error");
       $("codeStatus").textContent = "You can send a new code now.";
       return;
@@ -575,8 +709,8 @@ function sendCode() {
     if (!$("codeRow").hidden) $("codeInput").focus();
     return;
   }
-  if (phoneDigits().length < 10) {
-    setFieldError($("phoneInput"), $("phoneError"), "Enter a valid mobile number first.");
+  if (phoneDigits().length !== 10 || /[a-z]/i.test($("phoneInput").value)) {
+    setFieldError($("phoneInput"), $("phoneError"), "Enter a valid 10-digit mobile number first.");
     $("phoneInput").focus();
     return;
   }
@@ -585,12 +719,13 @@ function sendCode() {
   /* TODO: call SMS provider via a server function and remove TEST_CODE.
      Real version: code check + attempt limits MUST be server-side
      rate-limited; the client counter here is only UX. */
-  if (Date.now() >= codeLockUntil) codeAttempts = 0;
+  /* Resending never resets wrong-try attempts (audit 2). */
   $("codeRow").hidden = false;
   $("codeInput").value = "";
   $("codeStatus").classList.remove("is-success");
   $("codeStatus").textContent = "Code sent — type it in and it verifies by itself.";
   codeCooldownUntil = Date.now() + 30000;
+  saveCodeGuard();
   $("sendCodeButton").textContent = "Send code again";
   $("codeInput").focus();
 }
@@ -619,8 +754,10 @@ function verifyCode() {
     if (codeAttempts >= 5) {
       codeLockUntil = Date.now() + 60000;
       codeCooldownUntil = Math.max(codeCooldownUntil, codeLockUntil);
+      saveCodeGuard();
       showLockoutCountdown();
     } else {
+      saveCodeGuard();
       $("codeStatus").textContent = "That code is not right — check it and try again.";
     }
     $("codeInput").select();
@@ -628,12 +765,16 @@ function verifyCode() {
   }
   state.phoneVerified = true;
   state.verifiedPhoneDigits = phoneDigits();
-  /* Remember this device as verified for this number, so a returning
-     customer never re-verifies the same phone (planned: verify once). */
+  codeAttempts = 0; codeLockUntil = 0; saveCodeGuard();
+  /* Remember this device as verified for this number (proof record,
+     audit 3), so a returning customer never re-verifies the same
+     phone. Contact details are stored separately, without any
+     verified flag. */
+  issueVerifiedProof(state.verifiedPhoneDigits);
   try { localStorage.setItem("counterdoor-details", JSON.stringify({
     name: $("nameInput").value.trim(), phone: $("phoneInput").value.trim(),
     address: $("addressInput").value.trim(), unit: $("unitInput").value.trim(),
-    postal: $("postalInput").value.trim(), verifiedPhone: state.verifiedPhoneDigits })); } catch (e) { /* optional */ }
+    postal: $("postalInput").value.trim() })); } catch (e) { /* optional */ }
   setVerifiedUI();
   updatePlaceOrderButton();
   announce("Phone verified.");
@@ -686,6 +827,9 @@ function renderTracking(currentStep) {
   back.classList.toggle("btn-primary", $("ratingPanel").hidden);
   back.classList.toggle("btn-secondary", !$("ratingPanel").hidden);
   $("messageDriverButton").hidden = state.fulfilment === "pickup";
+  /* Call driver is real once a driver exists (step 3+ delivery);
+     sample number in test build, driver's number from dispatch live. */
+  $("callDriverLink").hidden = !(state.fulfilment === "delivery" && currentStep >= 3);
 }
 function renderStars(selected) {
   $("starRow").innerHTML = [1, 2, 3, 4, 5].map((n) =>
@@ -718,19 +862,42 @@ function renderOrderAgain() {
           b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on));
         });
       }
+      const skipped = [];
+      let added = 0;
       saved.lines.forEach((l) => {
         const item = findItem(l.itemId);
-        if (item && !item.soldOut) {
+        if (item && !itemUnavailable(item)) {
           const extra = Math.min(2000, Math.max(0, (Number(l.unitCents) || item.priceCents) - item.priceCents));
           addLine(item, l.qty, String(l.detail || "").slice(0, 160), item.priceCents + extra);
-        }
+          added += 1;
+        } else if (item) skipped.push(item.name);
       });
+      return { added, skipped };
     };
-    $("orderAgainButton").onclick = () => { refill(); openCart(); };
-    $("orderAgainCheckoutButton").onclick = () => { refill(); showView("checkout"); renderCart(); };
+    const reorder = (toCheckout) => {
+      const { added, skipped } = refill();
+      const notice = $("cartNotice");
+      if (skipped.length) {
+        notice.textContent = added
+          ? `${skipped.join(", ")} ${skipped.length === 1 ? "is" : "are"} not available right now, so ${skipped.length === 1 ? "it was" : "they were"} left out. Everything else is in your cart.`
+          : `${skipped.join(", ")} ${skipped.length === 1 ? "is" : "are"} not available right now, so nothing was added. Pick something else from the menu.`;
+        notice.hidden = false;
+        announce(notice.textContent);
+      } else notice.hidden = true;
+      /* Below-minimum or nothing added: land in cart with the reason,
+         never a dead-end checkout (audit 6+7). */
+      const t = cartTotals();
+      const belowMin = state.fulfilment === "delivery" && t.subtotal > 0 &&
+        t.subtotal < RESTAURANT.minimumDeliveryCents;
+      if (toCheckout && added && !belowMin) { showView("checkout"); renderCart(); }
+      else openCart();
+    };
+    $("orderAgainButton").onclick = () => reorder(false);
+    $("orderAgainCheckoutButton").onclick = () => reorder(true);
     $("notYouButton").onclick = () => {
       localStorage.removeItem("counterdoor-last-order");
       localStorage.removeItem("counterdoor-details");
+      localStorage.removeItem("counterdoor-verified");
       $("orderAgain").hidden = true;
     };
   } catch (e) { /* remembered device is optional; menu still works */ }
@@ -739,20 +906,34 @@ function renderOrderAgain() {
 /* ---------- wiring ---------- */
 document.addEventListener("click", (e) => {
   const add = e.target.closest("[data-add]");
-  if (add) { quickAdd(findItem(add.dataset.add)); return; }
+  if (add) {
+    const article = add.closest(".menu-item");
+    quickAdd(findItem(add.dataset.add));
+    /* Add becomes a stepper: keep keyboard focus on the new control
+       instead of dropping it to the page body (fresh audit). */
+    const next = article && article.querySelector("[data-row-inc]");
+    if (next) next.focus({ preventScroll: true });
+    return;
+  }
   const rowInc = e.target.closest("[data-row-inc]"), rowDec = e.target.closest("[data-row-dec]");
   if (rowInc) {
     const item = findItem(rowInc.dataset.rowInc);
+    const article = rowInc.closest(".menu-item");
     const lines = state.cart.filter((l) => l.itemId === item.id);
     const last = lines[lines.length - 1];
     if (last) addLine(item, 1, last.detail, last.unitCents); // same spice/extras, no dialog
     else quickAdd(item);
+    const next = article && article.querySelector("[data-row-inc]");
+    if (next) next.focus({ preventScroll: true });
     return;
   }
   if (rowDec) {
+    const article = rowDec.closest(".menu-item");
     const lines = state.cart.filter((l) => l.itemId === rowDec.dataset.rowDec);
     const line = lines[lines.length - 1];
     if (line) { line.qty -= 1; if (line.qty <= 0) state.cart = state.cart.filter((l) => l !== line); renderCart(); }
+    const next = article && (article.querySelector("[data-row-dec]") || article.querySelector("[data-add]"));
+    if (next) next.focus({ preventScroll: true });
     return;
   }
   const card = e.target.closest(".menu-item");
@@ -774,9 +955,16 @@ document.addEventListener("click", (e) => {
   }
   const inc = e.target.closest("[data-inc]"), dec = e.target.closest("[data-dec]");
   if (inc || dec) {
-    const key = (inc || dec).dataset.inc || (inc || dec).dataset.dec;
+    const btn = inc || dec;
+    const key = btn.dataset.inc || btn.dataset.dec;
+    const listId = btn.closest("#summaryLines") ? "summaryLines" : "cartLines";
     const line = state.cart.find((l) => l.key === key);
     if (line) { line.qty = Math.min(MAX_QTY, line.qty + (inc ? 1 : -1)); if (line.qty <= 0) state.cart = state.cart.filter((l) => l !== line); renderCart(); }
+    /* Lines re-render: restore focus to the same stepper (fresh audit). */
+    const next = document.querySelector(
+      `#${listId} [data-${inc ? "inc" : "dec"}="${CSS.escape(key)}"]`) ||
+      document.querySelector(`#${listId} [data-inc], #${listId} [data-dec]`);
+    if (next) next.focus({ preventScroll: true });
     return;
   }
   const toggle = e.target.closest("[data-fulfilment]");
@@ -802,10 +990,10 @@ $("clearSearchButton").addEventListener("click", clearSearch);
 document.querySelectorAll("[data-suggest]").forEach((b) => b.addEventListener("click", () => {
   state.search = b.dataset.suggest; $("searchInput").value = state.search; renderMenu();
 }));
-$("browseMenuButton").addEventListener("click", () => showView("menu"));
+$("browseMenuButton").addEventListener("click", () => { menuScrollY = 0; showView("menu", { top: true }); });
 document.querySelectorAll("[data-nav]").forEach((link) => link.addEventListener("click", (e) => {
   e.preventDefault();
-  if (state.view !== "menu") showView("menu");
+  if (state.view !== "menu") showView("menu", { top: true });
   const target = link.dataset.nav === "top" ? document.body : $(link.dataset.nav);
   if (target === document.body) window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   else if (target) target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -841,7 +1029,7 @@ $("checkoutButton").addEventListener("click", () => {
   if (cartTotals().count === 0) { announce("Your cart is empty. Add something from the menu first."); $("browseMenuButton").focus(); return; }
   showView("checkout"); renderCart();
 });
-$("backToMenu").addEventListener("click", () => showView("menu"));
+$("backToMenu").addEventListener("click", goBack);
 document.querySelectorAll('input[name="fulfilment"]').forEach((r) =>
   r.addEventListener("change", () => setFulfilment(r.value)));
 function setWhen(value) {
@@ -871,6 +1059,24 @@ function setWhen(value) {
 }
 document.querySelectorAll("[data-when]").forEach((b) =>
   b.addEventListener("click", () => setWhen(b.dataset.when)));
+function scheduleProblem() {
+  const v = $("scheduleInput").value;
+  if (!v) return "Pick a date and time for your order.";
+  const when = new Date(v), now = new Date();
+  if (isNaN(when)) return "Pick a date and time for your order.";
+  if (when < now) return "That time has already passed — pick a later time.";
+  if (when < new Date(now.getTime() + 30 * 60000))
+    return "Give us at least 30 minutes — pick a time a little later, or choose As soon as possible.";
+  if (when > new Date(now.getTime() + RESTAURANT.scheduleMaxDays * 864e5))
+    return `We take scheduled orders up to ${RESTAURANT.scheduleMaxDays} days ahead — pick a sooner time.`;
+  if (!isOpenNow(when))
+    return `We are closed at that time (open ${RESTAURANT.hoursToday}) — pick a time while we are open.`;
+  return "";
+}
+$("scheduleInput").addEventListener("input", () =>
+  setFieldError($("scheduleInput"), $("scheduleError"), scheduleProblem()));
+$("scheduleInput").addEventListener("change", () =>
+  setFieldError($("scheduleInput"), $("scheduleError"), scheduleProblem()));
 $("sendCodeButton").addEventListener("click", sendCode);
 $("phoneInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendCode(); } });
 $("codeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); verifyCode(); } });
@@ -902,6 +1108,16 @@ Object.entries(ENTER_NEXT).forEach(([from, to]) => {
 $("postalInput").addEventListener("input", (e) => {
   const raw = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
   e.target.value = raw.length > 3 ? raw.slice(0, 3) + " " + raw.slice(3) : raw;
+  /* Flag a wrong shape as soon as it is complete enough to judge —
+     a US ZIP must not silently reformat into a fake postal code. */
+  let msg = "";
+  if (/^\d{5}$/.test(raw)) msg = "That looks like a US ZIP code. We deliver in Halifax — enter a Canadian postal code, like B3K 1A1.";
+  else if (raw.length === 6 && !/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(raw))
+    msg = "That postal code does not look right. Example: B3K 1A1.";
+  else if (raw.length >= 3 && /^[A-Z]\d[A-Z]/.test(raw) && !(raw.slice(0, 3) in POSTAL_KM) &&
+      !(state.deliveryDistanceKm != null && !state.deliveryDistanceEstimated))
+    msg = "That postal code is outside our delivery area. Choose pickup, or call us and we will see what we can do.";
+  setFieldError(e.target, $("postalError"), msg);
 });
 let trackingStep = 0;
 function setFieldError(input, errorEl, message) {
@@ -923,7 +1139,9 @@ function validateCheckout() {
       check($("postalInput"), $("postalError"), "Add your postal code so we can check the delivery area.");
     else if (!/^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/.test(postal))
       check($("postalInput"), $("postalError"), "That postal code does not look right. Example: B3K 1A1.");
-    else if (!postal.startsWith("B"))
+    else if (!postal.startsWith("B") || !(postal.replace(/[^A-Z0-9]/g, "").slice(0, 3) in POSTAL_KM) &&
+        !(state.deliveryDistanceKm != null && !state.deliveryDistanceEstimated &&
+          state.deliveryDistanceKm <= RESTAURANT.deliveryMaxKm))
       check($("postalInput"), $("postalError"), "That postal code is outside our delivery area. Choose pickup, or call us and we will see what we can do.");
     else {
       check($("postalInput"), $("postalError"), "");
@@ -931,24 +1149,31 @@ function validateCheckout() {
         check($("addressInput"), $("addressError"), `That address is about ${state.deliveryDistanceKm.toFixed(1)} km away, outside our delivery area. Choose pickup, or call us and we will see what we can do.`);
     }
   }
-  if (state.when === "scheduled") {
-    const v = $("scheduleInput").value;
-    const when = v ? new Date(v) : null;
-    if (!when || when < new Date() || when > new Date(Date.now() + RESTAURANT.scheduleMaxDays * 864e5))
-      check($("scheduleInput"), $("scheduleError"), `Pick a time within the next ${RESTAURANT.scheduleMaxDays} days.`);
-  }
+  if (state.when === "scheduled")
+    check($("scheduleInput"), $("scheduleError"), scheduleProblem());
   if (firstBad) { firstBad.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); setTimeout(() => firstBad.focus({ preventScroll: true }), 350); }
   return ok;
 }
-[["nameInput","nameError"],["addressInput","addressError"],["postalInput","postalError"],
- ["scheduleInput","scheduleError"],["phoneInput","phoneError"]].forEach(([id, errId]) =>
+[["nameInput","nameError"],["addressInput","addressError"]].forEach(([id, errId]) =>
   $(id).addEventListener("input", () => setFieldError($(id), $(errId), "")));
 $("postalInput").addEventListener("input", estimateFromPostal);
 $("addressInput").addEventListener("blur", estimateFromPostal);
+$("phoneInput").addEventListener("input", () => {
+  const v = $("phoneInput").value;
+  setFieldError($("phoneInput"), $("phoneError"),
+    /[a-z]/i.test(v) ? "Enter digits only — no extension. We text this number." : "");
+});
 $("phoneInput").addEventListener("blur", () => {
-  const digits = $("phoneInput").value.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
-  if (digits.length === 10)
-    $("phoneInput").value = `(${digits.slice(0,3)}) ${digits.slice(3,6)}-${digits.slice(6)}`;
+  const v = $("phoneInput").value.trim();
+  const digits = v.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+  if (!v) return;
+  if (/[a-z]/i.test(v) || digits.length !== 10) {
+    setFieldError($("phoneInput"), $("phoneError"),
+      "That number does not look right. Example: (902) 555-0100.");
+    return;
+  }
+  setFieldError($("phoneInput"), $("phoneError"), "");
+  $("phoneInput").value = `(${digits.slice(0,3)}) ${digits.slice(3,6)}-${digits.slice(6)}`;
 });
 let placingOrder = false;
 window.__resetPlacing = () => { placingOrder = false; };
@@ -971,7 +1196,11 @@ $("placeOrderButton").addEventListener("click", () => {
     setPlaceNote("Check the highlighted fields above.", "error");
     return;
   }
-  if (!RESTAURANT.open && state.when !== "scheduled") {
+  if (!navigator.onLine) {
+    setPlaceNote("You are offline — reconnect and place the order again. Your cart is saved on this device.", "warning");
+    return;
+  }
+  if (!isOpenNow() && state.when !== "scheduled") {
     setPlaceNote(`Closed right now — opens ${RESTAURANT.opensAt}. Schedule your order for later, or call us.`, "warning");
     return;
   }
@@ -984,7 +1213,7 @@ $("placeOrderButton").addEventListener("click", () => {
     localStorage.setItem("counterdoor-details", JSON.stringify({
       name: $("nameInput").value.trim(), phone: $("phoneInput").value.trim(),
       address: $("addressInput").value.trim(), unit: $("unitInput").value.trim(),
-      postal: $("postalInput").value.trim(), verifiedPhone: state.verifiedPhoneDigits,
+      postal: $("postalInput").value.trim(),
     }));
     localStorage.setItem("counterdoor-last-order", JSON.stringify({
       summary: state.cart.map((l) => `${l.qty} × ${l.name}${l.detail ? " (" + l.detail + ")" : ""}`).join(", ") +
@@ -998,7 +1227,16 @@ $("placeOrderButton").addEventListener("click", () => {
         { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
     : "";
   placingOrder = true;
+  state.orderPlaced = true;
   trackingStep = 1;
+  /* Fresh rating + message thread for every order. */
+  selectedStars = 0; ratingSent = false; renderStars(0);
+  $("submitRatingButton").disabled = false;
+  $("submitRatingButton").textContent = "Send rating";
+  $("ratingStatus").textContent = "";
+  $("ratingComment").value = "";
+  $("messageThread").innerHTML = "";
+  $("messageBox").hidden = true;
   $("trackingMeta").textContent =
     `Test order #${1000 + Math.floor(Math.random() * 9000)} — no payment taken · ${state.fulfilment === "delivery" ? "Delivery" : "Pickup"}${schedNote}`;
   $("trackingStatus").textContent = "";
@@ -1040,14 +1278,37 @@ $("submitRatingButton").addEventListener("click", () => {
   $("submitRatingButton").disabled = true;
   $("submitRatingButton").textContent = "Rating sent";
 });
-$("messageRestaurantButton").addEventListener("click", () => {
-  $("trackingStatus").textContent = "Messaging connects with the live order system and text messages.";
-});
-$("messageDriverButton").addEventListener("click", () => {
-  $("trackingStatus").textContent = "Driver messaging starts once a driver is assigned.";
+let messageTarget = "restaurant";
+function openMessageBox(target) {
+  messageTarget = target;
+  $("messageBox").hidden = false;
+  $("messageInput").placeholder = target === "driver" ? "Message your driver" : "Message the restaurant";
+  $("trackingStatus").textContent = target === "driver" && trackingStep < 3
+    ? "Your driver gets this once one is assigned. Test mode: messages are not sent yet."
+    : "Test mode: messages are not sent yet — they connect with the live order system.";
+  $("messageInput").focus();
+}
+$("messageRestaurantButton").addEventListener("click", () => openMessageBox("restaurant"));
+$("messageDriverButton").addEventListener("click", () => openMessageBox("driver"));
+function sendMessage() {
+  const text = $("messageInput").value.trim();
+  if (!text) { $("trackingStatus").textContent = "Type a message first."; return; }
+  const li = document.createElement("li");
+  li.className = "message-mine";
+  li.textContent = text; /* textContent: never HTML */
+  $("messageThread").appendChild(li);
+  $("messageInput").value = "";
+  syncFloatLabels();
+  $("trackingStatus").textContent =
+    `Saved here for the ${messageTarget}. Test mode — not sent yet; live messaging connects with the order system.`;
+  announce("Message saved. Test mode, not sent yet.");
+}
+$("sendMessageButton").addEventListener("click", sendMessage);
+$("messageInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); sendMessage(); }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { if (!$("itemBackdrop").hidden) closeItemModal(); else closeCart(); }
+  if (e.key === "Escape") { if (!$("itemBackdrop").hidden) closeItemModal(); else if (state.view === "cart") closeCart(); }
   if ((e.key === "Enter" || e.key === " ") && e.target.classList &&
       e.target.classList.contains("menu-item")) {
     e.preventDefault();
@@ -1394,7 +1655,14 @@ function restoreCart() {
     const saved = JSON.parse(localStorage.getItem("counterdoor-cart") || "null");
     if (!saved || !Array.isArray(saved.cart)) return;
     /* Never trust stored prices/names: rebuild from the menu, cap detail. */
-    state.cart = saved.cart.filter((l) => findItem(l.itemId) && l.qty > 0)
+    const merged = new Map();
+    saved.cart.filter((l) => findItem(l.itemId) && l.qty > 0 && !findItem(l.itemId).soldOut)
+      .forEach((l) => {
+        const k = l.itemId + "|" + String(l.detail || "").slice(0, 160);
+        if (merged.has(k)) merged.get(k).qty += Number(l.qty) || 0;
+        else merged.set(k, { ...l });
+      });
+    state.cart = [...merged.values()]
       .map((l) => { const item = findItem(l.itemId);
         const extra = Math.min(2000, Math.max(0, (Number(l.unitCents) || item.priceCents) - item.priceCents));
         const detail = String(l.detail || "").slice(0, 160);
@@ -1412,17 +1680,17 @@ function updateOnlineBanner() {
 }
 window.addEventListener("online", updateOnlineBanner);
 window.addEventListener("offline", updateOnlineBanner);
-/* Browser back: checkout/tracking -> menu instead of leaving the page. */
-window.addEventListener("popstate", () => {
-  if (state.view !== "menu") showView("menu");
+/* Browser Back/Forward: show the view that history entry names.
+   After an order is placed, Back skips cart/checkout (that order is
+   done) and lands on tracking/menu instead of a stale checkout. */
+window.addEventListener("popstate", (e) => {
+  const view = (e.state && e.state.view) || "menu";
+  if (state.orderPlaced && (view === "cart" || view === "checkout")) {
+    history.back();
+    return;
+  }
+  showView(view, { fromHistory: true });
 });
-const _showView = showView;
-showView = function (name) {
-  if (name === "menu" && window.__resetPlacing) window.__resetPlacing();
-  if (name === "menu") renderOrderAgain(); /* fresh after an order, no reload needed */
-  _showView(name);
-  if (name !== "menu") history.pushState({ view: name }, "");
-};
 
 
 function fillRestaurantInfo() {
@@ -1439,8 +1707,10 @@ function fillRestaurantInfo() {
   const dir = $("directionsLink");
   if (dir) dir.href = "https://www.google.com/maps/search/?api=1&query=" +
     encodeURIComponent(RESTAURANT.name + " " + RESTAURANT.address);
-  if (!RESTAURANT.open) set("statusText", `Closed · opens ${RESTAURANT.opensAt}`);
-  else set("statusText", `Open now · until ${RESTAURANT.closesAt}`);
+  const open = isOpenNow();
+  set("statusText", open ? `Open now · until ${RESTAURANT.closesAt}` : `Closed · opens ${RESTAURANT.opensAt}`);
+  const dot = $("statusDot"); if (dot) dot.classList.toggle("closed", !open);
+  const badge = $("openBadge"); if (badge) badge.classList.toggle("is-closed", !open);
 }
 
 /* ---------- init ---------- */
@@ -1448,11 +1718,13 @@ function init() {
   $("restaurantName").textContent = RESTAURANT.name;
   $("restaurantTitle").textContent = RESTAURANT.name;
   $("restaurantMeta").textContent = `${RESTAURANT.cuisine} · ${RESTAURANT.city}`;
-  $("statusText").textContent = RESTAURANT.open ? "Open now" : `Closed · opens ${RESTAURANT.opensAt}`;
-  $("statusDot").classList.toggle("closed", !RESTAURANT.open);
-  $("openBadge").classList.toggle("is-closed", !RESTAURANT.open);
+  $("statusText").textContent = isOpenNow() ? "Open now" : `Closed · opens ${RESTAURANT.opensAt}`;
+  $("statusDot").classList.toggle("closed", !isOpenNow());
+  $("openBadge").classList.toggle("is-closed", !isOpenNow());
   fillRestaurantInfo();
   restoreCart();
+  loadCodeGuard();
+  if (Date.now() < codeLockUntil) showLockoutCountdown();
   renderCategories();
   renderMenu();
   renderCart();
@@ -1462,9 +1734,10 @@ function init() {
     if (d && (d.name || d.phone)) { $("savedDetailsNote").hidden = false; $("nameInput").value = d.name || ""; $("phoneInput").value = d.phone || "";
       $("addressInput").value = d.address || ""; $("unitInput").value = d.unit || "";
       $("postalInput").value = d.postal || "";
-      /* Same number verified before on this device: skip verification. */
-      if (d.verifiedPhone && phoneDigits() === d.verifiedPhone) {
-        state.phoneVerified = true; state.verifiedPhoneDigits = d.verifiedPhone;
+      /* Same number verified before on this device (proof record,
+         audit 3 — a plain storage flag no longer counts). */
+      if (readVerifiedProof(phoneDigits())) {
+        state.phoneVerified = true; state.verifiedPhoneDigits = phoneDigits();
         setVerifiedUI();
         $("codeStatus").textContent = "Phone verified on this device.";
         $("codeStatus").classList.add("is-success");
@@ -1485,6 +1758,8 @@ function init() {
   }
   setFulfilment(state.fulfilment || "delivery");
   updateOnlineBanner();
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  history.replaceState({ view: "menu" }, "");
 }
 init();
 
@@ -1511,7 +1786,6 @@ document.addEventListener("error", (e) => {
           name: $("nameInput").value.trim(), phone: $("phoneInput").value.trim(),
           address: $("addressInput").value.trim(), unit: $("unitInput").value.trim(),
           postal: $("postalInput").value.trim(),
-          verifiedPhone: state.verifiedPhoneDigits || prev.verifiedPhone || "",
         }));
       } catch (e) { /* storage optional */ }
     }, 400);
@@ -1520,8 +1794,8 @@ document.addEventListener("error", (e) => {
     .forEach((id) => { const el = $(id); if (el) el.addEventListener("input", saveDraft); });
 })();
 
-$("backToMenuButton").addEventListener("click", () => showView("menu"));
-if ($("backToMenuTop")) $("backToMenuTop").addEventListener("click", () => showView("menu"));
+$("backToMenuButton").addEventListener("click", () => { menuScrollY = 0; showView("menu", { top: true }); });
+
 
 /* Category tab bar is flat until it sticks under the header,
    then a soft shadow separates it from scrolling dishes. */

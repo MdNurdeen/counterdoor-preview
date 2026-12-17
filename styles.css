@@ -1,4 +1,4 @@
-/* CounterDoor — Preview design v4, rebuilt from scratch (Noor, Dec 17 2026:
+/* CounterDoor — Preview design v5, rebuilt from scratch (Noor, Dec 17 2026:
    audit every step first, then remake with same text/styles, issues fixed
    at the root — preview-audit-2026-12-17.md). Palette = live v1.15.0,
    non-serif, cool white, charcoal + forest green, green = tap-this only,
@@ -51,11 +51,11 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 /* header: brand left, cart pinned top-right (issue 2) */
 .site-header{position:sticky;top:0;z-index:40;height:var(--header-h);background:var(--paper);border-bottom:1px solid var(--line)}
 .header-inner{height:var(--header-h);display:flex;align-items:center;gap:12px}
-.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink);min-width:0}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink);min-width:0;min-height:44px}
 .brand-mark{width:32px;height:32px;flex:none;border-radius:9px;background:var(--green);color:#fff;display:grid;place-items:center}
 .brand-name{font-size:16.5px;font-weight:700;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .header-nav{display:flex;gap:2px;margin-left:auto}
-.header-nav a{color:var(--ink-2);text-decoration:none;font-size:14px;font-weight:550;padding:8px 10px;border-radius:8px;white-space:nowrap}
+.header-nav a{color:var(--ink-2);text-decoration:none;font-size:14px;font-weight:550;padding:8px 10px;border-radius:8px;white-space:nowrap;min-height:44px;display:inline-flex;align-items:center}
 .header-nav a:hover{color:var(--ink);background:var(--info-bg)}
 .cart-button{margin-left:auto;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 13px;
   border:1px solid var(--line-strong);border-radius:var(--r-btn);background:var(--surface);color:var(--ink);
@@ -89,17 +89,17 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 .restaurant-meta-line{color:var(--ink-2);font-size:13.5px;margin-top:1px}
 .fulfilment-toggle{display:inline-flex;background:var(--chip-bg);border-radius:12px;padding:3px;gap:2px}
 .toggle-btn{border:0;background:transparent;color:var(--ink-2);font-weight:600;font-size:14px;
-  min-height:42px;padding:6px 12px;border-radius:9px;display:inline-flex;align-items:center;gap:6px}
+  min-height:44px;padding:6px 12px;border-radius:9px;display:inline-flex;align-items:center;gap:6px}
 .toggle-btn .toggle-time{font-size:12px;font-weight:550;opacity:.75}
 .toggle-btn.is-active{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(28,25,23,.16)}
 .when-toggle{display:flex;width:100%}
-.when-toggle .toggle-btn{flex:1;justify-content:center;min-height:42px;font-size:13.5px;padding:6px 4px}
+.when-toggle .toggle-btn{flex:1;justify-content:center;min-height:44px;font-size:13.5px;padding:6px 4px}
 .order-again{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);
   padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
 .order-again h2{font-size:16px}
 .order-again .muted{font-size:13.5px}
 .order-again-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.order-again .btn{min-height:42px;padding:0 16px;font-size:14px}
+.order-again .btn{min-height:44px;padding:0 16px;font-size:14px}
 .search-row{margin-top:9px}
 .search-box{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line-strong);
   border-radius:var(--r-input);padding:0 6px 0 13px;min-height:46px}
@@ -130,7 +130,7 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 .deals-row .item-photo img{width:100%;height:80px;border-radius:10px}
 .deals-row .item-side{order:-1;width:100%}
 .deals-row .item-body{flex:1;padding-bottom:18px}
-.deals-row .item-price{padding-right:96px;padding-top:5px}
+.deals-row .item-price{padding-right:116px;padding-top:5px}
 .deals-row .item-name{font-size:14.5px}
 .deals-row .item-desc{font-size:12.5px;line-height:1.35}
 .deals-row .item-meta{font-size:12px;font-weight:600;color:var(--amber-ink)}
@@ -138,6 +138,7 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 .deal-label{display:none}
 .deals-row .deal-label{display:block;position:absolute;top:8px;left:8px;z-index:2;background:var(--amber-bg);color:var(--amber-ink);border:1px solid var(--amber-line);border-radius:7px;padding:3px 7px;font-size:11.5px;font-weight:750;line-height:1.25;max-width:calc(100% - 16px)}
 .deals-row .add-wrap{position:absolute;right:10px;bottom:10px;margin:0}
+.deals-row .row-stepper{width:108px}
 .menu-item{position:relative;display:flex;gap:10px;background:var(--surface);
   border:1px solid var(--line);border-radius:var(--r-card);padding:10px;cursor:pointer}
 .menu-item.sold-out{opacity:.62}
@@ -152,11 +153,11 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 .item-tags{margin-top:5px;display:flex;gap:5px;flex-wrap:wrap}
 .tag{font-size:11px;font-weight:600;color:var(--ink-2);border:1px solid var(--line-strong);border-radius:6px;padding:1px 6px}
 .item-price{margin-top:auto;padding-top:6px;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
-.item-side{flex:none;width:80px;display:flex;flex-direction:column;gap:7px}
+.item-side{flex:none;width:108px;display:flex;flex-direction:column;gap:7px;align-items:flex-end}
 .item-photo{flex:none}
 .item-photo img{width:80px;height:80px;object-fit:cover;border-radius:12px}
 .add-wrap{display:flex;justify-content:flex-end;margin:0}
-.item-side .add-button{width:100%;justify-content:center}
+.item-side .add-button{width:80px;justify-content:center}
 .item-side .row-stepper{width:100%;justify-content:space-between}
 .add-button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 16px;
   border:1.5px solid var(--green);border-radius:10px;background:var(--surface);
@@ -164,8 +165,8 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 .add-button:active{transform:scale(.96)}
 .add-button:disabled{border-color:var(--line-strong);color:var(--ink-3)}
 .row-stepper{display:inline-flex;align-items:center;background:var(--green);color:#fff;border-radius:10px;overflow:hidden}
-.row-stepper button{width:40px;height:44px;flex:1;border:0;background:none;color:#fff;font-size:18px;font-weight:650}
-.row-stepper span{min-width:24px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.row-stepper button{width:44px;height:44px;flex:none;border:0;background:none;color:#fff;font-size:18px;font-weight:650}
+.row-stepper span{min-width:20px;flex:1;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 20px;
   border-radius:var(--r-btn);border:1px solid transparent;font-size:15px;font-weight:600;text-decoration:none}
 .btn:active{transform:scale(.98)}
@@ -196,7 +197,7 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 .theme-switch-label{font-size:13px;font-weight:600;color:var(--ink-2);margin:20px 0 7px}
 .theme-switch{display:inline-flex;background:var(--chip-bg);border-radius:11px;padding:3px;gap:2px}
 .theme-switch button{border:0;background:transparent;color:var(--ink-2);font-weight:600;font-size:13.5px;
-  min-height:38px;padding:5px 14px;border-radius:8px}
+  min-height:44px;padding:5px 14px;border-radius:8px}
 .theme-switch button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(28,25,23,.16)}
 .powered{color:var(--ink-3);font-size:12.5px;margin-top:18px}
 .app-version{color:var(--ink-3);font-size:12px;margin-top:4px;padding-bottom:10px}
@@ -215,7 +216,7 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 .checkout-sticky-total span{font-size:12px;color:var(--ink-2);font-weight:600}
 .checkout-sticky-total strong{font-size:17px;font-variant-numeric:tabular-nums}
 .checkout-sticky-bar .btn{flex:1;min-width:0}
-@media (min-width:920px){.checkout-sticky-bar{display:none}}
+@media (min-width:920px){.checkout-sticky-bar{padding-left:max(var(--gutter),calc((100% - 1060px)/2));padding-right:max(var(--gutter),calc((100% - 1060px)/2))}.checkout-sticky-bar .btn{max-width:420px;margin-left:auto}}
 /* cart page (issue 3) */
 .cart-body{max-width:640px;padding-bottom:104px}
 .cart-empty{margin-top:6px}
@@ -227,7 +228,7 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 .cart-line-detail{color:var(--ink-2);font-size:13px;margin-top:1px}
 .cart-line-price{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .line-qty{display:inline-flex;align-items:center;margin-top:8px;border:1px solid var(--line-strong);border-radius:9px;overflow:hidden}
-.line-qty button{width:42px;height:40px;border:0;background:var(--surface);color:var(--green-text);font-size:17px;font-weight:650}
+.line-qty button{width:44px;height:44px;border:0;background:var(--surface);color:var(--green-text);font-size:17px;font-weight:650}
 .line-qty span{min-width:26px;text-align:center;font-weight:650;font-variant-numeric:tabular-nums}
 .upsell{margin-top:12px}
 .upsell h3{font-size:15.5px;margin-bottom:2px}
@@ -365,14 +366,43 @@ fieldset.panel legend+*{clear:both}
 .tracking-actions .tracking-status,.tracking-actions #backToMenuButton,.tracking-actions #simulateStepButton{grid-column:1/-1}
 @media (min-width:560px){.tracking-actions .btn{font-size:15px}}
 .tracking-status{min-height:18px;margin:-3px 0}
+.message-box{grid-column:1/-1;display:grid;gap:9px}
+.message-thread{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.message-thread:empty{display:none}
+.message-mine{justify-self:end;background:var(--green-tint);color:var(--ink);
+  border:1px solid var(--line);border-radius:12px;padding:8px 12px;max-width:85%;
+  font-size:14.5px;overflow-wrap:anywhere}
 .stars{display:flex;gap:4px;margin:8px 0 4px}
 .star-btn{width:46px;height:46px;border:0;background:none;color:var(--ink-3);display:grid;place-items:center;border-radius:10px}
 .star-btn.is-on{color:#d97706}
 #ratingPanel h2{font-size:16px}
 #ratingPanel .btn{margin-top:12px}
 @media (max-width:380px){:root{--gutter:14px}.panel{padding:13px 12px}
-  .toggle-btn{padding:6px 9px;font-size:13.5px}.brand-name{font-size:15.5px}}
-@media print{.site-header,.preview-ribbon,.cart-bar,.checkout-sticky-bar,.cart-foot,.category-nav{display:none!important}}
+  .toggle-btn{padding:6px 9px;font-size:13.5px}.brand-name{font-size:15.5px}
+  /* 320px density (audit 14): identity stays, but hero/head/search
+     stop eating the first screen; deal price+Add land in view. */
+  .hero{margin-top:6px}.hero img{height:58px}
+  .restaurant-head{padding-top:6px;gap:5px 10px}
+  .restaurant-head h1{font-size:20px}
+  .restaurant-title-row{flex-wrap:nowrap;min-width:0}
+  .open-badge{font-size:12px;padding:3px 7px;white-space:nowrap}
+  .restaurant-meta-line{font-size:12.5px}
+  .fulfilment-toggle{width:100%}
+  .fulfilment-toggle .toggle-btn{flex:1;justify-content:center}
+  .search-row{margin-top:7px}
+  .deals-row .menu-item{flex-basis:min(196px,64vw);padding:9px}
+  .deals-row .item-photo img{height:62px}
+  .deals-row .item-desc{-webkit-line-clamp:1}
+  .deals-row .item-body{padding-bottom:16px}
+  .menu-section h2{font-size:17.5px}
+}
+@media print{
+  body{background:#fff}
+  .site-header,.preview-ribbon,.cart-bar,.checkout-sticky-bar,.cart-foot,.category-nav,
+  main,#cartView,#checkoutView,.tracking-actions,#ratingPanel,.offline-banner{display:none!important}
+  #trackingView{display:block!important}
+  #trackingView .panel{border:0}
+}
 /* dark */
 :root[data-theme="dark"]{
   --paper:#1c1917; --surface:#292524; --ink:#fafaf9; --ink-2:#d6d3d1; --ink-3:#a8a29e;

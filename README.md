@@ -1,6 +1,6 @@
 # Standalone preview app (for home-screen testing)
 
-This folder is the preview design v4 as its OWN site: `index.html` is the
+This folder is the preview design v5 as its OWN site: `index.html` is the
 default page (no .html in the URL) and `manifest.webmanifest` has
 `start_url`/`scope`/`id` = `./`, so Add to Home Screen opens THIS preview
 full-screen — fixing the bug where preview.html inside counterdoor-menu
@@ -13,19 +13,30 @@ https://mdnurdeen.github.io/counterdoor-preview/
 Test code 123456, test payments only — see below.
 
 ---
-# CounterDoor customer site — Preview design v4 (engine 1.15.0)
+# CounterDoor customer site — Preview design v5 (engine 1.15.0 + audit fixes)
 
 Modern DIGITAL menu redesign, Dec 17 2026 (Noor: not printed-menu inspired; Apple/Uber design as inspiration only, no branding; non-serif; rounded-rectangle buttons, never pill). **Preview only — not live.**
 Live v1.15.0 (`../app/`, mdnurdeen.github.io/counterdoor-menu) is untouched.
 Noor compares side by side and decides before anything replaces live.
 
 ## What changed / what did not
-- `app.js` — **byte-identical** to v1.15.0. Cart, guided checkout steps,
+- v5 (Dec 17 2026): all 18 findings from audit #2 fixed (delivery-area
+  enforcement, persistent code lockout, tamper-evident verified proof,
+  scroll restore, browser Back/Forward per view, reorder explanations,
+  below-minimum block, search dedupe/multi-word, working tracking buttons,
+  honest cart total/no preselected tip, inline schedule/postal/phone
+  validation, dynamic open hours, 320px density, 44px targets, smaller
+  images, theme-message origin check, desktop sticky bar) plus fresh-audit
+  fixes (focus retention, offline order block, second-order rating reset).
+  Checks: audit-v5 60/60, fresh 27/27, fresh2 19/19 — see
+  ../preview-v5-qc/fix-report-2026-12-17.md. Client-only seams remain:
+  real SMS/backend must rate-limit codes and own verification server-side.
+- `app.js` — engine from v1.15.0 with the audit fixes above. Cart, guided checkout steps,
   auto-verify (test code 123456, labelled), card format flags, XSS escaping,
   price-rebuild tamper defence, code lockout, remembered verified phone,
   draft persistence, scroll fixes, tap counts: all engine behaviour unchanged.
 - `index.html` — same structure/ids; only preview ribbon, title, version
-  label ("Preview design v4 — engine 1.15.0"), theme switch, theme.js tag.
+  label ("Preview design v5 — audit fixes"), theme switch, theme.js tag.
 - `styles.css` — written from scratch; fallback palette = live v1.15.0 colours
   exactly (Dec 17 2026, Noor: embedded ordering copies the restaurant
   site colours, standalone fallback matches v1.15), forest

@@ -1,4 +1,4 @@
-/* Preview v4 theme — priority order (Noor, Dec 17 2026):
+/* Preview v5 theme — priority order (Noor, Dec 17 2026):
    1. Host restaurant website theme, when passed. The ordering page is
       embedded in the restaurant's own site, so it must never show light
       while the restaurant site around it is dark (or vice versa).
@@ -7,6 +7,10 @@
         - live:     parent window postMessage
                     { type: "counterdoor-theme", theme: "dark" | "light" | "auto" }
                     ("auto" = host stops declaring; fall through below)
+      Live messages are accepted ONLY from the host origin declared in
+      the ordering URL (&host_origin=https://restaurant-site.example)
+      or from this page's own origin. Any other frame is ignored, so a
+      random embedding page cannot flip a customer's theme.
    2. Customer's explicit Auto / Light / Dark choice on this page
       (remembered on device; matters standalone or when host is silent).
    3. Phone setting (prefers-color-scheme) — the Auto fallback.
@@ -39,7 +43,13 @@
   }
   apply();
   if (mq.addEventListener) mq.addEventListener("change", apply);
+  var hostOrigin = null;
+  try {
+    var declared = new URLSearchParams(location.search).get("host_origin");
+    if (declared) hostOrigin = new URL(declared).origin;
+  } catch (e) { hostOrigin = null; }
   window.addEventListener("message", function (e) {
+    if (e.origin !== location.origin && e.origin !== hostOrigin) return;
     var d = e && e.data;
     if (!d || typeof d !== "object" || d.type !== "counterdoor-theme") return;
     if (d.theme === "auto") hostTheme = null;

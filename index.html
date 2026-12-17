@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Preview design v4 — Order, Punjabi Kitchen</title>
+<title>Preview design v5 — Order, Punjabi Kitchen</title>
 <meta name="description" content="Order direct from Punjabi Kitchen. Pickup and delivery, same prices as in store.">
 <meta name="theme-color" content="#fafaf9">
 <script src="theme.js"></script>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://photon.komoot.io; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314532d'/%3E%3Cpath d='M8 21h16M9.5 21a6.5 6.5 0 0 1 13 0M16 14.5V12M13.5 12h5' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="preload" as="image" href="images/hero.jpg" fetchpriority="high">
+<link rel="preload" as="image" href="images/hero-800.jpg" fetchpriority="high">
 <link rel="dns-prefetch" href="https://photon.komoot.io">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
@@ -22,7 +22,7 @@
 </head>
 <body>
 <a class="skip-link" href="#menuSections">Skip to menu</a>
-<div class="preview-ribbon">PREVIEW DESIGN v4 <span>— same engine 1.15.0, not live</span></div>
+<div class="preview-ribbon">PREVIEW DESIGN v5 <span>— audit fixes, not live</span></div>
 
 <header class="site-header">
   <div class="wrap header-inner">
@@ -47,7 +47,7 @@
 
 <div class="offline-banner" id="offlineBanner" role="alert" hidden>You are offline. Your cart is saved on this device — ordering needs a connection.</div>
 <main class="wrap" id="top">
-  <div class="hero"><img src="images/hero.jpg" alt="Inside Punjabi Kitchen" width="1200" height="675" fetchpriority="high"></div>
+  <div class="hero"><img src="images/hero-800.jpg" srcset="images/hero-800.jpg 800w, images/hero.jpg 1000w" sizes="(max-width:768px) 100vw, 1060px" alt="Inside Punjabi Kitchen" width="1000" height="562" fetchpriority="high"></div>
 
   <!-- Restaurant status -->
   <section class="restaurant-head" aria-label="Restaurant information">
@@ -81,7 +81,7 @@
   <div class="search-row">
     <label class="search-box">
       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input type="search" id="searchInput" maxlength="60" placeholder="Search dishes" autocomplete="off" aria-label="Search the menu">
+      <input type="text" inputmode="search" enterkeyhint="search" id="searchInput" maxlength="60" placeholder="Search dishes" autocomplete="off" aria-label="Search the menu">
       <button type="button" class="search-clear" id="searchClear" aria-label="Clear search" hidden>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
@@ -132,7 +132,7 @@
       <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
     </div>
     <p class="powered">Ordering powered by CounterDoor &middot; Demo build: sample menu, test code, and test payments &mdash; no real orders yet.</p>
-    <p class="app-version">Preview design v4 — engine 1.15.0</p>
+    <p class="app-version">Preview design v5 — engine 1.15.0 + audit fixes</p>
   </section>
 </main>
 
@@ -147,7 +147,7 @@
   <div class="page-head">
     <button type="button" class="text-button back-link" id="closeCart">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-      Back to menu
+      Back
     </button>
     <h1>Your order</h1>
   </div>
@@ -158,6 +158,7 @@
       <p class="muted">Add something from the menu to get started.</p>
       <button type="button" class="btn btn-secondary" id="browseMenuButton">Browse menu</button>
     </div>
+    <p class="warning-note" id="cartNotice" role="status" hidden></p>
     <ul class="cart-lines" id="cartLines"></ul>
 
     <div class="upsell" id="upsellBlock" hidden>
@@ -170,7 +171,7 @@
       <div class="total-row" id="deliveryFeeRow"><span id="deliveryFeeLabel">Delivery fee</span><span id="deliveryFeeValue">$0.00</span></div>
       <div class="total-row"><span>Tax (15% HST)</span><span id="taxValue">$0.00</span></div>
       <div class="total-row" id="tipRow"><span>Driver tip</span><span id="tipValue">$0.00</span></div>
-      <div class="total-row total-grand"><span>Total</span><span id="grandTotalValue">$0.00</span></div>
+      <div class="total-row total-grand"><span id="grandTotalLabel">Total</span><span id="grandTotalValue">$0.00</span></div>
       <div class="minimum-progress" id="minimumProgress" hidden>
         <div class="minimum-progress-track"><div class="minimum-progress-fill" id="minimumProgressFill"></div></div>
       </div>
@@ -210,7 +211,7 @@
   <div class="page-head">
     <button type="button" class="text-button back-link" id="backToMenu">
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-      Back to menu
+      Back
     </button>
     <h1>Checkout</h1>
   </div>
@@ -283,9 +284,9 @@
       <fieldset class="panel" id="tipPanel">
         <legend><span class="step-num" aria-hidden="true"></span>Tip for your driver</legend>
         <div class="tip-row" id="tipButtons">
-          <button type="button" class="tip-btn" data-tip="0" aria-pressed="false">No tip</button>
+          <button type="button" class="tip-btn is-active" data-tip="0" aria-pressed="true">No tip</button>
           <button type="button" class="tip-btn" data-tip="10" aria-pressed="false">10%</button>
-          <button type="button" class="tip-btn is-active" data-tip="15" aria-pressed="true">15%</button>
+          <button type="button" class="tip-btn" data-tip="15" aria-pressed="false">15%</button>
           <button type="button" class="tip-btn" data-tip="20" aria-pressed="false">20%</button>
         </div>
         <p class="field-note">100% of your tip goes to your driver.</p>
@@ -347,10 +348,6 @@
 <!-- Tracking view -->
 <section class="tracking-view wrap" id="trackingView" hidden aria-label="Order tracking">
   <div class="page-head">
-    <button type="button" class="text-button back-link" id="backToMenuTop">
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-      Back to menu
-    </button>
     <h1>Your order</h1>
   </div>
   <p class="muted" id="trackingMeta"></p>
@@ -359,7 +356,12 @@
   <div class="panel tracking-actions">
     <button type="button" class="btn btn-secondary" id="messageRestaurantButton">Message restaurant</button>
     <button type="button" class="btn btn-secondary" id="messageDriverButton">Message driver</button>
-    <a class="btn btn-secondary" id="callDriverLink" href="#" hidden>Call driver</a>
+    <a class="btn btn-secondary" id="callDriverLink" href="tel:+19025550199" hidden>Call driver</a>
+    <div class="message-box" id="messageBox" hidden>
+      <ul class="message-thread" id="messageThread" aria-label="Messages"></ul>
+      <label class="field float-field"><input type="text" id="messageInput" maxlength="300" placeholder="Type a message" aria-label="Type a message"><span class="float-label" aria-hidden="true">Message</span></label>
+      <button type="button" class="btn btn-primary" id="sendMessageButton">Send message</button>
+    </div>
     <p class="field-note tracking-status" id="trackingStatus" role="status"></p>
     <button type="button" class="text-button" id="printReceiptButton">Print receipt</button>
     <button type="button" class="btn btn-primary" id="backToMenuButton">Back to menu</button>
