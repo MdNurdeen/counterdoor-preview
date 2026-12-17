@@ -1,1 +1,56 @@
-# counterdoor-preview
+# Standalone preview app (for home-screen testing)
+
+This folder is the preview design v3 as its OWN site: `index.html` is the
+default page (no .html in the URL) and `manifest.webmanifest` has
+`start_url`/`scope`/`id` = `./`, so Add to Home Screen opens THIS preview
+full-screen — fixing the bug where preview.html inside counterdoor-menu
+pointed at the live site's manifest and the home-screen icon opened live
+v1.15.0. Icons: PNG 192/512 + maskable + apple-touch-icon 180 (iOS ignores
+SVG home-screen icons). Preview ribbon kept so Noor can tell it apart.
+Engine `app.js` byte-identical to live v1.15.0; ordering logic unchanged.
+Intended repo: MdNurdeen/counterdoor-preview ->
+https://mdnurdeen.github.io/counterdoor-preview/
+Test code 123456, test payments only — see below.
+
+---
+# CounterDoor customer site — Preview design v3 (engine 1.15.0)
+
+Modern DIGITAL menu redesign, Dec 17 2026 (Noor: not printed-menu inspired; Apple/Uber design as inspiration only, no branding; non-serif; rounded-rectangle buttons, never pill). **Preview only — not live.**
+Live v1.15.0 (`../app/`, mdnurdeen.github.io/counterdoor-menu) is untouched.
+Noor compares side by side and decides before anything replaces live.
+
+## What changed / what did not
+- `app.js` — **byte-identical** to v1.15.0. Cart, guided checkout steps,
+  auto-verify (test code 123456, labelled), card format flags, XSS escaping,
+  price-rebuild tamper defence, code lockout, remembered verified phone,
+  draft persistence, scroll fixes, tap counts: all engine behaviour unchanged.
+- `index.html` — same structure/ids; only preview ribbon, title, version
+  label ("Preview design v3 — engine 1.15.0"), theme switch, theme.js tag.
+- `styles.css` — written from scratch; fallback palette = live v1.15.0 colours
+  exactly (Dec 17 2026, Noor: embedded ordering copies the restaurant
+  site colours, standalone fallback matches v1.15), forest
+  green = tap-this only, modern sans-serif everywhere (Noor, Dec 17 2026), one spacing rhythm, one type
+  scale, grouped inset cards with subtle separators, radius system (buttons 14, chips 10, inputs 12, cards 16, sheets 20), no field headers (floating mini-labels),
+  one warnings family, bottom-sheet/drawer popup system.
+- `theme.js` — new, theme only (see below). No ordering logic.
+
+## Dark mode / host theme hook (for whoever embeds this in a restaurant site)
+Priority: **host restaurant website theme > customer choice > phone setting.**
+The ordering page must match what the restaurant site around it is showing —
+never restaurant-dark then ordering-light.
+- On load: link/iframe the ordering page with `?theme=dark` or `?theme=light`.
+- Live switch: parent window sends
+  `postMessage({ type: "counterdoor-theme", theme: "dark" | "light" | "auto" }, "*")`
+  ("auto" = host stops declaring; customer choice, then phone, takes over).
+  Invalid shapes/values are ignored.
+- Standalone: footer Auto / Light / Dark choice, remembered on device;
+  Auto follows `prefers-color-scheme` and switches live, no reload.
+- Theme is stamped on `<html data-theme>` before first paint (no white
+  flash); `theme-color` meta matches the active theme.
+- Integration seam: the restaurant site must actually pass its theme via
+  the hook above; nothing here can detect a host theme it is not told about.
+
+## Still temporary (same as v1.15.0)
+Test code 123456, test payments (no Stripe/SMS yet; card fields must become
+Stripe-hosted, card details never stored), sample menu/photos, simulated
+tracking, client-only verification memory, postal-prefix delivery check.
