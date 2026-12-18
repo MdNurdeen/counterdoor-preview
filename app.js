@@ -951,47 +951,8 @@ function whatsappNotConnectedMessage() {
   const phone = formatPhoneDisplay(RESTAURANT.phoneDisplay);
   return `WhatsApp verification is not connected yet, so online ordering is paused. Please call the restaurant to order${phone ? " at " + phone : ""}.`;
 }
-function updateWhatsAppAvailability() {
-  if (!contentLoaded) return;
-  const connected = whatsappConnected();
-  const btn = $("whatsappVerifyButton"), consent = $("whatsappConsent");
-  if (!connected && !state.phoneVerified) {
-    if (btn) { btn.disabled = true; btn.textContent = "WhatsApp not connected"; btn.hidden = false; }
-    if (consent) consent.disabled = true;
-    const consentText = $("whatsappConsentText");
-    if (consentText) consentText.textContent = "WhatsApp updates are not connected yet.";
-    const note = $("whatsappSenderNote");
-    if (note) note.textContent = whatsappNotConnectedMessage();
-    setWhatsAppStatus("WhatsApp is not connected yet — phone verification is unavailable right now.", "error");
-    $("whatsappStatus").dataset.notConnected = "1";
-  } else {
-    if (consent) consent.disabled = false;
-    if (btn && !state.phoneVerified && !state.whatsappChallengeId) {
-      btn.disabled = false; btn.textContent = "Verify on WhatsApp";
-    }
-    if ($("whatsappStatus").dataset.notConnected) {
-      delete $("whatsappStatus").dataset.notConnected;
-      if (!state.phoneVerified) setWhatsAppStatus("");
-      updateWhatsAppSenderNote(CD && CD.getConfig().whatsapp && CD.getConfig().whatsapp.senderScope);
-    }
-  }
-}
-function updateWhatsAppSenderNote(scope) {
-  if (contentLoaded && !whatsappConnected() && !state.phoneVerified) {
-    const note = $("whatsappSenderNote");
-    if (note) note.textContent = whatsappNotConnectedMessage();
-    return;
-  }
-  const restaurantScope = scope === "restaurant";
-  const consent = $("whatsappConsentText");
-  const note = $("whatsappSenderNote");
-  if (consent) consent.textContent = restaurantScope
-    ? `Send me essential WhatsApp updates from ${RESTAURANT.name} for this order. I can reply STOP to opt out.`
-    : `Send me essential WhatsApp updates from CounterDoor for ${RESTAURANT.name}. I can reply STOP to opt out.`;
-  if (note) note.textContent = restaurantScope
-    ? `Tap Verify on WhatsApp, then send the ready-made message from your mobile to ${RESTAURANT.name}'s WhatsApp number. Replies and essential updates come from that same restaurant number. No SMS code first; this page checks by itself.`
-    : `Tap Verify on WhatsApp, then send the ready-made message from your mobile to CounterDoor's WhatsApp number. Replies and essential updates come from that same CounterDoor number and name ${RESTAURANT.name}. No SMS code first; this page checks by itself.`;
-}
+function updateWhatsAppAvailability() { /* verification removed Dec 18, 2026 at Noor's request; dormant for later */ }
+function updateWhatsAppSenderNote(scope) { /* dormant */ }
 function setWhatsAppStatus(message, kind) {
   const el = $("whatsappStatus");
   el.textContent = message || "";
@@ -1142,11 +1103,8 @@ function updatePlaceOrderButton() {
   const belowMin = state.fulfilment === "delivery" && t.subtotal > 0 &&
     t.subtotal < RESTAURANT.minimumDeliveryCents;
   btn.disabled = false; /* never a dead button: click explains what is missing */
-  const waDown = contentLoaded && !whatsappConnected() && !state.phoneVerified && !pendingPaymentOrderId;
-  btn.classList.toggle("is-blocked", !state.phoneVerified || t.count === 0 || belowMin);
+  btn.classList.toggle("is-blocked", t.count === 0 || belowMin);
   btn.textContent = pendingPaymentOrderId ? `Pay ${money(pendingPaymentTotalCents || t.total)}`
-    : waDown ? "WhatsApp not connected"
-    : !state.phoneVerified ? "Verify on WhatsApp"
     : belowMin ? `Add ${money(RESTAURANT.minimumDeliveryCents - t.subtotal)} more for delivery`
     : `Place order \u00b7 ${money(t.total)}`;
   const sticky = $("stickyPlaceButton");
@@ -1154,14 +1112,11 @@ function updatePlaceOrderButton() {
   if (!$("placeOrderNote").dataset.error)
     setPlaceNote(pendingPaymentOrderId
       ? "Your order is created and waiting for payment. Pay above to send it to the kitchen."
-      : waDown ? whatsappNotConnectedMessage()
       : !paymentConfigured()
         ? "Card payment isn't connected yet — the restaurant can't take online orders yet."
-        : state.phoneVerified
-          ? (paymentIsTest()
+        : (paymentIsTest()
             ? "Test payment mode — place the order, then pay with a Stripe test card. No real money is charged."
-            : "Place the order, then pay by card, Apple Pay, or Google Pay. The kitchen starts once payment is confirmed.")
-          : "Verify your phone on WhatsApp, then place the order and pay.");
+            : "Place the order, then pay by card, Apple Pay, or Google Pay. The kitchen starts once payment is confirmed."));
 }
 
 /* ---------- tracking ---------- */
@@ -1483,18 +1438,6 @@ const onScheduleInput = () => {
 };
 $("scheduleInput").addEventListener("input", onScheduleInput);
 $("scheduleInput").addEventListener("change", onScheduleInput);
-$("whatsappVerifyButton").addEventListener("click", startWhatsAppVerification);
-$("phoneInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); startWhatsAppVerification(); } });
-$("whatsappConsent").addEventListener("change", (e) => {
-  if (!e.target.checked && (state.phoneVerified || state.whatsappChallengeId))
-    clearVerifiedUI("WhatsApp updates are off, so phone verification was cleared.");
-});
-$("phoneInput").addEventListener("input", () => {
-  if ((state.phoneVerified || state.whatsappChallengeId) &&
-      phoneDigits() !== state.verifiedPhoneDigits &&
-      state.whatsappChallengeId)
-    clearVerifiedUI("Phone number changed. Verify the new number on WhatsApp.");
-});
 /* Enter moves to the next field instead of doing nothing / submitting. */
 const ENTER_NEXT = { addressInput: "postalInput", unitInput: "postalInput",
   postalInput: "nameInput", notesInput: "nameInput", nameInput: "phoneInput" };
@@ -1547,6 +1490,7 @@ function validateCheckout() {
     if (!setFieldError(input, errorEl, message)) { ok = false; if (!firstBad) firstBad = input; }
   };
   check($("nameInput"), $("nameError"), $("nameInput").value.trim() ? "" : "Add your name so the restaurant knows whose order it is.");
+  check($("phoneInput"), $("phoneError"), (phoneDigits().length === 10 && !/[a-z]/i.test($("phoneInput").value)) ? "" : "That number does not look right. Example: (902) 555-0100.");
   if (state.fulfilment === "delivery") {
     check($("addressInput"), $("addressError"), addressProblem());
     $("postalInput").value = $("postalInput").value.trim().toUpperCase();
@@ -1582,7 +1526,7 @@ $("addressInput").addEventListener("blur", estimateFromPostal);
 $("phoneInput").addEventListener("input", () => {
   const v = $("phoneInput").value;
   setFieldError($("phoneInput"), $("phoneError"),
-    /[a-z]/i.test(v) ? "Enter digits only — no extension. WhatsApp updates go to this number." : "");
+    /[a-z]/i.test(v) ? "Enter digits only — no extension." : "");
 });
 $("phoneInput").addEventListener("blur", () => {
   const v = $("phoneInput").value.trim();
@@ -1606,23 +1550,6 @@ $("placeOrderButton").addEventListener("click", async () => {
   if (state.fulfilment === "delivery" && cartTotals().subtotal < RESTAURANT.minimumDeliveryCents) {
     setPlaceNote(`Delivery minimum is ${money(RESTAURANT.minimumDeliveryCents)} — add ${money(RESTAURANT.minimumDeliveryCents - cartTotals().subtotal)} more, or switch to pickup.`, "warning");
     openCart(); return;
-  }
-  if (!state.phoneVerified && contentLoaded && !whatsappConnected()) {
-    setPlaceNote(whatsappNotConnectedMessage(), "warning");
-    updateWhatsAppAvailability();
-    $("whatsappStatus").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-    return;
-  }
-  if (!state.phoneVerified) {
-    setPlaceNote("One quick step: verify this phone on WhatsApp, then place the order.");
-    $("phoneInput").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-    setTimeout(() => {
-      if (state.whatsappChallengeId && !$("whatsappOpenLink").hidden) $("whatsappOpenLink").focus({ preventScroll: true });
-      else if (phoneDigits().length >= 10 && $("whatsappConsent").checked) startWhatsAppVerification();
-      else if (phoneDigits().length >= 10) $("whatsappConsent").focus({ preventScroll: true });
-      else $("phoneInput").focus({ preventScroll: true });
-    }, 350);
-    return;
   }
   if (!validateCheckout()) { setPlaceNote("Check the highlighted fields above.", "error"); return; }
   if (!navigator.onLine) {
@@ -1671,9 +1598,9 @@ $("placeOrderButton").addEventListener("click", async () => {
     items: state.cart.map((l) => ({ itemId: l.itemId, name: l.name, qty: l.qty, priceCents: l.unitCents, opt: l.detail })),
     foodCents: t.subtotal, feeCents: t.deliveryFee, tipCents: t.tip, taxCents: t.tax, totalCents: t.total,
     scheduledFor: state.when === "scheduled" && scheduleDate() ? scheduleDate().toISOString() : null,
-    whatsappChallengeId: state.whatsappChallengeId,
-    whatsappPollToken: state.whatsappPollToken,
-    whatsappConsent: $("whatsappConsent").checked,
+    whatsappChallengeId: null,
+    whatsappPollToken: null,
+    whatsappConsent: false,
   });
   currentOrderId = placed.id;
   setPlaceNote("Sending your order to the restaurant…");
@@ -1682,13 +1609,6 @@ $("placeOrderButton").addEventListener("click", async () => {
     const real = CD.getOrder(placed.id);
     if (real) currentOrderId = real.id;
     checkoutAttemptKey = null;
-    /* The server consumed the one-time WhatsApp proof for this order.
-       A later order verifies again; payment retry uses the order token. */
-    state.phoneVerified = false;
-    state.whatsappChallengeId = null;
-    state.whatsappPollToken = null;
-    state.whatsappExpiresAt = null;
-    setWhatsAppStatus("Phone verified on WhatsApp for this order.", "success");
   } catch (e) {
     placingOrder = false;
     setPlaceNote(CD.plainError(e && e.message || e) + " Your cart is saved — nothing was charged.", "error");
@@ -1930,7 +1850,7 @@ function pickSuggestion(i) {
   syncFloatLabels();
   /* Unit is optional: jump to the next field actually needed. */
   const next = !$("nameInput").value.trim() ? $("nameInput")
-    : !$("phoneInput").value.trim() ? $("phoneInput") : $("whatsappVerifyButton");
+    : !$("phoneInput").value.trim() ? $("phoneInput") : $("placeOrderButton");
   next.focus();
 }
 async function fetchSuggestions(q) {
@@ -2134,7 +2054,7 @@ async function confirmPendingPayment(where) {
     }
     if (flipped) {
       pendingPaymentOrderId = null; pendingPaymentTotalCents = 0;
-      CD.sendWhatsAppOrderUpdate(orderId, "placed_tracking").catch(() => { note("Order is in, but the WhatsApp confirmation could not be sent. Keep this tracking page open.", "error"); });
+      /* WhatsApp updates dormant (removed Dec 18, 2026); tracking page is the update surface. */
     } else {
       $("trackingStatus").textContent =
         "Payment received — waiting for the restaurant system to confirm. Keep this page open; it updates by itself.";
@@ -2494,7 +2414,7 @@ $("backToMenuButton").addEventListener("click", () => { menuScrollY = 0; showVie
     return true;
   }
   window.__openCheckoutCard=(el)=>{ const i=panels.findIndex(p=>p.contains(el)); if(i>=0) open(i,false); };
-  const nextLabel=(i)=> i===0 ? "Confirm phone number" : "Review order";
+  const nextLabel=(i)=> i===0 ? "Your details" : "Review order";
   window.__refreshContinueLabels=()=>document.querySelectorAll(".card-continue")
     .forEach((b)=>{ b.textContent=nextLabel(Number(b.dataset.panel)); });
   window.__refreshContinueLabels();

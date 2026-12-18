@@ -138,7 +138,7 @@
       <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
     </div>
     <p class="powered">Ordering powered by CounterDoor.</p>
-    <p class="app-version">CounterDoor ordering &middot; v1.18.4</p>
+    <p class="app-version">CounterDoor ordering &middot; v1.18.5</p>
   </section>
 </main>
 
@@ -278,16 +278,7 @@
         <p class="saved-note" id="savedDetailsNote" hidden>Saved from your last order on this device. Check it is still right.</p>
         <label class="field float-field"><input type="text" id="nameInput" maxlength="80" autocomplete="name" placeholder="Your name" aria-label="Your name"><span class="float-label" aria-hidden="true">Name</span><span class="field-error" id="nameError" role="alert" hidden></span></label>
         <label class="field float-field"><input type="tel" id="phoneInput" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="Mobile &mdash; (902) 555-0100" aria-label="Mobile number"><span class="float-label" aria-hidden="true">Mobile number</span><span class="field-error" id="phoneError" role="alert" hidden></span></label>
-        <label class="consent-row" for="whatsappConsent">
-          <input type="checkbox" id="whatsappConsent">
-          <span id="whatsappConsentText">Send me essential WhatsApp updates from CounterDoor for this restaurant. I can reply STOP to opt out.</span>
-        </label>
-        <div class="verify-row">
-          <button type="button" class="btn btn-secondary" id="whatsappVerifyButton">Verify on WhatsApp</button>
-          <a class="btn btn-primary" id="whatsappOpenLink" href="#" target="_blank" rel="noopener" hidden>Open WhatsApp and send</a>
-        </div>
-        <p class="muted small code-status" id="whatsappStatus" role="status"></p>
-        <p class="field-note" id="whatsappSenderNote">Tap Verify on WhatsApp, then send the ready-made message from your mobile to CounterDoor&rsquo;s WhatsApp number. Replies and essential updates come from that same CounterDoor number and name the restaurant. No SMS code first; this page checks by itself.</p>
+        <p class="field-note">The restaurant uses this number only to contact you about this order.</p>
       </fieldset>
 
     </div>
@@ -328,15 +319,15 @@
       </div>
       <p class="field-note" id="paymentNote" role="status" hidden></p>
       <div class="place-order-block">
-      <button type="button" class="btn btn-primary btn-block" id="placeOrderButton">Verify on WhatsApp</button>
+      <button type="button" class="btn btn-primary btn-block" id="placeOrderButton">Place order</button>
       <p class="warning-note" id="checkoutMinimumWarning" role="status" hidden></p>
-      <p class="muted small" id="placeOrderNote" role="status">Verify your phone, then place the order and pay.</p>
+      <p class="muted small" id="placeOrderNote" role="status">Place the order, then pay by card, Apple Pay, or Google Pay.</p>
       </div>
     </fieldset>
   </div>
   <div class="checkout-sticky-bar" id="checkoutStickyBar">
     <div class="checkout-sticky-total"><span>Total</span><strong id="stickyTotal">$0.00</strong></div>
-    <button type="button" class="btn btn-primary" id="stickyPlaceButton">Verify on WhatsApp</button>
+    <button type="button" class="btn btn-primary" id="stickyPlaceButton">Place order</button>
   </div>
 </section>
 
