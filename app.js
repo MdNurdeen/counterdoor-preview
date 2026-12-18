@@ -778,6 +778,7 @@ function renderCart() {
     : "100% of your tip goes to the restaurant team.";
   $("sumTip").textContent = money(t.tip);
   updatePlaceOrderButton();
+  if (typeof syncCheckoutPaymentAmount === "function") syncCheckoutPaymentAmount(t.total);
   updateLunchWarning();
   renderAddControls();
   saveCart();
@@ -901,6 +902,10 @@ function showView(name, opts) {
     (name === "cart" && cartTotals().count > 0) || name === "checkout");
   refreshOpenState();
   renderCart();
+  if (name === "checkout" && typeof ensureCheckoutPaymentElement === "function") {
+    if (paymentConfigured()) loadStripe().catch(() => {});
+    ensureCheckoutPaymentElement().catch(() => {});
+  }
   /* Instant, not smooth: restoring a place must not animate past it. */
   if (name === "menu" && !opts.top) window.scrollTo({ top: menuScrollY, behavior: "instant" });
   else window.scrollTo({ top: 0, behavior: "instant" });
@@ -1111,7 +1116,7 @@ function updatePlaceOrderButton() {
   btn.classList.toggle("is-blocked", t.count === 0 || belowMin);
   btn.textContent = pendingPaymentOrderId ? `Pay ${money(pendingPaymentTotalCents || t.total)}`
     : belowMin ? `Add ${money(RESTAURANT.minimumDeliveryCents - t.subtotal)} more for delivery`
-    : `Place order \u00b7 ${money(t.total)}`;
+    : `Pay ${money(t.total)}`;
   const sticky = $("stickyPlaceButton");
   if (sticky) { sticky.textContent = btn.textContent; sticky.classList.toggle("is-blocked", btn.classList.contains("is-blocked")); }
   if (!$("placeOrderNote").dataset.error)
@@ -1119,9 +1124,7 @@ function updatePlaceOrderButton() {
       ? "Your order is created and waiting for payment. Pay above to send it to the kitchen."
       : !paymentConfigured()
         ? "Card payment isn't connected yet — the restaurant can't take online orders yet."
-        : (paymentIsTest()
-            ? "Test payment mode — place the order, then pay with a Stripe test card. No real money is charged."
-            : "Place the order, then pay by card, Apple Pay, or Google Pay. The kitchen starts once payment is confirmed."));
+        : "The kitchen starts once payment is confirmed.");
 }
 
 /* ---------- tracking ---------- */
@@ -1577,60 +1580,75 @@ $("placeOrderButton").addEventListener("click", async () => {
     return;
   }
   const t = cartTotals();
-  try {
-    localStorage.setItem("counterdoor-details", JSON.stringify({
-      name: $("nameInput").value.trim(), phone: $("phoneInput").value.trim(),
-      address: $("addressInput").value.trim(), unit: $("unitInput").value.trim(),
-      postal: $("postalInput").value.trim(),
-    }));
-    localStorage.setItem("counterdoor-last-order", JSON.stringify({
-      summary: state.cart.map((l) => `${l.qty} × ${l.name}${l.detail ? " (" + l.detail + ")" : ""}`).join(", ") +
-        ` · ${money(t.subtotal)}`,
-      orderedAt: Date.now(), fulfilment: state.fulfilment, tipPercent: state.tipPercent,
-      lines: state.cart.map((l) => ({ itemId: l.itemId, qty: l.qty, detail: l.detail, unitCents: l.unitCents })),
-    }));
-  } catch (e) { /* remembered device is optional */ }
   placingOrder = true;
-  trackingStep = 0;
-  if (!CD) { placingOrder = false; setPlaceNote("Can't reach the restaurant system. Check the internet and try again — nothing was sent.", "error"); return; }
-  if (!checkoutAttemptKey) checkoutAttemptKey = "cd-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
-  const placed = CD.placeOrder({
-    idem: checkoutAttemptKey,
-    fulfilment: state.fulfilment,
-    customer: $("nameInput").value.trim(), phone: $("phoneInput").value.trim(),
-    address: state.fulfilment === "delivery" ? [$("addressInput").value.trim(), $("unitInput").value.trim(), $("postalInput").value.trim()].filter(Boolean).join(", ") : "",
-    notes: ($("notesInput") ? $("notesInput").value.trim() : ""),
-    items: state.cart.map((l) => ({ itemId: l.itemId, name: l.name, qty: l.qty, priceCents: l.unitCents, opt: l.detail })),
-    foodCents: t.subtotal, feeCents: t.deliveryFee, tipCents: t.tip, taxCents: t.tax, totalCents: t.total,
-    scheduledFor: state.when === "scheduled" && scheduleDate() ? scheduleDate().toISOString() : null,
-    distanceKm: state.fulfilment === "delivery" ? state.deliveryDistanceKm : null,
-    whatsappChallengeId: null,
-    whatsappPollToken: null,
-    whatsappConsent: false,
-  });
-  currentOrderId = placed.id;
-  setPlaceNote("Sending your order to the restaurant…");
+  $("placeOrderButton").disabled = true;
   try {
+    /* Stripe deferred-intent pattern: the Payment Element is already
+       mounted in Review-and-pay; submit() runs first on Pay, before
+       any async order/intent work. */
+    if (!paymentPanelOpen() && window.__openCheckoutCard)
+      window.__openCheckoutCard($("placeOrderButton"));
+    await ensurePaymentElement("checkout", t.total);
+    await submitPaymentElement("checkout");
+    try {
+      localStorage.setItem("counterdoor-details", JSON.stringify({
+        name: $("nameInput").value.trim(), phone: $("phoneInput").value.trim(),
+        address: $("addressInput").value.trim(), unit: $("unitInput").value.trim(),
+        postal: $("postalInput").value.trim(),
+      }));
+      localStorage.setItem("counterdoor-last-order", JSON.stringify({
+        summary: state.cart.map((l) => `${l.qty} \u00d7 ${l.name}${l.detail ? " (" + l.detail + ")" : ""}`).join(", ") +
+          ` \u00b7 ${money(t.subtotal)}`,
+        orderedAt: Date.now(), fulfilment: state.fulfilment, tipPercent: state.tipPercent,
+        lines: state.cart.map((l) => ({ itemId: l.itemId, qty: l.qty, detail: l.detail, unitCents: l.unitCents })),
+      }));
+    } catch (e) { /* remembered device is optional */ }
+    if (!CD) throw new Error("Can't reach the restaurant system. Check the internet and try again — nothing was sent or charged.");
+    if (!checkoutAttemptKey) checkoutAttemptKey = "cd-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+    trackingStep = 0;
+    const placed = CD.placeOrder({
+      idem: checkoutAttemptKey,
+      fulfilment: state.fulfilment,
+      customer: $("nameInput").value.trim(), phone: $("phoneInput").value.trim(),
+      address: state.fulfilment === "delivery" ? [$("addressInput").value.trim(), $("unitInput").value.trim(), $("postalInput").value.trim()].filter(Boolean).join(", ") : "",
+      notes: ($("notesInput") ? $("notesInput").value.trim() : ""),
+      items: state.cart.map((l) => ({ itemId: l.itemId, name: l.name, qty: l.qty, priceCents: l.unitCents, opt: l.detail })),
+      foodCents: t.subtotal, feeCents: t.deliveryFee, tipCents: t.tip, taxCents: t.tax, totalCents: t.total,
+      scheduledFor: state.when === "scheduled" && scheduleDate() ? scheduleDate().toISOString() : null,
+      distanceKm: state.fulfilment === "delivery" ? state.deliveryDistanceKm : null,
+      whatsappChallengeId: null,
+      whatsappPollToken: null,
+      whatsappConsent: false,
+    });
+    currentOrderId = placed.id;
+    setPlaceNote("Confirming payment…");
     await CD.whenSynced(placed.id);
     const real = CD.getOrder(placed.id);
     if (real) currentOrderId = real.id;
     checkoutAttemptKey = null;
+    try { localStorage.setItem("counterdoor-current-order", currentOrderId); } catch (e) {}
+    pendingPaymentOrderId = currentOrderId;
+    pendingPaymentTotalCents = (CD.getOrder(currentOrderId) || {}).totalCents || t.total;
+    /* Amount charged is locked to the server total. If the server
+       total differs from what was submitted (price changed mid-
+       checkout), update the Elements amount and re-submit before
+       confirming — never charge a different figure silently. */
+    if (pendingPaymentTotalCents !== paySurfaces.checkout.amount) {
+      paySurfaces.checkout.elements.update({ amount: pendingPaymentTotalCents });
+      paySurfaces.checkout.amount = pendingPaymentTotalCents;
+      renderCart();
+      await submitPaymentElement("checkout");
+    }
+    await confirmWithElements("checkout", currentOrderId);
   } catch (e) {
+    setPlaceNote(plainPaymentError(e) +
+      (pendingPaymentOrderId
+        ? " Your order is waiting unpaid — check the card and tap Pay again, or call the restaurant."
+        : " Your cart is saved — nothing was charged."), "error");
+  } finally {
     placingOrder = false;
-    setPlaceNote(CD.plainError(e && e.message || e) + " Your cart is saved — nothing was charged.", "error");
-    return;
-  }
-  try { localStorage.setItem("counterdoor-current-order", currentOrderId); } catch (e) {}
-  pendingPaymentOrderId = currentOrderId;
-  pendingPaymentTotalCents = (CD.getOrder(currentOrderId) || {}).totalCents || t.total;
-  placingOrder = false;
-  updatePlaceOrderButton();
-  try {
-    await mountPaymentElement("paymentElement", currentOrderId);
-    setPlaceNote("Order created — now pay to send it to the kitchen. Card, Apple Pay, or Google Pay above.");
-    $("paymentElementBox").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-  } catch (e) {
-    setPlaceNote(CD.plainError(e && e.message || e) + " Your order is waiting unpaid — try paying again, or call the restaurant.", "error");
+    $("placeOrderButton").disabled = false;
+    updatePlaceOrderButton();
   }
 });
 function stepForStatus(status) {
@@ -1669,9 +1687,9 @@ function syncTrackingFromEngine() {
         ? `Total ${money(o.totalCents)}. Pay by card, Apple Pay, or Google Pay — the kitchen starts once payment is confirmed.`
         : "Card payment isn't connected yet — the restaurant can't take online orders yet. Call the restaurant to finish this order.";
       $("trackingPayButton").textContent = `Pay ${money(o.totalCents)}`;
-      if (paymentConfigured() && trackingElementFor !== o.id)
-        mountPaymentElement("trackingPaymentElement", o.id).catch((e) => {
-          $("trackingPaymentNote").textContent = CD.plainError(e && e.message || e);
+      if (paymentConfigured())
+        ensurePaymentElement("tracking", o.totalCents).catch((e) => {
+          $("trackingPaymentNote").textContent = plainPaymentError(e);
         });
     } else if (pendingPaymentOrderId === o.id) {
       pendingPaymentOrderId = null; pendingPaymentTotalCents = 0;
@@ -1963,10 +1981,20 @@ document.addEventListener("keydown", (e) => {
 });
 $("stickyPlaceButton").addEventListener("click", () => $("placeOrderButton").click());
 if ($("editCartButton")) $("editCartButton").addEventListener("click", openCart);
-/* ---------- Stripe payment (hosted fields) ---------- */
+/* ---------- Stripe payment (Payment Element, deferred intent) ----------
+   The Payment Element mounts visibly in Review-and-pay BEFORE the
+   order exists (deferred-intent pattern): Elements is created with
+   mode/amount/currency, the amount follows the cart total, Pay runs
+   elements.submit() first, then the order + PaymentIntent are
+   created server-side (amount locked to the server total), then
+   stripe.confirmPayment(). Card, Apple Pay and Google Pay all come
+   through the one element; card details never touch our code. */
 let pendingPaymentOrderId = null, pendingPaymentTotalCents = 0;
-let stripePromise = null, stripeClient = null, stripeElements = null;
-let stripeClientSecret = "", stripeElementFor = "", trackingElementFor = "";
+let stripePromise = null, stripeClient = null;
+const paySurfaces = {
+  checkout: { boxId: "paymentElement", elements: null, amount: 0, mounting: null },
+  tracking: { boxId: "trackingPaymentElement", elements: null, amount: 0, mounting: null },
+};
 function paymentConfigured() {
   return !!(CD && CD.config && CD.config.stripePublishableKey);
 }
@@ -1977,11 +2005,22 @@ function updatePaymentLabels() {
   const setupNote = $("paymentSetupNote");
   if (setupNote) setupNote.textContent = !paymentConfigured()
     ? "Card payment isn't connected yet — the restaurant can't take online orders yet."
-    : "You pay after placing the order — card, Apple Pay, or Google Pay.";
+    : paymentIsTest()
+      ? "Test payment mode — pay with a Stripe test card. No real money is charged."
+      : "";
   const stripeNote = $("paymentStripeNote");
-  if (stripeNote) stripeNote.textContent = paymentIsTest()
-    ? "Card, Apple Pay, or Google Pay. Card details never touch our servers — payment is handled by Stripe."
-    : "Pay by card, Apple Pay, or Google Pay. Payment is handled by Stripe — card details never touch our servers.";
+  if (stripeNote) stripeNote.textContent =
+    "Pay by card, Apple Pay, or Google Pay. Payment is handled by Stripe — card details never touch our servers.";
+}
+/* Raw Stripe integration errors never reach the customer. Genuine
+   card messages (declined, incorrect number…) are already plain. */
+function plainPaymentError(e) {
+  const m = String((e && e.message) || e || "");
+  if (/elements\.submit|confirmPayment|clientSecret|client_secret|integration|payment ?element|publishable|api key|stripe\.js/i.test(m))
+    return "Payment could not be completed. Check the card and try again — nothing was charged.";
+  if (/declin|insufficient|incorrect|expired|invalid card|card number|cvc|security code|processing error/i.test(m))
+    return m;
+  return CD ? CD.plainError(m) : (m || "Payment could not be completed — nothing was charged.");
 }
 function loadStripe() {
   if (!paymentConfigured())
@@ -1997,19 +2036,120 @@ function loadStripe() {
   });
   return stripePromise;
 }
-async function mountPaymentElement(boxId, orderId) {
-  const StripeCtor = await loadStripe();
-  if (!stripeClient) stripeClient = StripeCtor(CD.config.stripePublishableKey);
-  stripeClientSecret = await CD.createPaymentIntent(orderId);
-  stripeElements = stripeClient.elements({ clientSecret: stripeClientSecret });
-  const el = stripeElements.create("payment");
-  const box = $(boxId);
-  box.innerHTML = "";
-  el.mount(box);
-  if (boxId === "trackingPaymentElement") trackingElementFor = orderId;
-  else stripeElementFor = orderId;
-  return true;
+async function ensurePaymentElement(surface, amountCents) {
+  const surf = paySurfaces[surface];
+  const amount = Math.max(0, Math.round(amountCents || 0));
+  if (surf.elements) {
+    if (amount > 0 && amount !== surf.amount) {
+      surf.elements.update({ amount });
+      surf.amount = amount;
+    }
+    return surf.elements;
+  }
+  if (surf.mounting) { await surf.mounting; return ensurePaymentElement(surface, amount); }
+  if (amount <= 0) return null;
+  surf.mounting = (async () => {
+    const StripeCtor = await loadStripe();
+    if (!stripeClient) stripeClient = StripeCtor(CD.config.stripePublishableKey);
+    surf.elements = stripeClient.elements({
+      mode: "payment", amount, currency: "cad",
+      paymentMethodTypes: ["card"],
+    });
+    surf.amount = amount;
+    const el = surf.elements.create("payment");
+    const box = $(surf.boxId);
+    box.innerHTML = "";
+    el.mount(box);
+  })();
+  try { await surf.mounting; }
+  catch (e) { surf.elements = null; surf.amount = 0; throw e; }
+  finally { surf.mounting = null; }
+  return surf.elements;
 }
+function paymentPanelOpen() {
+  const panel = document.querySelector(".payment-panel");
+  return !!panel && !panel.classList.contains("is-collapsed");
+}
+function ensureCheckoutPaymentElement() {
+  /* Mount only while the Review-and-pay card is open: a Payment
+     Element mounted inside a display:none collapsed card can come
+     up with a collapsed iframe. Stripe.js itself preloads earlier. */
+  if (!paymentConfigured() || state.view !== "checkout" || !paymentPanelOpen())
+    return Promise.resolve(null);
+  const total = cartTotals().total;
+  if (total <= 0) return Promise.resolve(null);
+  return ensurePaymentElement("checkout", total).catch((e) => {
+    setPlaceNote(plainPaymentError(e), "error");
+    throw e;
+  });
+}
+function syncCheckoutPaymentAmount(totalCents) {
+  const surf = paySurfaces.checkout;
+  if (surf.elements && totalCents > 0 && totalCents !== surf.amount && !placingOrder) {
+    surf.elements.update({ amount: totalCents });
+    surf.amount = totalCents;
+  } else if (!surf.elements && state.view === "checkout" && paymentPanelOpen() && totalCents > 0 && paymentConfigured()) {
+    ensureCheckoutPaymentElement().catch(() => {});
+  }
+}
+async function submitPaymentElement(surface) {
+  const surf = paySurfaces[surface];
+  if (!surf.elements)
+    throw new Error("Card payment could not load. Check the internet and try again — nothing was charged.");
+  const { error } = await surf.elements.submit();
+  if (error) throw new Error(error.message || "Check the card details and try again.");
+}
+async function confirmWithElements(surface, orderId) {
+  const clientSecret = await CD.createPaymentIntent(orderId);
+  const result = await stripeClient.confirmPayment({
+    elements: paySurfaces[surface].elements,
+    clientSecret,
+    confirmParams: { return_url: location.href.split("?")[0] + "?paid=" + encodeURIComponent(orderId) },
+    redirect: "if_required",
+  });
+  if (result && result.error)
+    throw new Error(result.error.message || "Payment did not go through. Check the card and try again — nothing was charged.");
+  await finishPaidOrder(orderId);
+}
+async function finishPaidOrder(orderId) {
+  currentOrderId = orderId;
+  try { localStorage.setItem("counterdoor-current-order", orderId); } catch (e) {}
+  state.orderPlaced = true;
+  selectedStars = 0; ratingSent = false; renderStars(0);
+  $("submitRatingButton").disabled = false;
+  $("submitRatingButton").textContent = "Send rating";
+  $("ratingStatus").textContent = "";
+  $("ratingComment").value = "";
+  const order = CD.getOrder(orderId);
+  const recap = $("trackingRecap");
+  if (order && recap) {
+    recap.hidden = false;
+    recap.innerHTML = "<h2>Order summary</h2>" + order.items.map((l) =>
+      `<div class="total-row"><span>${l.qty} &times; ${esc(l.name)}${l.opt ? " (" + esc(l.opt) + ")" : ""}</span><span>${money(l.priceCents * l.qty)}</span></div>`).join("") +
+      `<div class="total-row total-grand"><span>Total</span><span>${money(order.totalCents)}</span></div>`;
+  }
+  state.cart = []; saveCart();
+  showView("tracking");
+  syncTrackingFromEngine();
+  let flipped = false;
+  for (let i = 0; i < 8 && !flipped; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    try { await CD.syncNow(); } catch (e) { /* keep polling */ }
+    const now = CD.getOrder(orderId);
+    flipped = !!now && now.status !== "awaiting_payment";
+    syncTrackingFromEngine();
+  }
+  if (flipped) {
+    pendingPaymentOrderId = null; pendingPaymentTotalCents = 0;
+    checkoutAttemptKey = null;
+  } else {
+    $("trackingStatus").textContent =
+      "Payment received — waiting for the restaurant system to confirm. Keep this page open; it updates by itself.";
+  }
+}
+/* Retry path: order already created and waiting unpaid (checkout
+   retry or tracking/payment-link panel). Same deferred pattern:
+   element mounted with the order total, submit() first on Pay. */
 async function confirmPendingPayment(where) {
   if (!pendingPaymentOrderId || placingOrder) return;
   const orderId = pendingPaymentOrderId;
@@ -2018,54 +2158,21 @@ async function confirmPendingPayment(where) {
     else setPlaceNote(msg, kind);
   };
   placingOrder = true;
+  $("placeOrderButton").disabled = true;
   note("Confirming payment…");
   try {
-    if (!stripeElements || !stripeClientSecret)
-      await mountPaymentElement(where === "tracking" ? "trackingPaymentElement" : "paymentElement", orderId);
-    const result = await stripeClient.confirmPayment({
-      elements: stripeElements,
-      clientSecret: stripeClientSecret,
-      confirmParams: { return_url: location.href.split("?")[0] + "?paid=" + encodeURIComponent(orderId) },
-      redirect: "if_required",
-    });
-    if (result && result.error) throw new Error(result.error.message || "Payment did not go through. Check the card and try again — nothing was charged.");
-    currentOrderId = orderId;
-    try { localStorage.setItem("counterdoor-current-order", orderId); } catch (e) {}
-    state.orderPlaced = true;
-    selectedStars = 0; ratingSent = false; renderStars(0);
-    $("submitRatingButton").disabled = false;
-    $("submitRatingButton").textContent = "Send rating";
-    $("ratingStatus").textContent = "";
-    $("ratingComment").value = "";
-    const order = CD.getOrder(orderId);
-    const recap = $("trackingRecap");
-    if (order && recap) {
-      recap.hidden = false;
-      recap.innerHTML = "<h2>Order summary</h2>" + order.items.map((l) =>
-        `<div class="total-row"><span>${l.qty} &times; ${esc(l.name)}${l.opt ? " (" + esc(l.opt) + ")" : ""}</span><span>${money(l.priceCents * l.qty)}</span></div>`).join("") +
-        `<div class="total-row total-grand"><span>Total</span><span>${money(order.totalCents)}</span></div>`;
-    }
-    state.cart = []; saveCart();
-    showView("tracking");
-    syncTrackingFromEngine();
-    let flipped = false;
-    for (let i = 0; i < 8 && !flipped; i++) {
-      await new Promise((r) => setTimeout(r, 1500));
-      try { await CD.syncNow(); } catch (e) { /* keep polling */ }
-      const now = CD.getOrder(orderId);
-      flipped = !!now && now.status !== "awaiting_payment";
-      syncTrackingFromEngine();
-    }
-    if (flipped) {
-      pendingPaymentOrderId = null; pendingPaymentTotalCents = 0;
-      /* WhatsApp updates dormant (removed Dec 18, 2026); tracking page is the update surface. */
-    } else {
-      $("trackingStatus").textContent =
-        "Payment received — waiting for the restaurant system to confirm. Keep this page open; it updates by itself.";
-    }
+    if (where === "checkout" && !paymentPanelOpen() && window.__openCheckoutCard)
+      window.__openCheckoutCard($("placeOrderButton"));
+    await ensurePaymentElement(where, pendingPaymentTotalCents);
+    await submitPaymentElement(where);
+    await confirmWithElements(where, orderId);
   } catch (e) {
-    note(CD.plainError(e && e.message || e) + " If money left your account, do not pay again — call the restaurant. Otherwise check the card and try again.", "error");
-  } finally { placingOrder = false; updatePlaceOrderButton(); }
+    note(plainPaymentError(e) + " If money left your account, do not pay again — call the restaurant. Otherwise check the card and try again.", "error");
+  } finally {
+    placingOrder = false;
+    $("placeOrderButton").disabled = false;
+    updatePlaceOrderButton();
+  }
 }
 $("trackingPayButton").addEventListener("click", () => confirmPendingPayment("tracking"));
 async function handlePaymentLink() {
@@ -2386,6 +2493,8 @@ $("backToMenuButton").addEventListener("click", () => { menuScrollY = 0; showVie
       b.setAttribute("aria-current",j===i?"step":"false");
     });
     if(scroll) panels[i].scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+    if(i===panels.length-1 && typeof ensureCheckoutPaymentElement==="function")
+      ensureCheckoutPaymentElement().catch(()=>{});
   }
   function validatePanel(i){
     if(i===0 && state.when==="scheduled"){ const msg=scheduleProblem();
