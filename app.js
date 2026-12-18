@@ -100,7 +100,7 @@ let scheduleTouched = false;
 const state = {
   fulfilment: "delivery",
   cart: [], // {key, itemId, name, unitCents, qty, detail}
-  tipPercent: 15, /* preselected 15% in the summary; one tap to change/no tip (Noor Dec 17) */
+  tipPercent: 15, tipChosen: false, /* preselected 15% in the summary; one tap to change/no tip (Noor Dec 17) */
   view: "menu",
   phoneVerified: false,
   verifiedPhoneDigits: "",
@@ -121,6 +121,19 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const allItems = () => MENU.flatMap((s) => s.items.map((i) => ({ ...i, section: s.id })));
 const findItem = (id) => allItems().find((i) => i.id === id);
+/* Shared platform engine (counterdoor-engine.js): orders/stock/pause sync
+   with restaurant app. Preview seam: same browser; Supabase swap later. */
+const CD = window.CounterDoorEngine || null;
+let currentOrderId = (() => { try { return localStorage.getItem("counterdoor-current-order"); } catch (e) { return null; } })();
+function applyEngineStock() {
+  if (!CD) return;
+  const stock = CD.getStock();
+  MENU.forEach((s) => s.items.forEach((i) => {
+    if (i.baseSoldOut === undefined) i.baseSoldOut = !!i.soldOut;
+    i.soldOut = i.id in stock ? !stock[i.id] : i.baseSoldOut;
+  }));
+}
+applyEngineStock();
 const MAX_QTY = 20; // per line; larger orders should call the restaurant
 /* Sample hours 11 a.m.–10 p.m. daily, checked against the real clock
    (audit 13: no static "Open now" at 2 a.m.). Owner hours come from
@@ -152,6 +165,7 @@ function lunchCountdownLabel() {
 }
 function asapProblem(now) {
   now = now || restaurantNow();
+  if (CD && CD.isPaused()) return "We are temporarily not taking ASAP orders — schedule for later, or check back soon.";
   if (!isOpenNow(now)) return closedStatusText(now);
   const promise = state.fulfilment === "pickup" ? RESTAURANT.pickupMinutes : RESTAURANT.deliveryMinutes[1];
   const close = new Date(now); close.setHours(CLOSE_HOUR, 0, 0, 0);
@@ -457,7 +471,8 @@ function renderMenu() {
       if (ok) seen.add(i.id);
       return ok;
     });
-    const dietItems = items.filter((i) => {
+    const stocked = items.filter((i) => !(section.id === "deals" && i.soldOut));
+    const dietItems = stocked.filter((i) => {
       if (state.diet === "vegetarian") return (i.tags || []).some((t) => /vegetarian|vegan/i.test(t));
       if (state.diet === "vegan") return (i.tags || []).some((t) => /vegan/i.test(t));
       if (state.diet === "no-spice") return !(i.tags || []).some((t) => /spicy/i.test(t));
@@ -540,7 +555,8 @@ function cartTotals() {
   const deliveryFee = state.fulfilment === "delivery" && subtotal > 0 && feeKnown
     ? deliveryFeeForKm(state.deliveryDistanceKm) : 0;
   const tax = Math.round((subtotal + deliveryFee) * RESTAURANT.taxRate);
-  const tip = state.fulfilment === "delivery" ? Math.round(subtotal * state.tipPercent / 100) : 0;
+  const tipOn = state.fulfilment === "delivery" || (CD && CD.getConfig().pickupTipEnabled);
+  const tip = tipOn && (state.fulfilment === "delivery" || state.tipChosen) ? Math.round(subtotal * state.tipPercent / 100) : 0;
   return { subtotal, deliveryFee, deliveryFeeKnown: feeKnown, tax, tip, total: subtotal + deliveryFee + tax + tip,
            count: state.cart.reduce((n, l) => n + l.qty, 0) };
 }
@@ -608,7 +624,7 @@ function renderCart() {
   if (feeNote) feeNote.textContent = state.fulfilment === "delivery" && !t.deliveryFeeKnown && t.count > 0
     ? `Delivery fee is based on distance (${money(RESTAURANT.deliveryBaseFeeCents)} for the first ${RESTAURANT.deliveryIncludedKm} km, then ${money(RESTAURANT.deliveryPerKmCents)}/km) and is added once you enter your address at checkout. Tax is calculated at checkout, after your address.`
     : "";
-  $("tipRow").hidden = state.fulfilment !== "delivery" || t.tip === 0;
+  $("tipRow").hidden = t.tip === 0;
   $("tipValue").textContent = money(t.tip);
   $("grandTotalValue").textContent = money(t.subtotal);
   const gtl = $("grandTotalLabel"); if (gtl) gtl.textContent = "Items total";
@@ -663,7 +679,8 @@ function renderCart() {
   if ($("stickyTotal")) $("stickyTotal").textContent = taxReady ? money(t.total) : money(t.subtotal + t.tip);
   const stickyLabel = document.querySelector(".checkout-sticky-total span");
   if (stickyLabel) stickyLabel.textContent = taxReady ? "Total" : "Before tax";
-  $("tipBlock").hidden = state.fulfilment !== "delivery";
+  $("tipBlock").hidden = !(state.fulfilment === "delivery" || (CD && CD.getConfig().pickupTipEnabled));
+  const tipLabel = $("tipLabel"); if (tipLabel) tipLabel.textContent = state.fulfilment === "delivery" ? "Tip for your driver" : "Tip for the restaurant (optional)";
   $("sumTip").textContent = money(t.tip);
   updatePlaceOrderButton();
   updateLunchWarning();
@@ -709,7 +726,7 @@ function openItem(item) {
   modalReturnToCart = state.view === "cart";
   $("itemModalTitle").textContent = item.name;
   $("qtyValue").textContent = "1";
-  const pairs = MENU.filter((x) => x.id !== item.id && ["drinks","breads"].includes(x.section) && !x.soldOut).slice(0, 3);
+  const pairs = allItems().filter((x) => x.id !== item.id && ["drinks","breads"].includes(x.section) && !x.soldOut).slice(0, 3);
   $("itemModalBody").innerHTML =
     `<img class="modal-photo" src="${esc(item.image)}" alt="${esc(item.name)}" width="480" height="360"><p class="muted" id="itemModalDesc">${esc(item.desc)}</p>${item.dealLabel ? `<p class="modal-deal-line">${esc(item.dealLabel)}${item.meta ? " \u00b7 " + esc(item.meta) : ""}</p>` : ""}` + item.options.map((group) => `
     <fieldset class="option-group" data-group="${esc(group.id)}">
@@ -1030,7 +1047,7 @@ function updatePlaceOrderButton() {
   if (sticky) { sticky.textContent = btn.textContent; sticky.classList.toggle("is-blocked", btn.classList.contains("is-blocked")); }
   if (!$("placeOrderNote").dataset.error)
     setPlaceNote(state.phoneVerified
-      ? "Test mode: placing this order takes no payment and sends nothing to the restaurant."
+      ? "Test mode: no payment taken; the order goes to the restaurant app in this same-browser preview."
       : "Use the temporary test code above to unlock the test order flow.");
 }
 
@@ -1207,7 +1224,7 @@ document.addEventListener("click", (e) => {
   if (toggle) { setFulfilment(toggle.dataset.fulfilment); return; }
   const tip = e.target.closest("[data-tip]");
   if (tip) {
-    state.tipPercent = Number(tip.dataset.tip);
+    state.tipPercent = Number(tip.dataset.tip); state.tipChosen = true;
     document.querySelectorAll("[data-tip]").forEach((b) => { b.classList.toggle("is-active", b === tip); b.setAttribute("aria-pressed", String(b === tip)); });
     renderCart(); return;
   }
@@ -1219,7 +1236,7 @@ $("searchInput").addEventListener("focus", () => { if (!$("searchInput").value) 
 $("searchInput").addEventListener("blur", () => setTimeout(() => { $("searchChips").hidden = true; }, 180));
 document.addEventListener("click", (e) => {
   const pair = e.target.closest("[data-pair]");
-  if (pair) { const it = findItem(pair.dataset.pair); if (it) openItemModal(it); return; }
+  if (pair) { const it = findItem(pair.dataset.pair); if (it) openItem(it); return; }
   const diet = e.target.closest("[data-diet]");
   if (diet) { state.diet = diet.dataset.diet;
     document.querySelectorAll("[data-diet]").forEach((b) => { b.classList.toggle("is-active", b === diet); b.setAttribute("aria-pressed", String(b === diet)); });
@@ -1496,6 +1513,12 @@ $("placeOrderButton").addEventListener("click", () => {
     setPlaceNote("Check the card details, or clear them to use a wallet.", "error");
     return;
   }
+  applyEngineStock();
+  const gone = state.cart.filter((l) => { const it = findItem(l.itemId); return !it || it.soldOut; });
+  if (gone.length) {
+    setPlaceNote(gone.map((l) => l.name).join(", ") + " just sold out — remove it from the cart or pick a substitute, then place the order.", "error");
+    return;
+  }
   const t = cartTotals();
   try {
     localStorage.setItem("counterdoor-details", JSON.stringify({
@@ -1513,7 +1536,22 @@ $("placeOrderButton").addEventListener("click", () => {
   const schedNote = ""; /* scheduled detail lives in the banner below */
   placingOrder = true;
   state.orderPlaced = true;
-  trackingStep = 1;
+  trackingStep = 0;
+  let placed = null;
+  if (CD) {
+    placed = CD.placeOrder({
+      fulfilment: state.fulfilment,
+      customer: $("nameInput").value.trim(), phone: $("phoneInput").value.trim(),
+      address: state.fulfilment === "delivery" ? [$("addressInput").value.trim(), $("unitInput").value.trim(), $("postalInput").value.trim()].filter(Boolean).join(", ") : "",
+      notes: ($("notesInput") ? $("notesInput").value.trim() : ""),
+      items: state.cart.map((l) => ({ itemId: l.itemId, name: l.name, qty: l.qty, priceCents: l.unitCents, opt: l.detail })),
+      foodCents: t.subtotal, feeCents: t.deliveryFee, tipCents: t.tip, taxCents: t.tax, totalCents: t.total,
+      scheduledFor: state.when === "scheduled" && scheduleDate() ? scheduleDate().toISOString() : null,
+    });
+    currentOrderId = placed.id;
+    ["cardNumberInput","cardExpiryInput","cardCvcInput"].forEach((id) => { const el = $(id); if (el) el.value = ""; });
+    try { localStorage.setItem("counterdoor-current-order", placed.id); } catch (e) {}
+  }
   /* Fresh rating + message thread for every order. */
   selectedStars = 0; ratingSent = false; renderStars(0);
   $("submitRatingButton").disabled = false;
@@ -1523,7 +1561,7 @@ $("placeOrderButton").addEventListener("click", () => {
   $("messageThread").innerHTML = "";
   $("messageBox").hidden = true;
   $("trackingMeta").textContent =
-    `Test order #${1000 + Math.floor(Math.random() * 9000)} — no payment taken · ${state.fulfilment === "delivery" ? "Delivery" : "Pickup"}${schedNote}`;
+    `Order ${currentOrderId || ""} — test mode, no payment taken · ${state.fulfilment === "delivery" ? "Delivery" : "Pickup"} · sent to the restaurant app (same-browser preview sync)${schedNote}`;
   const schedBanner = $("trackingScheduled");
   if (schedBanner) {
     const when = state.when === "scheduled" ? scheduleDate() : null;
@@ -1537,10 +1575,47 @@ $("placeOrderButton").addEventListener("click", () => {
   recap.innerHTML = "<h2>Order summary</h2>" + state.cart.map((l) =>
     `<div class="total-row"><span>${l.qty} &times; ${esc(l.name)}${l.detail ? " (" + esc(l.detail) + ")" : ""}</span><span>${money(l.unitCents * l.qty)}</span></div>`).join("") +
     `<div class="total-row total-grand"><span>Total</span><span>${money(t.total)}</span></div>`;
-  $("simulateStepButton").hidden = false;
+  $("simulateStepButton").hidden = true; /* real status from restaurant app, no fake simulate */
+  syncTrackingFromEngine();
   renderTracking(trackingStep);
   state.cart = []; saveCart();
   showView("tracking");
+});
+function stepForStatus(status) {
+  const pickup = state.fulfilment === "pickup";
+  const map = pickup
+    ? { scheduled:0, new:0, preparing:2, ready:3, delivered:4, rejected:0, cancelled:0 }
+    : { scheduled:0, new:0, preparing:2, ready:3, delivery:7, delivered:9, rejected:0, cancelled:0 };
+  return map[status] ?? 0;
+}
+function syncTrackingFromEngine() {
+  if (!CD || !currentOrderId) return;
+  const o = CD.getOrder(currentOrderId); if (!o) return;
+  state.fulfilment = o.fulfilment;
+  trackingStep = stepForStatus(o.status);
+  renderTracking(trackingStep);
+  const labels = { scheduled:"Scheduled — paid now (test), kitchen alerted at cooking time.", new:"Sent to the restaurant — waiting for them to accept.", preparing:"Accepted — being prepared.", ready: o.fulfilment === "pickup" ? "Ready for pickup." : "Ready — driver being assigned around ready time.", delivery:"Picked up — on the way.", delivered: o.fulfilment === "pickup" ? "Picked up. Enjoy!" : "Delivered, proof saved.", rejected:"The restaurant could not take this order — test refund issued in full.", cancelled:"Cancelled — test refund issued in full." };
+  $("trackingStatus").textContent = labels[o.status] || o.status;
+  const cancelBtn = $("cancelOrderButton");
+  if (cancelBtn) {
+    const cancellable = ["new","scheduled"].includes(o.status) &&
+      (!o.scheduledFor || new Date(o.scheduledFor).getTime() - Date.now() > 2*3600*1000);
+    cancelBtn.hidden = !cancellable;
+  }
+  const thread = $("messageThread");
+  if (thread && o.messages.length) {
+    thread.innerHTML = o.messages.map((m) =>
+      `<li class="${m.from === "customer" ? "message-mine" : "message-theirs"}">${esc(m.text)}</li>`).join("");
+  }
+}
+if (CD) CD.subscribe(() => { applyEngineStock(); renderMenu(); syncTrackingFromEngine(); });
+const cancelBtnEl = $("cancelOrderButton");
+if (cancelBtnEl) cancelBtnEl.addEventListener("click", () => {
+  if (!CD || !currentOrderId) return;
+  const o = CD.getOrder(currentOrderId);
+  CD.transition(currentOrderId, "cancelled", "Customer cancelled before acceptance", "customer");
+  if (o) CD.refund(currentOrderId, o.totalCents, "Customer cancelled before acceptance — full test refund", "system");
+  syncTrackingFromEngine();
 });
 $("simulateStepButton").addEventListener("click", () => {
   trackingStep = Math.min(trackingSteps().length - 1, trackingStep + 1);
@@ -1565,7 +1640,8 @@ $("submitRatingButton").addEventListener("click", () => {
   if (!selectedStars) { $("ratingStatus").textContent = "Tap a star first, then send your rating."; $("ratingStatus").className = "muted small status-error"; return; }
   ratingSent = true;
   document.querySelectorAll("[data-star]").forEach((b) => { b.disabled = true; });
-  $("ratingStatus").textContent = "Thanks for rating. Ratings connect with the live order system.";
+  if (CD && currentOrderId) CD.rate(currentOrderId, selectedStars, $("ratingComment").value.trim());
+  $("ratingStatus").textContent = "Thanks for rating — sent to the restaurant.";
   $("ratingStatus").className = "muted small status-success";
   $("submitRatingButton").disabled = true;
   $("submitRatingButton").textContent = "Rating sent";
@@ -1576,8 +1652,8 @@ function openMessageBox(target) {
   $("messageBox").hidden = false;
   $("messageInput").placeholder = target === "driver" ? "Message your driver" : "Message the restaurant";
   $("trackingStatus").textContent = target === "driver" && trackingStep < 3
-    ? "Your driver gets this once one is assigned. Test mode: messages are not sent yet."
-    : "Test mode: messages are not sent yet — they connect with the live order system.";
+    ? "Your driver gets this once one is assigned."
+    : "";
   $("messageInput").focus();
 }
 $("messageRestaurantButton").addEventListener("click", () => openMessageBox("restaurant"));
@@ -1591,9 +1667,9 @@ function sendMessage() {
   $("messageThread").appendChild(li);
   $("messageInput").value = "";
   syncFloatLabels();
-  $("trackingStatus").textContent =
-    `Saved here for the ${messageTarget}. Test mode — not sent yet; live messaging connects with the order system.`;
-  announce("Message saved. Test mode, not sent yet.");
+  if (CD && currentOrderId) CD.addMessage(currentOrderId, "customer", text);
+  $("trackingStatus").textContent = `Sent to the ${messageTarget}.`;
+  announce("Message sent.");
 }
 $("sendMessageButton").addEventListener("click", sendMessage);
 $("messageInput").addEventListener("keydown", (e) => {

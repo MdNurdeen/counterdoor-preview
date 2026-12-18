@@ -314,7 +314,7 @@
         <div class="total-row" id="sumDeliveryRow"><span id="sumDeliveryLabel">Delivery fee</span><span id="sumDelivery">$0.00</span></div>
         <div class="total-row"><span>Tax (15% HST)</span><span id="sumTax">$0.00</span></div>
         <div class="tip-block" id="tipBlock">
-          <div class="total-row"><span>Tip for your driver</span><span id="sumTip">$0.00</span></div>
+          <div class="total-row"><span id="tipLabel">Tip for your driver</span><span id="sumTip">$0.00</span></div>
           <div class="tip-row" id="tipButtons">
             <button type="button" class="tip-btn" data-tip="0" aria-pressed="false">No tip</button>
             <button type="button" class="tip-btn" data-tip="10" aria-pressed="false">10%</button>
@@ -384,6 +384,7 @@
       <button type="button" class="btn btn-primary" id="sendMessageButton">Send message</button>
     </div>
     <p class="field-note tracking-status" id="trackingStatus" role="status"></p>
+    <button type="button" class="text-button" id="cancelOrderButton" hidden>Cancel order (free before restaurant accepts)</button>
     <button type="button" class="text-button" id="printReceiptButton">Print receipt</button>
     <button type="button" class="btn btn-primary" id="backToMenuButton">Back to menu</button>
     <button type="button" class="btn btn-secondary" id="simulateStepButton" hidden>Simulate next step (test)</button>
@@ -398,6 +399,7 @@
 </section>
 
 <p class="visually-hidden" id="liveStatus" role="status" aria-live="polite"></p>
+<script src="counterdoor-engine.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
