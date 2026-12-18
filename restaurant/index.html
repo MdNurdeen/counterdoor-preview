@@ -248,6 +248,20 @@ footer .version{font-weight:600;margin-top:2px}
 .mini-body{padding:14px 16px;display:grid;gap:10px}
 .mini-block{border:1px dashed var(--line-strong);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--ink-2);display:flex;justify-content:space-between;gap:8px;align-items:center}
 input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
+/* ===== v1.3.4 visual pass (Noor, Dec 18): header name must not
+   truncate to "Punjabi …" on a phone; Pause buttons form one even
+   row; lock tab labels readable; sticky bar fully opaque. ===== */
+.topbar{background:var(--paper)}
+@media(max-width:560px){
+  .brand-name{max-width:none;flex:1 1 auto;min-width:0;font-size:15.5px}
+  .topbar .open-badge{display:none}
+  .mode-badge{flex:none}
+  .top-actions{flex:none}
+  .controls .stepper{flex:none}
+  .controls [data-pause]{flex:1 1 86px;min-width:86px;padding:0 4px;font-size:13.5px;white-space:nowrap}
+  .controls .spacer{display:none}
+}
+#lockTabs .tab{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -266,7 +280,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
     </div>
     <div class="card" id="pinSetupCard" style="margin-top:24px;padding:20px" hidden></div>
     <div class="card" id="memberCard" style="margin-top:24px;padding:20px" hidden></div>
-    <div class="card" style="margin-top:24px;padding:20px">
+    <div class="card" id="pinLockCard" style="margin-top:24px;padding:20px">
       <div class="tabs" role="tablist" aria-label="Login type" id="lockTabs"></div>
       <p class="mode-line" id="modeLine"></p>
       <div class="dots" id="dots"></div>
@@ -278,7 +292,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
         <div id="recoveryCard" style="text-align:left"></div>
       </div>
     </div>
-    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app</div><div class="version">v1.3.2</div></footer>
+    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app</div><div class="version">v1.3.4</div></footer>
   </div>
 </section>
 
@@ -294,7 +308,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
     </div>
   </div></header>
   <main class="wrap" id="main"></main>
-  <footer><div>CounterDoor restaurant app</div><div class="version">v1.3.2</div></footer>
+  <footer><div>CounterDoor restaurant app</div><div class="version">v1.3.4</div></footer>
   <nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in" id="bottomNav"></div></nav>
 </div>
 
@@ -407,7 +421,10 @@ function toast(text,actionLabel,actionFn){
   $("toastText").textContent=text;const b=$("toastAction");
   if(actionLabel){b.hidden=false;b.textContent=actionLabel;b.onclick=()=>{hideToast();actionFn&&actionFn();};}
   else b.hidden=true;
-  $("toast").classList.add("is-on");clearTimeout(toast._t);toast._t=setTimeout(hideToast,6000);
+  $("toast").classList.add("is-on");clearTimeout(toast._t);
+  /* Plain confirmations leave quickly so they stop covering the
+     menu; an Undo action keeps its full window. */
+  toast._t=setTimeout(hideToast,actionLabel?6000:3500);
 }
 function hideToast(){$("toast").classList.remove("is-on");}
 $("toastClose").addEventListener("click",hideToast);
@@ -539,7 +556,11 @@ if(CD){try{syncFromEngine(false);}catch(e){}
       const ae=document.activeElement;
       const typing=ae&&$("main")&&$("main").contains(ae)&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName);
       if(!(typing&&S.screen!=="orders"))render();
-    }else{renderBanners();maybeBuildLock();}
+    }else{renderBanners();maybeBuildLock();
+      /* Membership can arrive async on session restore; if PIN
+         status never loaded, fetch it now so Set-your-PINs shows. */
+      if(cdStatus().signedIn&&cdStatus().memberRole&&!S.pinStatus&&!S.pinStatusError)
+        refreshPinStatus();}
   }catch(e){/* lock UI must survive a bad sync payload */}});}
 
 /* ============ banners / failure states ============ */
@@ -617,33 +638,89 @@ async function checkPinVersion(){
     }
   }catch(e){/* connection banner already shows the problem */}
 }
+function setupSteps(){
+  const shelf=CD&&CD.getShelf?CD.getShelf():null;
+  const status=shelf&&shelf.restaurant?shelf.restaurant.status:"";
+  const hoursSet=Object.values(S.hours||{}).some(h=>h&&h.open&&h.close);
+  return [
+    {key:"pins",label:"Create Staff, Manager and Owner PINs",done:pinsReady()},
+    {key:"name",label:"Restaurant name and logo",done:!!(S.restaurantName&&S.restaurantName!=="Restaurant"),
+     note:S.logoUrl?"":"Logo can be added in Your Page after setup."},
+    {key:"hours",label:"Business hours",done:hoursSet},
+    {key:"menu",label:"Menu setup",done:(S.menu||[]).length>0,
+     note:(S.menu||[]).length?S.menu.length+" items on the menu.":"Add your first item below; full menu editing opens after PIN setup."},
+    {key:"tax",label:"Tax information",done:S.taxRate>0,note:"Current rate "+(S.taxRate||0)+"%."},
+    {key:"bank",label:"Bank / payout information",done:false,
+     note:"Not connected yet. Payouts connect through the payment provider — bank details are never typed into CounterDoor. Ordering does not go live until this and setup are complete."},
+  ];
+}
+function setupIncomplete(){
+  const st=cdStatus();
+  if(!st.signedIn||st.memberRole!=="owner")return false;
+  const shelf=CD&&CD.getShelf?CD.getShelf():null;
+  const status=shelf&&shelf.restaurant?shelf.restaurant.status:"";
+  return !pinsReady()||status==="setup"||(S.menu||[]).length===0;
+}
 function renderPinSetup(){
   const card=$("pinSetupCard");if(!card)return;
-  const missingKey=(S.pinStatus&&cdStatus().signedIn)
-    ? ["staff","manager","owner"].filter(r=>!S.pinStatus[r+"_set"]).join(",")
-    : "";
-  /* Poll re-renders must never wipe PIN setup mid-typing or erase a
-     validation error: same missing set + form already shown = keep. */
+  const st=cdStatus(),missing=pinMissing();
+  /* No PIN-entry lock before PINs exist (Noor, Dec 18): while setup
+     is incomplete the owner sees the guided wizard, not a pad asking
+     for a PIN nobody created yet. */
+  const lockCard=$("pinLockCard");
+  if(lockCard)lockCard.hidden=!!(st.signedIn&&st.memberRole==="owner"&&missing&&missing.length>0);
+  const steps=setupSteps();
+  const missingKey=(st.signedIn&&st.memberRole==="owner")
+    ? steps.map(x=>x.key+(x.done?":1":":0")).join(",")+"|"+(missing||[]).join(",")+"|"+S.restaurantName+"|"+(S.menu||[]).length
+    : (S.pinStatus&&st.signedIn)
+      ? (st.memberRole||"unknown")+":"+["staff","manager","owner"].filter(r=>!S.pinStatus[r+"_set"]).join(",")
+      : "";
   if(card.dataset.missingKey===missingKey&&card.innerHTML)return;
   card.dataset.missingKey=missingKey;
-  const st=cdStatus(),missing=pinMissing();
-  if(!st.signedIn||!missing||missing.length===0){card.hidden=true;card.innerHTML="";return;}
-  card.hidden=false;
+  if(!st.signedIn||!missing){card.hidden=true;card.innerHTML="";return;}
   if(st.memberRole!=="owner"){
+    if(missing.length===0){card.hidden=true;card.innerHTML="";return;}
+    card.hidden=false;
     card.innerHTML=`<h2 style="font-size:17px">Finish setup</h2>
-      <p class="muted small" style="margin-top:8px">The owner must finish setup first — PINs are not set yet. Ask the owner to sign in on this device and set the Staff, Manager and Owner PINs.</p>`;
+      <p class="muted small" style="margin-top:8px">The owner must finish setup first — PINs are not set yet. Ask the owner to sign in on this device and complete setup.</p>`;
     return;
   }
-  card.innerHTML=`<h2 style="font-size:17px">Set your PINs</h2>
-    <p class="muted small" style="margin-top:8px">First-run setup. Choose a different 6-digit PIN for each role and type it twice. PINs are checked on the server and never shown again — they can only be reset.</p>
+  if(!setupIncomplete()){card.hidden=true;card.innerHTML="";return;}
+  card.hidden=false;
+  const doneCount=steps.filter(x=>x.done).length;
+  const hoursVal=(()=>{const h=Object.values(S.hours||{}).find(x=>x&&x.open);return h||{open:"11:00",close:"22:00"};})();
+  card.innerHTML=`<h2 style="font-size:17px">Set up ${esc(S.restaurantName||"your restaurant")}</h2>
+    <p class="muted small" style="margin-top:8px">Step by step — progress is saved, so you can leave and come back. ${doneCount} of ${steps.length} done. The daily PIN lock starts only after setup.</p>
+    <div class="progress" style="margin-top:12px"><div class="progress-fill" style="width:${Math.round(doneCount/steps.length*100)}%"></div></div>
+    <ol style="margin:14px 0 0;padding-left:20px;display:grid;gap:8px">
+      ${steps.map(x=>`<li class="small"><strong>${x.done?"Done — ":"To do — "}${esc(x.label)}</strong>${x.note?`<br><span class="muted">${esc(x.note)}</span>`:""}</li>`).join("")}
+    </ol>
+    ${missing.length?`<h3 style="font-size:15px;margin-top:20px">1. Create your PINs</h3>
+    <p class="muted small" style="margin-top:6px">Choose a different 6-digit PIN for each role and type it twice. PINs are checked on the server and never shown again — they can only be reset.</p>
     ${missing.map(r=>`<div class="field"><label for="pinSet-${r}">${ROLE_LABEL[r]} PIN</label>
       <input id="pinSet-${r}" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="6 digits"></div>
       <div class="field"><label for="pinSet2-${r}">Type ${ROLE_LABEL[r]} PIN again</label>
       <input id="pinSet2-${r}" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="6 digits again"></div>`).join("")}
     <div id="pinSetupError" aria-live="polite"></div>
-    <button class="btn btn-primary btn-block" id="pinSetupSave" type="button" style="margin-top:16px">Save PINs</button>`;
-  $("pinSetupSave").onclick=async()=>{
-    const err=$("pinSetupError"),btn=$("pinSetupSave");
+    <button class="btn btn-primary btn-block" id="pinSetupSave" type="button" style="margin-top:16px">Save PINs</button>`:""}
+    <h3 style="font-size:15px;margin-top:20px">2. Name, hours and tax</h3>
+    <div class="field"><label for="wizName">Restaurant name</label><input id="wizName" type="text" value="${esc(S.restaurantName||"")}"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="field"><label for="wizOpen">Opens</label><input id="wizOpen" type="time" value="${esc(hoursVal.open||"11:00")}"></div>
+      <div class="field"><label for="wizClose">Closes</label><input id="wizClose" type="time" value="${esc(hoursVal.close||"22:00")}"></div>
+    </div>
+    <p class="muted small">Same hours every day for now — per-day hours and holidays can be set later in Settings.</p>
+    <div class="field"><label for="wizTax">Tax rate %</label><input id="wizTax" type="number" inputmode="decimal" min="0" max="30" step="0.01" value="${S.taxRate||15}"></div>
+    <div id="wizError" aria-live="polite"></div>
+    <button class="btn btn-secondary btn-block" id="wizSaveBasics" type="button" style="margin-top:12px">Save name, hours and tax</button>
+    ${(S.menu||[]).length===0?`<h3 style="font-size:15px;margin-top:20px">3. Add your first menu item</h3>
+    <div class="field"><label for="wizItemName">Item name</label><input id="wizItemName" type="text" placeholder="Butter Chicken"></div>
+    <div class="field"><label for="wizItemPrice">Price $</label><input id="wizItemPrice" type="number" inputmode="decimal" min="0" step="0.01" placeholder="18.99"></div>
+    <button class="btn btn-secondary btn-block" id="wizAddItem" type="button" style="margin-top:12px">Add item</button>`:""}
+    <p class="muted small" style="margin-top:16px">Bank/payout setup is not connected yet and ordering is not live. Nothing here marks it done.</p>`;
+  const saveBtn=$("pinSetupSave");
+  if(saveBtn)saveBtn.onclick=async()=>{
+    const err=$("pinSetupError"),btn=saveBtn;
     const chosen={};
     for(const r of missing){
       const a=$("pinSet-"+r).value.trim(),b=$("pinSet2-"+r).value.trim();
@@ -657,12 +734,49 @@ function renderPinSetup(){
     try{
       for(const r of missing)await CD.setPin(r,chosen[r]);
       missing.forEach(r=>{$("pinSet-"+r).value="";$("pinSet2-"+r).value="";});
+      card.dataset.missingKey="";
       await refreshPinStatus();
       pinMsg("ok","PINs are set. Pick your tab and enter your PIN.");
-      toast("PINs set. Now sign in with your PIN.");
+      toast("PINs set. Finish the remaining setup steps, then use your PIN.");
     }catch(e){
       err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
       btn.disabled=false;btn.textContent="Save PINs";
+    }
+  };
+  $("wizSaveBasics").onclick=async()=>{
+    const err=$("wizError"),btn=$("wizSaveBasics");
+    const name=$("wizName").value.trim(),open=$("wizOpen").value,close=$("wizClose").value;
+    const tax=parseFloat($("wizTax").value);
+    if(name.length<2){err.innerHTML=`<div class="note note-error">Type the restaurant name.</div>`;return;}
+    if(!open||!close){err.innerHTML=`<div class="note note-error">Pick opening and closing times.</div>`;return;}
+    if(!(tax>=0&&tax<=30)){err.innerHTML=`<div class="note note-error">Tax rate must be between 0 and 30%.</div>`;return;}
+    btn.disabled=true;btn.textContent="Saving…";err.innerHTML="";
+    try{
+      const hours={};["sun","mon","tue","wed","thu","fri","sat"].forEach(d=>hours[d]={open,close});
+      await CD.updateRestaurantContent({name,hours,tax_rate_bp:Math.round(tax*100)});
+      syncFromEngine(false);card.dataset.missingKey="";renderPinSetup();buildLock();renderBanners();
+      toast("Name, hours and tax saved.");
+    }catch(e){
+      err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+      btn.disabled=false;btn.textContent="Save name, hours and tax";
+    }
+  };
+  const addBtn=$("wizAddItem");
+  if(addBtn)addBtn.onclick=async()=>{
+    const err=$("wizError"),name=$("wizItemName").value.trim(),price=parseFloat($("wizItemPrice").value);
+    if(!name||!(price>0)){err.innerHTML=`<div class="note note-error">Type the item name and a price above $0.</div>`;return;}
+    addBtn.disabled=true;addBtn.textContent="Adding…";err.innerHTML="";
+    try{
+      let group=(S.groups||[])[0];
+      if(!group)group=await CD.upsertMenuGroup({name:"Mains",sort_order:1,layout:"signature"});
+      await CD.upsertMenuItem({client_key:"item-"+Date.now(),group_id:group.id,name,
+        description:"",price_cents:Math.round(price*100),photo_url:"",is_offer:false,
+        offer:{},tags:[],allergen_tags:[],in_stock:true});
+      syncFromEngine(false);card.dataset.missingKey="";renderPinSetup();
+      toast(name+" added to your menu.");
+    }catch(e){
+      err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+      addBtn.disabled=false;addBtn.textContent="Add item";
     }
   };
 }
@@ -674,7 +788,7 @@ function renderMemberCard(){
      is typing in (cold-load/race bug: blank card, lost input). Only
      re-render when the visible state actually changes. */
   const stateKey=[st.signedIn,st.email,st.memberRole,st.lastError?1:0,
-    S.pinStatusError,pinsReady()].join("|");
+    S.pinStatusError,pinsReady(),S.authMode||"login",S.recoveryMode?1:0].join("|");
   if(stateKey===memberCardState&&card.innerHTML)return;
   memberCardState=stateKey;
   const ribbon=$("modeRibbon");
@@ -684,8 +798,86 @@ function renderMemberCard(){
       ? esc(S.restaurantName)+" — restaurant app <span>· connected</span>"
       : esc(S.restaurantName)+" — restaurant app <span>· sign in to connect</span>";
   card.hidden=false;
+  if(S.recoveryMode&&st.signedIn){
+    card.innerHTML=`<h2 style="font-size:17px">Choose a new password</h2>
+      <p class="muted small" style="margin-top:8px">You opened a password reset link for <strong>${esc(st.email||"your account")}</strong>. Choose a new password now.</p>
+      <div class="field"><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>
+      <div id="recoveryError" aria-live="polite"></div>
+      <button class="btn btn-primary btn-block" id="recoverySave" type="button" style="margin-top:16px">Save new password</button>`;
+    $("recoverySave").onclick=async()=>{
+      const pw=$("newPassword").value,err=$("recoveryError"),btn=$("recoverySave");
+      if(pw.length<8){err.innerHTML=`<div class="note note-error">Use a password of at least 8 characters.</div>`;return;}
+      btn.disabled=true;btn.textContent="Saving…";err.innerHTML="";
+      try{
+        await CD.updatePassword(pw);
+        $("newPassword").value="";S.recoveryMode=false;memberCardState="";
+        syncFromEngine(false);await refreshPinStatus();buildLock();renderBanners();
+        toast("Password saved. You are logged in.");
+      }catch(e){
+        err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+        btn.disabled=false;btn.textContent="Save new password";
+      }
+    };
+    renderPinSetup();
+    return;
+  }
+  if(st.signedIn&&!st.memberRole){
+    /* Self-serve (Noor, Dec 18): a new account sets up its OWN new
+       empty restaurant, then PINs. Invite code is only for joining
+       an already-created restaurant. Neither path can see another
+       restaurant's data. */
+    const prefill=esc(new URLSearchParams(location.search).get("invite")||"");
+    card.innerHTML=`<h2 style="font-size:17px">Set up your restaurant</h2>
+      <p class="muted small" style="margin-top:8px">Signed in as <strong>${esc(st.email||"member")}</strong>. Create your restaurant here — it starts empty and private, only yours. Next you set the Staff, Manager and Owner PINs. Ordering goes live after setup is finished.</p>
+      <div class="field"><label for="newRestName">Restaurant name</label><input id="newRestName" type="text" autocomplete="organization" placeholder="Your restaurant name"></div>
+      <div class="field"><label for="newRestPhone">Restaurant phone <span class="muted">(optional)</span></label><input id="newRestPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="902-555-0100"></div>
+      <div id="setupRestError" aria-live="polite"></div>
+      <button class="btn btn-primary btn-block" id="setupRestBtn" type="button" style="margin-top:16px">Create my restaurant</button>
+      <p class="muted small" style="margin-top:20px">Joining a restaurant that already exists? Enter its one-time invite code instead:</p>
+      <div class="field"><label for="inviteCode">Invite code</label><input id="inviteCode" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="CD-XXXXX-XXXXX" value="${prefill}"></div>
+      <div id="inviteError" aria-live="polite"></div>
+      <button class="btn btn-secondary btn-block" id="inviteRedeem" type="button" style="margin-top:12px">Use invite code</button>
+      <div class="controls" style="margin-bottom:0"><button class="chip-btn" id="memberSignOut" type="button">Sign out</button></div>`;
+    $("memberSignOut").onclick=()=>{CD.signOut();S.pinStatus=null;S.pinCodeVersion=null;memberCardState="";buildLock();renderBanners();toast("Signed out.");};
+    const finishSetup=async(msg)=>{
+      memberCardState="";syncFromEngine(false);
+      await refreshPinStatus();buildLock();renderBanners();
+      toast(pinsReady()?msg+" Now pick your PIN tab below.":msg+" Set your PINs above.");
+    };
+    $("setupRestBtn").onclick=async()=>{
+      const name=$("newRestName").value.trim(),phone=$("newRestPhone").value.trim();
+      const err=$("setupRestError"),btn=$("setupRestBtn");
+      if(name.length<2){err.innerHTML=`<div class="note note-error">Type your restaurant name first.</div>`;return;}
+      btn.disabled=true;btn.textContent="Creating your restaurant…";err.innerHTML="";
+      try{
+        await CD.createOwnRestaurant(name,phone||null);
+        await finishSetup("Your restaurant is created.");
+      }catch(e){
+        err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+        btn.disabled=false;btn.textContent="Create my restaurant";
+      }
+    };
+    $("inviteRedeem").onclick=async()=>{
+      const code=$("inviteCode").value.trim(),err=$("inviteError"),btn=$("inviteRedeem");
+      if(!code){err.innerHTML=`<div class="note note-error">Type your invite code first.</div>`;return;}
+      btn.disabled=true;btn.textContent="Checking invite…";err.innerHTML="";
+      try{
+        await CD.redeemInvite(code);
+        await finishSetup("Invite accepted — you are the owner.");
+      }catch(e){
+        err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+        btn.disabled=false;btn.textContent="Use invite code";
+      }
+    };
+    renderPinSetup();
+    return;
+  }
   if(st.signedIn){
-    card.innerHTML=`<p class="muted small">Signed in as <strong>${esc(st.email||"member")}</strong> · membership role <strong>${esc(st.memberRole||"—")}</strong>. PIN tabs above your role stay locked.</p>
+    card.innerHTML=`<p class="muted small">Signed in as <strong>${esc(st.email||"member")}</strong> · membership role <strong>${esc(st.memberRole||"—")}</strong>. ${st.memberRole==="owner"&&!pinsReady()
+      ? "Finish setup in the card above — PINs first, then the daily PIN lock starts."
+      : st.memberRole==="owner"
+        ? "All PIN tabs are yours once you enter the Owner PIN below."
+        : "PIN tabs above your role stay locked."}</p>
       <p class="muted small" style="margin-top:6px">${esc(syncLine())}</p>
       ${S.pinStatusError?`<div class="note note-error" style="margin-top:10px">Could not check PIN setup: ${esc(S.pinStatusError)}</div>
       <div class="controls"><button class="chip-btn" id="pinStatusRetry" type="button">Try again</button></div>`:""}
@@ -695,32 +887,90 @@ function renderMemberCard(){
     renderPinSetup();
     return;
   }
-  card.innerHTML=`<h2 style="font-size:17px">Restaurant sign-in</h2>
-    <p class="muted small" style="margin-top:8px">Sign in once on this device with the restaurant account email and password. Then staff use the PIN tabs below. Your password is never stored on this device.</p>
+  const authMode=S.authMode==="create"?"create":"login";
+  const invitePrefill=new URLSearchParams(location.search).get("invite")||"";
+  card.innerHTML=`<h2 style="font-size:17px">${authMode==="create"?"Create your owner account":"Restaurant log in"}</h2>
+    <p class="muted small" style="margin-top:8px">${authMode==="create"
+      ? "Create your own account with your email and a password you choose. Then set up your own restaurant and your PINs — or enter an invite code if you are joining a restaurant that already exists. Nobody else needs your password."
+      : "Log in once on this device with your account email and password. Then staff use the PIN tabs below. Your password is never stored on this device."}</p>
+    <div class="tabs" role="tablist" aria-label="Account" style="margin-top:14px">
+      <button class="tab ${authMode==="login"?"is-active":""}" id="authTabLogin" type="button">Log in</button>
+      <button class="tab ${authMode==="create"?"is-active":""}" id="authTabCreate" type="button">Create account</button>
+    </div>
     <div class="field"><label for="memberEmail">Email</label><input id="memberEmail" type="email" autocomplete="username" inputmode="email" placeholder="owner@example.com"></div>
-    <div class="field"><label for="memberPassword">Password</label><input id="memberPassword" type="password" autocomplete="current-password" placeholder="Password"></div>
+    <div class="field"><label for="memberPassword">Password</label><input id="memberPassword" type="password" autocomplete="${authMode==="create"?"new-password":"current-password"}" placeholder="Password"></div>
+    ${authMode==="create"?`<div class="field"><label for="inviteCode">Owner invite code <span class="muted">(if you have one)</span></label><input id="inviteCode" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="CD-XXXXX-XXXXX" value="${esc(invitePrefill)}"></div>`:""}
     <div id="memberError" aria-live="polite"></div>
-    <button class="btn btn-primary btn-block" id="memberSignIn" type="button" style="margin-top:16px">Sign in</button>`;
-  const doSignIn=async()=>{
+    <button class="btn btn-primary btn-block" id="memberSignIn" type="button" style="margin-top:16px">${authMode==="create"?"Create account":"Log in"}</button>
+    <button class="btn btn-secondary btn-block" id="memberGoogle" type="button" style="margin-top:10px">Continue with Google</button>
+    ${authMode==="login"?`<div style="text-align:center;margin-top:12px"><button class="text-button" id="memberForgot" type="button">Forgot password?</button></div>`:""}`;
+  const setMode=m=>{S.authMode=m;memberCardState="";renderMemberCard();};
+  $("authTabLogin").onclick=()=>setMode("login");
+  $("authTabCreate").onclick=()=>setMode("create");
+  const afterAuth=async()=>{
+    syncFromEngine(false);
+    await refreshPinStatus();buildLock();renderBanners();
+    const st2=cdStatus();
+    toast(!st2.memberRole?"Signed in. Set up your restaurant to finish."
+      :pinsReady()?"Signed in. Now pick your PIN tab below."
+      :"Signed in. Set your PINs above.");
+  };
+  const doAuth=async()=>{
     const email=$("memberEmail").value.trim(),pw=$("memberPassword").value;
     const err=$("memberError"),btn=$("memberSignIn");
     if(!email||!pw){err.innerHTML=`<div class="note note-error">Type the email and password first.</div>`;return;}
-    btn.disabled=true;btn.textContent="Signing in…";err.innerHTML="";
+    if(authMode==="create"&&pw.length<8){err.innerHTML=`<div class="note note-error">Use a password of at least 8 characters.</div>`;return;}
+    btn.disabled=true;btn.textContent=authMode==="create"?"Creating account…":"Logging in…";err.innerHTML="";
     try{
-      await CD.signIn(email,pw);
-      if($("memberPassword"))$("memberPassword").value="";
-      syncFromEngine(false);
-      await refreshPinStatus();
-      renderBanners();
-      toast(pinsReady()?"Signed in. Now pick your PIN tab below.":"Signed in. Finish PIN setup below.");
+      if(authMode==="create"){
+        const out=await CD.signUp(email,pw,location.origin+location.pathname);
+        if($("memberPassword"))$("memberPassword").value="";
+        if(out.needsConfirm){
+          err.innerHTML=`<div class="note note-ok">Account created. Open the confirmation link sent to <strong>${esc(email)}</strong>, then come back here and log in${invitePrefill?" — your invite code stays in the link":" and enter your invite code"}.</div>`;
+          btn.disabled=false;btn.textContent="Create account";
+          return;
+        }
+        const code=($("inviteCode")||{}).value?$("inviteCode").value.trim():"";
+        if(code&&!cdStatus().memberRole){
+          try{await CD.redeemInvite(code);}
+          catch(e){err.innerHTML=`<div class="note note-error">Account created, but the invite did not work: ${esc(CD.plainError(e&&e.message||e))}</div>`;}
+        }
+      }else{
+        await CD.signIn(email,pw);
+        if($("memberPassword"))$("memberPassword").value="";
+      }
+      memberCardState="";
+      await afterAuth();
     }catch(e){
       if($("memberPassword"))$("memberPassword").value="";
       err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
-      btn.disabled=false;btn.textContent="Sign in";
+      btn.disabled=false;btn.textContent=authMode==="create"?"Create account":"Log in";
     }
   };
-  $("memberSignIn").onclick=doSignIn;
-  $("memberPassword").addEventListener("keydown",e=>{if(e.key==="Enter")doSignIn();});
+  $("memberSignIn").onclick=doAuth;
+  $("memberPassword").addEventListener("keydown",e=>{if(e.key==="Enter")doAuth();});
+  $("memberGoogle").onclick=async()=>{
+    const err=$("memberError"),btn=$("memberGoogle");
+    btn.disabled=true;btn.textContent="Opening Google…";err.innerHTML="";
+    try{await CD.googleSignIn(location.origin+location.pathname+(invitePrefill?"?invite="+encodeURIComponent(invitePrefill):""));}
+    catch(e){
+      err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+      btn.disabled=false;btn.textContent="Continue with Google";
+    }
+  };
+  const forgot=$("memberForgot");
+  if(forgot)forgot.onclick=async()=>{
+    const email=$("memberEmail").value.trim(),err=$("memberError");
+    if(!email){err.innerHTML=`<div class="note note-error">Type your email first, then tap Forgot password.</div>`;return;}
+    forgot.disabled=true;err.innerHTML="";
+    try{
+      await CD.resetPassword(email,location.origin+location.pathname);
+      err.innerHTML=`<div class="note note-ok">If an account exists for <strong>${esc(email)}</strong>, a password reset link is on its way. Open it on this device to choose a new password.</div>`;
+    }catch(e){
+      err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+    }
+    forgot.disabled=false;
+  };
   renderPinSetup();
 }
 let lastLockKey="";
@@ -2060,7 +2310,7 @@ function bindSettings(){
     S.todayClose=v||S.todayClose;render();
     toast(`Today closes ${S.todayClose} on this device only. Owner hours in business settings change the customer page.`);
   };
-  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v1.3.2 · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
+  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v1.3.4 · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
     <p class="muted" style="margin-top:8px">Support contact and training videos connect here. For disputes, Noor helps clients and shows them how to handle them.</p>
     <div class="actions"><button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
   const lo=$("lockToOwner");if(lo){lo.onclick=()=>{lockNow();selectLockRole("owner");};return;}
@@ -2153,6 +2403,18 @@ try{buildLock();}catch(e){
   }catch(e2){}
 }
 renderBanners();
+/* Returning from Google / email-confirm / password-reset link:
+   adopt the session from the URL hash, then show the right card
+   (invite claim, new-password, or PIN setup). */
+if(CD&&CD.handleAuthCallback)CD.handleAuthCallback().then(async out=>{
+  if(!out)return;
+  if(out.type==="recovery")S.recoveryMode=true;
+  memberCardState="";syncFromEngine(false);
+  await refreshPinStatus();buildLock();renderBanners();
+  if(out.type!=="recovery")toast(cdStatus().memberRole
+    ?(pinsReady()?"Signed in. Now pick your PIN tab below.":"Signed in. Set your PINs above.")
+    :"Signed in. Set up your restaurant to finish.");
+}).catch(e=>{toast(CD.plainError(e&&e.message||e));});
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
   navigator.serviceWorker.register("sw.js").catch(()=>{});
 if(cdStatus().signedIn)refreshPinStatus();

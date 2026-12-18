@@ -30,6 +30,7 @@
   let channel = null;
   try { channel = new BroadcastChannel("counterdoor-platform"); } catch (e) {}
   let lastError = "";
+  let ordersError = ""; // orders-read failure, isolated from membership/PIN setup
   let lastSyncAt = 0;
   let membership = null; // {role, restaurantId, email} after sign-in
   let inflight = Promise.resolve();
@@ -46,6 +47,15 @@
     if (/rate|too many/i.test(m)) return "Too many orders from this phone in the last hour. Wait a bit, or call the restaurant.";
     if (/phone/i.test(m)) return "Check the phone number and try again.";
     if (/invalid login|invalid.*credentials/i.test(m)) return "Email or password is wrong. Check both and try again.";
+    if (/provider is not enabled|unsupported provider/i.test(m)) return "Google sign-in is not set up yet. Use email and password for now.";
+    if (/already registered|already exists|user already/i.test(m)) return "An account with this email already exists. Log in instead, or reset the password.";
+    if (/password.*(weak|short|at least)|weak password/i.test(m)) return "That password is too weak. Use at least 8 characters with a mix of letters and numbers.";
+    if (/email.*not confirmed|confirm your email/i.test(m)) return "Confirm your email first — open the confirmation link we sent, then log in.";
+    if (/invite/i.test(m)) return m;
+    /* Raw database errors never reach the owner (Noor, Dec 18:
+       "permission denied for table orders" on the lock screen). */
+    if (/permission denied|row-level security|rls/i.test(m)) return "Your account is signed in, but the restaurant system would not share its orders yet. PIN setup below still works — if this stays, the owner link needs checking.";
+    if (/jwt|token.*(expired|invalid)|session.*expired/i.test(m)) return "Your sign-in expired. Sign in again to reconnect this device.";
     if (/not set up|not configured|isn't connected|is not connected/i.test(m)) return m;
     if (/wrong pin|pin.*incorrect|incorrect.*pin/i.test(m)) return "That PIN is not right. Check it and try again.";
     if (/whatsapp/i.test(m)) return m;
@@ -83,10 +93,33 @@
                aliases: d.aliases || {}, tokens: d.tokens || {}, uuids: d.uuids || {} };
     } catch (e) { return blank(); }
   }
-  function save(state, quiet) {
+  /* Stable serialisation (sorted keys) so a poll that returns the
+     same shelf/orders compares equal even if key order differs. */
+  function stableStringify(v) {
+    if (v === null || typeof v !== "object") return JSON.stringify(v);
+    if (Array.isArray(v)) return "[" + v.map(stableStringify).join(",") + "]";
+    return "{" + Object.keys(v).sort().map((k) =>
+      JSON.stringify(k) + ":" + stableStringify(v[k])).join(",") + "}";
+  }
+  function notifyListeners() {
+    const s = load();
+    listeners.forEach((fn) => { try { fn(s); } catch (e) {} });
+  }
+  /* Save + notify ONLY when something actually changed (Noor,
+     Dec 18: the page glitched/reloaded every few seconds). The 5s
+     poll used to save + broadcast + notify unconditionally, so both
+     apps rebuilt their whole DOM — new image nodes included — on
+     every poll even when the server data was identical. An
+     unchanged save is now a no-op: no localStorage write, no
+     BroadcastChannel message, no listener call, no re-render.
+     `force` is for in-memory-only changes (sign-in membership,
+     error cleared) that listeners still need to hear about. */
+  function save(state, quiet, force) {
+    if (!force && stableStringify(state) === stableStringify(load())) return false;
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     if (channel) { try { channel.postMessage({ type: "change" }); } catch (e) {} }
-    if (!quiet) listeners.forEach((fn) => { try { fn(load()); } catch (e) {} });
+    if (!quiet) notifyListeners();
+    return true;
   }
   function mutate(fn) { const s = load(); const out = fn(s); save(s); return out; }
   function nowIso() { return new Date().toISOString(); }
@@ -155,14 +188,24 @@
   /* Track async sync so failures are visible and tests can await settle. */
   function track(promise, orderId) {
     const guarded = Promise.resolve(promise).then(
-      (v) => { lastSyncAt = Date.now(); lastError = ""; return v; },
+      (v) => {
+        lastSyncAt = Date.now();
+        /* Error cleared is a visible change (banner goes away) even
+           when the data itself did not change — notify once. */
+        if (lastError) { lastError = ""; notifyListeners(); }
+        return v;
+      },
       (e) => {
+        const prevError = lastError;
         lastError = plainError(e && e.message || e);
         if (orderId) mutate((s) => {
           const o = findOrder(s, orderId);
           if (o) { o.syncError = lastError; o.synced = false; }
         });
-        else save(load());
+        /* Same error as last poll: banner already shows it. Do not
+           re-notify (that rebuilt the whole page every poll while
+           offline). Only a NEW error notifies. */
+        else if (lastError !== prevError) notifyListeners();
         throw e;
       });
     if (orderId) pending.set(orderId, guarded);
@@ -213,15 +256,41 @@
   }
 
   async function refresh() {
-    const before = JSON.stringify(load());
-    const shelf = await rpc("get_public_shelf", { p_slug: CONFIG.slug });
+    const before = stableStringify(load());
+    const hadMembership = !!membership;
+    const prevOrdersError = ordersError;
+    /* Membership FIRST (Noor, Dec 18 login bug): on session restore
+       the orders query ran before fetchMembership(), so a
+       permission-denied orders read threw and membership/PIN setup
+       never loaded — role showed "—" for the verified owner. */
+    if (getSession() && !membership) {
+      try { await fetchMembership(); } catch (e) { /* sign-in card explains */ }
+    }
+    /* Signed-in member: load THEIR restaurant (setup status included)
+       via the membership-checked shelf; public shelf is the fallback
+       (customer page, or before SQL 10 is applied). A new owner never
+       loads another restaurant's shelf. */
+    const slug = (membership && membership.slug) || CONFIG.slug;
+    let shelf;
+    if (getSession() && membership && membership.role) {
+      try { shelf = await rpc("member_get_shelf", { p_slug: slug }); }
+      catch (e) { shelf = await rpc("get_public_shelf", { p_slug: slug }); }
+    } else {
+      shelf = await rpc("get_public_shelf", { p_slug: slug });
+    }
     let remoteOrders = [];
     if (getSession()) {
-      const rows = await request(
-        "/rest/v1/orders?select=*&order=placed_at.desc&limit=100", { method: "GET" });
-      // member list needs items/messages: fetch per order via cd shape is
-      // not exposed; use embedded selects instead
-      remoteOrders = await memberOrders(rows);
+      /* Orders-read failure is isolated: membership, PIN setup and
+         the shelf still load; the owner sees plain words, never the
+         raw database error. */
+      try {
+        const rows = await request(
+          "/rest/v1/orders?select=*&order=placed_at.desc&limit=100", { method: "GET" });
+        remoteOrders = await memberOrders(rows);
+        ordersError = "";
+      } catch (e) {
+        ordersError = plainError(e && e.message || e);
+      }
     } else {
       const s0 = load();
       const ids = Object.keys(s0.tokens).slice(-5);
@@ -257,8 +326,18 @@
       if (item.client_key) s.stock[item.client_key] = !!item.in_stock;
     }
     mergeRemoteOrders(s, remoteOrders);
-    lastError = ""; lastSyncAt = Date.now();
-    if (getSession() && !membership) { try { await fetchMembership(); } catch (e) {} }
+    lastSyncAt = Date.now();
+    /* Identical shelf/orders/config: keep the exact DOM on screen.
+       No save, no broadcast, no listener call — images, scroll,
+       cart and filter state are untouched (Noor, Dec 18 glitch).
+       lastError is left for track() to clear + notify once.
+       Membership arriving or the orders error changing still
+       notifies once so the lock screen shows role + PIN setup. */
+    if (stableStringify(s) === before) {
+      if ((!hadMembership && membership) || ordersError !== prevOrdersError)
+        notifyListeners();
+      return load();
+    }
     save(s);
     return load();
   }
@@ -346,12 +425,15 @@
     const sess = getSession();
     if (!sess || !sess.user) { membership = null; return null; }
     const rows = await request(
-      "/rest/v1/restaurant_members?select=role,restaurant_id&user_id=eq." +
+      "/rest/v1/restaurant_members?select=role,restaurant_id,restaurants(slug,name)&user_id=eq." +
       encodeURIComponent(sess.user.id), { method: "GET" });
     const row = (rows || [])[0];
     membership = row ? { role: row.role, restaurantId: row.restaurant_id,
+                         slug: (row.restaurants && row.restaurants.slug) || null,
+                         restaurantName: (row.restaurants && row.restaurants.name) || null,
                          email: sess.user.email || "" }
-                     : { role: null, restaurantId: null, email: sess.user.email || "" };
+                     : { role: null, restaurantId: null, slug: null,
+                         restaurantName: null, email: sess.user.email || "" };
     return membership;
   }
 
@@ -382,12 +464,13 @@
       if (lastError) throw new Error(lastError); return true; }); },
     status() {
       const sess = getSession();
-      return { mode: Engine.mode, lastError, lastSyncAt,
+      const shownError = lastError || ordersError;
+      return { mode: Engine.mode, lastError: shownError, ordersError, lastSyncAt,
                signedIn: !!sess,
                email: (membership && membership.email) ||
                       (sess && sess.user && sess.user.email) || "",
                memberRole: membership && membership.role || null,
-               label: lastError ? "Connection problem"
+               label: shownError ? "Connection problem"
                  : sess ? "Connected — signed in" : "Connected" };
     },
     load,
@@ -414,18 +497,130 @@
       setSession(data); // session token only — password is never stored
       membership = null;
       await fetchMembership();
-      if (!membership || !membership.role) {
-        setSession(null); membership = null;
-        throw new Error("This account is not linked to the restaurant yet. The owner must add it first.");
-      }
+      /* No membership yet is NOT an error (Noor, Dec 18 self-serve):
+         the account stays signed in so the owner can redeem their
+         one-time invite. Until the server binds them, they have no
+         restaurant access at all — PIN tabs stay locked. */
       await refresh();
-      save(load());
-      return data.user;
+      save(load(), false, true); // membership changed in memory: notify
+      return { user: data.user, memberRole: membership && membership.role || null };
     },
     signOut() {
       setSession(null); membership = null;
       /* Orders/tokens leave the device with the session. */
       mutate((s) => { s.orders = []; s.tokens = {}; s.uuids = {}; s.aliases = {}; });
+    },
+    /* ---- self-serve owner account (Noor, Dec 18) ----
+       Owners create/log into their OWN account here. Signing up alone
+       grants nothing: owner access comes only from redeeming a
+       one-time invite server-side (redeemInvite). Passwords are sent
+       to Supabase Auth only and never stored on this device. */
+    async signUp(email, password, redirectTo) {
+      const res = await fetch(CONFIG.supabaseUrl + "/auth/v1/signup" +
+        (redirectTo ? "?redirect_to=" + encodeURIComponent(redirectTo) : ""), {
+        method: "POST",
+        headers: { apikey: CONFIG.anonKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(plainError(
+        (data && (data.error_description || data.msg || data.message)) || "Could not create the account"));
+      if (data && data.access_token) {
+        setSession(data); membership = null;
+        await fetchMembership(); await refresh();
+        save(load(), false, true);
+        return { needsConfirm: false, memberRole: membership && membership.role || null };
+      }
+      /* Email confirmation required: no session until the link is opened. */
+      return { needsConfirm: true, memberRole: null };
+    },
+    async resetPassword(email, redirectTo) {
+      const res = await fetch(CONFIG.supabaseUrl + "/auth/v1/recover" +
+        (redirectTo ? "?redirect_to=" + encodeURIComponent(redirectTo) : ""), {
+        method: "POST",
+        headers: { apikey: CONFIG.anonKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(plainError(
+          (data && (data.error_description || data.msg || data.message)) || "Could not send the reset email"));
+      }
+      return true;
+    },
+    /* After opening a reset/confirmation/Google link, Supabase returns
+       tokens in the URL hash. Adopt them as the session, clean the
+       URL, and report the link type ("recovery" needs a new password). */
+    async handleAuthCallback() {
+      try {
+        const hash = (global.location && global.location.hash || "").replace(/^#/, "");
+        if (!hash || !/access_token=|error/.test(hash)) return null;
+        const q = new URLSearchParams(hash);
+        const errDesc = q.get("error_description") || q.get("error");
+        if (global.history && global.history.replaceState)
+          global.history.replaceState(null, "", global.location.pathname + global.location.search);
+        if (errDesc) throw new Error(plainError(decodeURIComponent(errDesc.replace(/\+/g, " "))));
+        const access = q.get("access_token"), refreshTok = q.get("refresh_token");
+        if (!access) return null;
+        setSession({ access_token: access, refresh_token: refreshTok,
+          expires_at: Math.floor(Date.now() / 1000) + (parseInt(q.get("expires_in") || "3600", 10) || 3600),
+          user: null });
+        const user = await request("/auth/v1/user", { method: "GET" });
+        const sess = getSession(); sess.user = user; setSession(sess);
+        membership = null;
+        await fetchMembership(); await refresh();
+        save(load(), false, true);
+        return { type: q.get("type") || "signin",
+                 memberRole: membership && membership.role || null };
+      } catch (e) {
+        if (e && /Google sign-in|Confirm your email/.test(e.message || "")) throw e;
+        return null;
+      }
+    },
+    async updatePassword(newPassword) {
+      const out = await request("/auth/v1/user",
+        { method: "PUT", body: JSON.stringify({ password: newPassword }) });
+      return out;
+    },
+    /* Continue with Google. Probe first: if the provider is not
+       enabled in Supabase, say so in plain words instead of sending
+       the owner to a raw error page. */
+    async googleSignIn(redirectTo) {
+      const url = CONFIG.supabaseUrl + "/auth/v1/authorize?provider=google" +
+        (redirectTo ? "&redirect_to=" + encodeURIComponent(redirectTo) : "");
+      try {
+        const res = await fetch(url, { redirect: "manual" });
+        if (res.status === 400) {
+          const data = await res.json().catch(() => null);
+          throw new Error(plainError((data && (data.msg || data.message)) || "provider is not enabled"));
+        }
+      } catch (e) {
+        if (e && /Google sign-in is not set up/.test(e.message || "")) throw e;
+        /* Network/CORS oddity: fall through to the real redirect. */
+      }
+      global.location.href = url;
+      return true;
+    },
+    /* Redeem the one-time owner invite. The server checks the code
+       (hashed at rest, expiry, single use, optional invited email)
+       and binds this account as owner. No client-side role setting. */
+    /* Create your OWN new empty restaurant (status setup, not live).
+       Server-side only; an account that already owns one gets it back
+       instead of a duplicate. Never attaches to an existing place. */
+    async createOwnRestaurant(name, phone) {
+      const out = await rpc("create_own_restaurant",
+        { p_name: String(name || "").trim(), p_phone: phone || null });
+      membership = null;
+      await fetchMembership(); await refresh();
+      save(load(), false, true);
+      return { result: out, memberRole: membership && membership.role || null };
+    },
+    async redeemInvite(code) {
+      const out = await rpc("redeem_owner_invite", { p_code: String(code || "").trim() });
+      membership = null;
+      await fetchMembership(); await refresh();
+      save(load(), false, true);
+      return { result: out, memberRole: membership && membership.role || null };
     },
     syncNow() { return track(refresh()); },
     _flush() { return inflight; },
