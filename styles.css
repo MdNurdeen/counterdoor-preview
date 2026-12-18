@@ -1,8 +1,6 @@
-/* CounterDoor customer ordering — Preview design v3 (engine 1.15.0).
+/* CounterDoor customer ordering v1.16.0.
    Modern DIGITAL menu (Noor, Dec 17 2026: not a printed menu; non-serif
    looks professional and modern; fully-round pill buttons look old).
-   JS engine, markup hooks, ids and generated class names unchanged from
-   v1.15.0; only this stylesheet and preview labelling differ.
 
    Design language: Apple/Uber-inspired (inspiration only, no branding) —
    clean sans hierarchy, grouped inset cards, subtle separators, calm blur;
@@ -12,8 +10,7 @@
    rhythm (4/8/12/16/24/32), one type scale, one radius system —
    buttons 12, chips 10, inputs 12, cards 16, sheets 20; rounded
    RECTANGLES, never pills (only genuine dots stay round).
-   Fallback palette = live v1.15.0 exactly; inside a restaurant site their
-   colours/theme win, standalone ours match v1.15. No webfonts, for speed. */
+   Inside a restaurant site their colours/theme win. No webfonts, for speed. */
 
 :root{
   --paper:#fafaf9;
@@ -72,13 +69,8 @@ a{color:var(--green-text)}
 .small{font-size:13px}
 mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 
-/* ---------- preview ribbon ---------- */
-.preview-ribbon{
-  background:var(--charcoal);color:#ffffff;text-align:center;
-  font-size:12.5px;font-weight:600;letter-spacing:.04em;padding:7px 12px;
-}
-.preview-ribbon span{opacity:.72;font-weight:500;letter-spacing:0}
-@media (max-width:380px){.preview-ribbon{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+/* Stripe Payment Element mount (card + wallets, hosted by Stripe) */
+#paymentElement,#trackingPaymentElement{margin:12px 0;min-height:44px}
 
 /* ---------- header ---------- */
 .site-header{
@@ -550,10 +542,10 @@ fieldset.panel legend + *{clear:both}
 .address-suggestions li:hover,.address-suggestions li[aria-selected="true"]{background:var(--green-tint)}
 .address-tools{display:flex;align-items:center;gap:12px;margin-top:4px}
 .address-attribution{font-size:11.5px;color:var(--ink-3);margin-top:2px}
-.verify-row{display:flex;gap:10px;margin-top:14px;align-items:stretch}
-.verify-row .field{flex:1;margin-top:0}
-.verify-row .btn{min-height:54px}
-.code-field input{letter-spacing:.35em;font-weight:650;text-align:center;padding-left:15px}
+.consent-row{display:flex;gap:11px;align-items:flex-start;margin-top:16px;padding:13px 14px;border:1px solid var(--line);border-radius:var(--r-input);background:var(--surface);font-size:14px;line-height:1.4;color:var(--ink-2);cursor:pointer}
+.consent-row input{width:21px;height:21px;flex:none;margin:1px 0 0;accent-color:var(--green)}
+.verify-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:stretch}
+.verify-row .btn{min-height:54px;flex:1 1 190px;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none}
 .wallet-buttons{display:grid;gap:10px}
 @media (min-width:560px){.wallet-buttons{grid-template-columns:1fr 1fr}}
 .google-pay-btn{background:var(--surface);border-color:var(--line-strong);color:var(--ink)}
@@ -623,7 +615,7 @@ fieldset.panel legend + *{clear:both}
   .float-label{left:9px}
 }
 @media print{
-  .site-header,.preview-ribbon,.cart-bar,.added-toast,.checkout-sticky-bar{display:none!important}
+  .site-header,.cart-bar,.added-toast,.checkout-sticky-bar{display:none!important}
   body{background:#fff}
 }
 
@@ -839,3 +831,5 @@ html.large-text .item-desc{font-size:16px}
 html.large-text .item-price{font-size:17.5px}
 @keyframes cartBump{30%{transform:scale(1.03)}}
 .cart-bar.bump{animation:cartBump .25s ease}
+/* Float label must never overlap the step heading (thumb-check Dec 17 night) */
+fieldset.panel legend + .field{margin-top:20px}

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Preview design v3 restored — Order, Punjabi Kitchen</title>
+<title>Order — Punjabi Kitchen</title>
 <meta name="description" content="Order direct from Punjabi Kitchen. Pickup and delivery, same prices as in store.">
 <meta name="theme-color" content="#fafaf9">
 <script src="theme.js"></script>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://photon.komoot.io; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://js.stripe.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://photon.komoot.io https://*.supabase.co https://api.stripe.com; frame-src https://js.stripe.com https://hooks.stripe.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -19,13 +19,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="PK Preview">
+<meta name="apple-mobile-web-app-title" content="Punjabi Kitchen">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <a class="skip-link" href="#menuSections">Skip to menu</a>
-<div class="preview-ribbon">PREVIEW DESIGN v3 restored <span>— glitches fixed, not live</span></div>
 
 <header class="site-header">
   <div class="wrap header-inner">
@@ -48,7 +47,7 @@
   </div>
 </header>
 
-<div class="offline-banner" id="offlineBanner" role="alert" hidden>You are offline. Your cart is saved on this device — ordering needs a connection.</div>
+<div class="offline-banner" id="offlineBanner" role="alert" hidden><span id="offlineBannerText">You are offline. Your cart is saved on this device — ordering needs a connection.</span> <button type="button" class="text-button" id="retryConnectionButton">Try again</button></div>
 <main class="wrap" id="top">
   <div class="hero"><img src="images/hero-800.jpg" srcset="images/hero-800.jpg 800w, images/hero.jpg 1000w" sizes="(max-width:768px) 100vw, 1060px" alt="Inside Punjabi Kitchen" width="1000" height="562" fetchpriority="high"></div>
 
@@ -149,8 +148,8 @@
       <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
       <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
     </div>
-    <p class="powered">Ordering powered by CounterDoor &middot; Demo build: sample menu, test code, and test payments &mdash; no real orders yet.</p>
-    <p class="app-version">Preview design v3 restored — glitches fixed, not live · audit pass Dec 17</p>
+    <p class="powered">Ordering powered by CounterDoor.</p>
+    <p class="app-version">Punjabi Kitchen ordering &middot; v1.17.1</p>
   </section>
 </main>
 
@@ -290,15 +289,16 @@
         <p class="saved-note" id="savedDetailsNote" hidden>Saved from your last order on this device. Check it is still right.</p>
         <label class="field float-field"><input type="text" id="nameInput" maxlength="80" autocomplete="name" placeholder="Your name" aria-label="Your name"><span class="float-label" aria-hidden="true">Name</span><span class="field-error" id="nameError" role="alert" hidden></span></label>
         <label class="field float-field"><input type="tel" id="phoneInput" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="Mobile &mdash; (902) 555-0100" aria-label="Mobile number"><span class="float-label" aria-hidden="true">Mobile number</span><span class="field-error" id="phoneError" role="alert" hidden></span></label>
+        <label class="consent-row" for="whatsappConsent">
+          <input type="checkbox" id="whatsappConsent">
+          <span id="whatsappConsentText">Send me essential WhatsApp updates from CounterDoor for this restaurant. I can reply STOP to opt out.</span>
+        </label>
         <div class="verify-row">
-          <button type="button" class="btn btn-secondary" id="sendCodeButton">Send text code</button>
+          <button type="button" class="btn btn-secondary" id="whatsappVerifyButton">Verify on WhatsApp</button>
+          <a class="btn btn-primary" id="whatsappOpenLink" href="#" target="_blank" rel="noopener" hidden>Open WhatsApp and send</a>
         </div>
-        <div class="verify-row" id="codeRow" hidden>
-          <label class="field float-field code-field"><input type="text" id="codeInput" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="6-digit code" aria-label="6-digit code from the text message"><span class="float-label" aria-hidden="true">6-digit code</span></label>
-        </div>
-        <p class="muted small code-status" id="codeStatus" role="status"></p>
-        <p class="field-note">We text a 6-digit code to this number &mdash; type it in and it verifies by itself. No password, no account.</p>
-        <p class="test-note" id="testCodeNote">Temporary test code: <strong>123456</strong> &mdash; real text codes coming with SMS setup.</p>
+        <p class="muted small code-status" id="whatsappStatus" role="status"></p>
+        <p class="field-note" id="whatsappSenderNote">Tap Verify on WhatsApp, then send the ready-made message from your mobile to CounterDoor&rsquo;s WhatsApp number. Replies and essential updates come from that same CounterDoor number and name the restaurant. No SMS code first; this page checks by itself.</p>
       </fieldset>
 
     </div>
@@ -328,40 +328,26 @@
       </div>
     </aside>
 
-      <!-- Stripe seam: wallet buttons + card fields are hosted by Stripe
-           Elements in production. Card numbers never touch our code/servers.
-           Test build: fields validate format only, nothing is stored or sent. -->
-      <div class="wallet-buttons" id="walletButtons">
-        <button type="button" class="btn btn-dark btn-block apple-pay-btn" id="applePayButton" aria-label="Pay with Apple Pay">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M17.05 12.54c-.03-2.89 2.36-4.27 2.47-4.34-1.35-1.97-3.44-2.24-4.18-2.27-1.78-.18-3.47 1.05-4.37 1.05-.9 0-2.29-1.02-3.77-1-1.94.03-3.72 1.13-4.72 2.86-2.01 3.49-.51 8.66 1.45 11.5.96 1.39 2.1 2.94 3.6 2.88 1.45-.06 2-.93 3.74-.93s2.24.93 3.77.9c1.56-.02 2.55-1.41 3.5-2.8 1.1-1.61 1.55-3.17 1.58-3.25-.04-.02-3.02-1.16-3.07-4.6ZM14.15 4.06c.8-.97 1.34-2.31 1.19-3.65-1.15.05-2.55.77-3.38 1.74-.74.86-1.39 2.23-1.22 3.55 1.29.1 2.6-.65 3.41-1.64Z"/></svg>
-          <span>Pay</span>
-        </button>
-        <button type="button" class="btn btn-block google-pay-btn" id="googlePayButton" aria-label="Pay with Google Pay">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.2-2.1 3.7-5.1 3.7-8.8Z"/><path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5L1.3 17.3C3.3 21.3 7.3 24 12 24Z"/><path fill="#FBBC05" d="M5.2 14.4c-.2-.7-.4-1.5-.4-2.4s.1-1.7.4-2.4L1.3 6.7C.5 8.3 0 10.1 0 12s.5 3.7 1.3 5.3l3.9-2.9Z"/><path fill="#EA4335" d="M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.7 1.3 6.7l3.9 2.9c.9-2.8 3.6-4.9 6.8-4.9Z"/></svg>
-          <span>Pay</span>
-        </button>
-      </div>
-      <div class="pay-divider" aria-hidden="true"><span>or pay by card</span></div>
-      <div id="cardElementPlaceholder">
-        <label class="field float-field"><input type="text" id="cardNumberInput" inputmode="numeric" autocomplete="off" placeholder="Card number" maxlength="23" aria-label="Card number"><span class="float-label" aria-hidden="true">Card number</span><span class="field-error" id="cardNumberError" role="alert" hidden></span></label>
-        <div class="field-row card-row">
-          <label class="field float-field"><input type="text" id="cardExpiryInput" inputmode="numeric" autocomplete="off" placeholder="Expiry MM/YY" maxlength="7" aria-label="Card expiry date, month and year"><span class="float-label" aria-hidden="true">Expiry</span><span class="field-error" id="cardExpiryError" role="alert" hidden></span></label>
-          <label class="field float-field"><input type="text" id="cardCvcInput" inputmode="numeric" autocomplete="off" placeholder="CVC" maxlength="4" aria-label="CVC, the 3 digits on the back of your card"><span class="float-label" aria-hidden="true">CVC</span><span class="field-error" id="cardCvcError" role="alert" hidden></span></label>
-        </div>
-        <p class="field-hint">CVC is the 3 digits on the back of your card (4 on Amex).</p>
-        <p class="field-note">Live version: card fields are hosted by Stripe, so card details never touch our servers. Test mode: 4242 4242 4242 4242, any future date, any CVC &mdash; nothing is stored or charged.</p>
+      <!-- Card payment is hosted by Stripe (Payment Element: card,
+           Apple Pay and Google Pay). Card details never touch our
+           code or servers. The element mounts after the order is
+           created and the server returns a payment intent. -->
+      <div id="paymentElementBox">
+        <p class="field-note" id="paymentSetupNote" role="status"></p>
+        <div id="paymentElement"></div>
+        <p class="field-note">Pay by card, Apple Pay, or Google Pay. Payment is handled by Stripe &mdash; card details never touch our servers.</p>
       </div>
       <p class="field-note" id="paymentNote" role="status" hidden></p>
       <div class="place-order-block">
-      <button type="button" class="btn btn-primary btn-block" id="placeOrderButton">Verify phone to continue</button>
+      <button type="button" class="btn btn-primary btn-block" id="placeOrderButton">Verify on WhatsApp</button>
       <p class="warning-note" id="checkoutMinimumWarning" role="status" hidden></p>
-      <p class="muted small" id="placeOrderNote" role="status">Use the temporary test code above to unlock the test order flow.</p>
+      <p class="muted small" id="placeOrderNote" role="status">Verify your phone, then place the order and pay.</p>
       </div>
     </fieldset>
   </div>
   <div class="checkout-sticky-bar" id="checkoutStickyBar">
     <div class="checkout-sticky-total"><span>Total</span><strong id="stickyTotal">$0.00</strong></div>
-    <button type="button" class="btn btn-primary" id="stickyPlaceButton">Verify phone to continue</button>
+    <button type="button" class="btn btn-primary" id="stickyPlaceButton">Verify on WhatsApp</button>
   </div>
 </section>
 
@@ -374,6 +360,12 @@
   <p class="scheduled-note" id="trackingScheduled" role="status" hidden></p>
   <div class="panel tracking-recap" id="trackingRecap" hidden></div>
   <ol class="timeline" id="trackingTimeline"></ol>
+  <div class="panel" id="trackingPaymentPanel" hidden>
+    <h2>Finish paying</h2>
+    <p class="muted small" id="trackingPaymentNote" role="status"></p>
+    <div id="trackingPaymentElement"></div>
+    <button type="button" class="btn btn-primary btn-block" id="trackingPayButton">Pay now</button>
+  </div>
   <div class="panel tracking-actions">
     <button type="button" class="btn btn-secondary" id="messageRestaurantButton">Message restaurant</button>
     <button type="button" class="btn btn-secondary" id="messageDriverButton">Message driver</button>
@@ -387,7 +379,6 @@
     <button type="button" class="text-button" id="cancelOrderButton" hidden>Cancel order (free before restaurant accepts)</button>
     <button type="button" class="text-button" id="printReceiptButton">Print receipt</button>
     <button type="button" class="btn btn-primary" id="backToMenuButton">Back to menu</button>
-    <button type="button" class="btn btn-secondary" id="simulateStepButton" hidden>Simulate next step (test)</button>
   </div>
   <div class="panel" id="ratingPanel" hidden>
     <h2>How was it?</h2>

@@ -1,9 +1,9 @@
-/* CounterDoor preview offline shell — network-first.
+/* CounterDoor customer offline shell — network-first.
    Online: always fresh code/menu. Offline: last seen page + assets,
    so a home-screen reload shows the menu instead of a browser error.
    Only same-origin GETs are cached; ordering still needs a connection
    (the offline banner in the page says so). */
-const CACHE = "counterdoor-preview-v3r-audit1";
+const CACHE = "counterdoor-customer-v1-17-1";
 self.addEventListener("install", (e) => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((keys) =>

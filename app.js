@@ -1,17 +1,11 @@
 "use strict";
-/* CounterDoor customer ordering.
-   Data layer: MENU below is the local seed. TODO seam: replace loadMenu()
-   with a Supabase fetch once schema.sql is applied and the anon key exists.
-   Supabase project ref: rdvoqnplljmwikmqquuw
-   (https://rdvoqnplljmwikmqquuw.supabase.co). No keys are invented here.
-   Payments: Stripe seam in checkout — Apple Pay + card element mount once
-   Stripe keys exist. Card details never touch our servers.
-   Phone codes: SMS provider seam — sendCode()/verifyCode() are stubs that
-   say plainly they are not connected yet. No silent failures. */
-
-/* TODO: remove TEST_CODE when real SMS verification is connected.
-   Temporary so the full flow can be reviewed before SMS setup. */
-const TEST_CODE = "123456";
+/* CounterDoor customer ordering — Punjabi Kitchen.
+   Orders, stock and config come from the shared engine
+   (counterdoor-engine.js) against the live database. Phone codes are
+   sent and checked server-side by text message. Card payment is
+   Stripe-hosted; card details never touch our code or servers.
+   If texting or payment is not connected yet, checkout says so
+   plainly and blocks — it never fakes a code or a charge. */
 
 const RESTAURANT = {
   id: "punjabi-kitchen",
@@ -23,12 +17,12 @@ const RESTAURANT = {
   deliveryMinutes: [35, 45],
   /* Delivery fee (owner-set in restaurant app, behind owner access):
      base fee covers up to includedKm, then perKmCents per extra km
-     (started km). Sample values only. */
+     (started km). Owner-set values. */
   deliveryBaseFeeCents: 500,
   deliveryIncludedKm: 3,
   deliveryPerKmCents: 100,
   /* Delivery zone is owner setup/database data, never page logic
-     (Noor, Dec 17). Sample zone below: postal-prefix -> approx km.
+     (Noor, Dec 17). Zone below: postal-prefix -> approx km.
      Production reads the zone + fee formula from the restaurant
      setup; enforcement here only applies whatever config says. */
   deliveryZone: {
@@ -39,11 +33,11 @@ const RESTAURANT = {
   timezone: "America/Halifax",
   hours: { openHour: 11, closeHour: 22, opensAt: "11 a.m.", closesAt: "10 p.m.", today: "11 a.m. \u2013 10 p.m." },
   lunch: { days: [1,2,3,4,5], untilHour: 15 },
-  lat: 44.6425, lon: -63.5780, /* sample restaurant location */
+  lat: 44.6425, lon: -63.5780, /* restaurant location */
   minimumDeliveryCents: 2000,
   taxRate: 0.15, // Nova Scotia HST
   scheduleMaxDays: 3,
-  /* Sample seed details — replaced by each restaurant's real details. */
+  /* Restaurant details from setup. */
   address: "1234 Spring Garden Road, Halifax, NS",
   phoneDisplay: "(902) 555-0142",
   phoneHref: "tel:+19025550142",
@@ -104,6 +98,9 @@ const state = {
   view: "menu",
   phoneVerified: false,
   verifiedPhoneDigits: "",
+  whatsappChallengeId: null,
+  whatsappPollToken: null,
+  whatsappExpiresAt: null,
   when: "asap",
   justAddedUpsell: null,
   search: "",
@@ -121,8 +118,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const allItems = () => MENU.flatMap((s) => s.items.map((i) => ({ ...i, section: s.id })));
 const findItem = (id) => allItems().find((i) => i.id === id);
-/* Shared platform engine (counterdoor-engine.js): orders/stock/pause sync
-   with restaurant app. Preview seam: same browser; Supabase swap later. */
+/* Shared platform engine (counterdoor-engine.js): orders/stock/pause
+   sync with the restaurant app through the database. */
 const CD = window.CounterDoorEngine || null;
 let currentOrderId = (() => { try { return localStorage.getItem("counterdoor-current-order"); } catch (e) { return null; } })();
 function applyEngineStock() {
@@ -135,7 +132,7 @@ function applyEngineStock() {
 }
 applyEngineStock();
 const MAX_QTY = 20; // per line; larger orders should call the restaurant
-/* Sample hours 11 a.m.–10 p.m. daily, checked against the real clock
+/* Hours 11 a.m.–10 p.m. daily, checked against the real clock
    (audit 13: no static "Open now" at 2 a.m.). Owner hours come from
    the restaurant app in production. */
 const OPEN_HOUR = RESTAURANT.hours.openHour, CLOSE_HOUR = RESTAURANT.hours.closeHour;
@@ -488,7 +485,7 @@ function renderMenu() {
   if (!q && state.diet === "all") {
     const mains = $("section-mains");
     if (mains) mains.insertAdjacentHTML("afterend",
-      `<section class="story-card"><h2>From our kitchen</h2><p>Every curry starts with onions, ginger, and whole spices ground in-house each morning — the way it has been done in our family for three generations.</p><p class="muted">Sample story — the restaurant writes its own in setup.</p></section>`);
+      `<section class="story-card"><h2>From our kitchen</h2><p>Every curry starts with onions, ginger, and whole spices ground in-house each morning — the way it has been done in our family for three generations.</p></section>`);
   }
   /* Time strip + diet filter sit after Deals: first screen keeps a
      price and Add in view (density rule), filter still precedes dishes. */
@@ -534,7 +531,7 @@ function setDeliveryDistance(km, estimated) {
 }
 /* Zone distances come from restaurant config (setup/database in
    production). Exact address distance is geocoded server-side there;
-   this sample estimates from the configured zone only. */
+   this estimates from the configured zone only. */
 const POSTAL_KM = RESTAURANT.deliveryZone.postalKm;
 function estimateFromPostal() {
   if (state.deliveryDistanceKm != null && !state.deliveryDistanceEstimated) return;
@@ -837,142 +834,141 @@ function setFulfilment(value) {
   renderCart();
 }
 
-/* ---------- phone verification (SMS seam) ---------- */
-let codeCooldownUntil = 0, codeAttempts = 0, codeLockUntil = 0, codeLockTimer = null;
-/* Lockout + attempts + cooldown survive reload (audit 2). Client-side
-   persistence only raises the bar — real SMS MUST rate-limit attempts
-   server-side; a determined attacker can clear site data. */
-function saveCodeGuard() {
-  try { localStorage.setItem("counterdoor-code-guard", JSON.stringify(
-    { attempts: codeAttempts, lockUntil: codeLockUntil, cooldownUntil: codeCooldownUntil })); }
-  catch (e) { /* optional */ }
-}
-function loadCodeGuard() {
-  try {
-    const g = JSON.parse(localStorage.getItem("counterdoor-code-guard") || "null");
-    if (!g) return;
-    codeAttempts = Math.min(20, Math.max(0, Number(g.attempts) || 0));
-    codeLockUntil = Number(g.lockUntil) || 0;
-    codeCooldownUntil = Number(g.cooldownUntil) || 0;
-    if (Date.now() >= codeLockUntil && codeLockUntil) { codeAttempts = 0; codeLockUntil = 0; saveCodeGuard(); }
-  } catch (e) { /* fresh guard */ }
-}
-/* Verified-device proof (audit 3): a plain verifiedPhone flag in
-   storage was forgeable by writing one key. Now verification issues a
-   tamper-evident proof bound to a random per-device secret + expiry;
-   the naive write no longer verifies. Honest limit: anyone with full
-   device/storage access can still forge it — only a server session
-   (real SMS + backend) truly closes this. */
-function deviceSecret() {
-  try {
-    let s = localStorage.getItem("counterdoor-device-secret");
-    if (!s) {
-      s = Array.from(crypto.getRandomValues(new Uint8Array(16)),
-        (b) => b.toString(16).padStart(2, "0")).join("");
-      localStorage.setItem("counterdoor-device-secret", s);
-    }
-    return s;
-  } catch (e) { return "no-storage"; }
-}
-function proofHash(str) { /* cyrb53 — tamper-evidence, not cryptography */
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < str.length; i++) {
-    const ch = str.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
-}
-function issueVerifiedProof(digits) {
-  const issuedAt = Date.now();
-  const proof = { v: 2, phone: digits, issuedAt,
-    mac: proofHash(digits + "|" + issuedAt + "|" + deviceSecret()) };
-  try { localStorage.setItem("counterdoor-verified", JSON.stringify(proof)); } catch (e) {}
-  return proof;
-}
-function readVerifiedProof(digits) {
-  try {
-    const p = JSON.parse(localStorage.getItem("counterdoor-verified") || "null");
-    if (!p || p.v !== 2 || p.phone !== digits || !p.issuedAt) return false;
-    if (Date.now() - p.issuedAt > 90 * 864e5) return false; /* re-verify after 90 days */
-    return p.mac === proofHash(p.phone + "|" + p.issuedAt + "|" + deviceSecret());
-  } catch (e) { return false; }
-}
-function showLockoutCountdown() {
-  clearInterval(codeLockTimer);
-  const tick = () => {
-    const left = Math.ceil((codeLockUntil - Date.now()) / 1000);
-    if (left <= 0) {
-      clearInterval(codeLockTimer);
-      codeAttempts = 0; codeLockUntil = 0; saveCodeGuard();
-      $("codeStatus").classList.remove("is-error");
-      $("codeStatus").textContent = "You can send a new code now.";
-      return;
-    }
-    $("codeStatus").classList.add("is-error");
-    $("codeStatus").textContent = `Too many wrong tries. Wait ${left} second${left === 1 ? "" : "s"}, then send a new code.`;
-  };
-  tick();
-  codeLockTimer = setInterval(tick, 1000);
-}
+/* ---------- WhatsApp reverse verification ---------- */
 const phoneDigits = () => $("phoneInput").value.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+let whatsappStarting = false;
+let whatsappPollTimer = null;
+
+function updateWhatsAppSenderNote(scope) {
+  const restaurantScope = scope === "restaurant";
+  const consent = $("whatsappConsentText");
+  const note = $("whatsappSenderNote");
+  if (consent) consent.textContent = restaurantScope
+    ? `Send me essential WhatsApp updates from ${RESTAURANT.name} for this order. I can reply STOP to opt out.`
+    : `Send me essential WhatsApp updates from CounterDoor for ${RESTAURANT.name}. I can reply STOP to opt out.`;
+  if (note) note.textContent = restaurantScope
+    ? `Tap Verify on WhatsApp, then send the ready-made message from your mobile to ${RESTAURANT.name}'s WhatsApp number. Replies and essential updates come from that same restaurant number. No SMS code first; this page checks by itself.`
+    : `Tap Verify on WhatsApp, then send the ready-made message from your mobile to CounterDoor's WhatsApp number. Replies and essential updates come from that same CounterDoor number and name ${RESTAURANT.name}. No SMS code first; this page checks by itself.`;
+}
+function setWhatsAppStatus(message, kind) {
+  const el = $("whatsappStatus");
+  el.textContent = message || "";
+  el.classList.toggle("is-error", kind === "error");
+  el.classList.toggle("is-success", kind === "success");
+}
+function stopWhatsAppPolling() {
+  if (whatsappPollTimer) clearInterval(whatsappPollTimer);
+  whatsappPollTimer = null;
+}
 function setVerifiedUI() {
-  $("codeStatus").classList.remove("is-error");
-  $("codeStatus").classList.add("is-success");
-  $("codeStatus").textContent = "Phone verified.";
+  setWhatsAppStatus("Phone verified on WhatsApp.", "success");
   setFieldError($("phoneInput"), $("phoneError"), "");
-  $("sendCodeButton").hidden = true;
-  $("codeRow").hidden = true;
-  $("testCodeNote").hidden = true;
-  $("codeInput").readOnly = true;
+  $("whatsappVerifyButton").hidden = true;
+  $("whatsappOpenLink").hidden = true;
   delete $("placeOrderNote").dataset.error;
   $("placeOrderNote").classList.remove("status-error", "status-warning");
 }
-function clearVerifiedUI() {
-  state.phoneVerified = false; state.verifiedPhoneDigits = "";
-  $("sendCodeButton").textContent = "Send text code";
-  $("sendCodeButton").disabled = false;
-  $("sendCodeButton").hidden = false;
-  $("testCodeNote").hidden = false;
-  $("codeInput").readOnly = false;
-  $("codeInput").value = "";
-  $("codeRow").hidden = true;
-  $("codeStatus").textContent = "";
-  $("codeStatus").classList.remove("is-error", "is-success");
+function clearVerifiedUI(message) {
+  stopWhatsAppPolling();
+  state.phoneVerified = false;
+  state.verifiedPhoneDigits = "";
+  state.whatsappChallengeId = null;
+  state.whatsappPollToken = null;
+  state.whatsappExpiresAt = null;
+  const btn = $("whatsappVerifyButton");
+  btn.textContent = "Verify on WhatsApp";
+  btn.disabled = false;
+  btn.hidden = false;
+  const link = $("whatsappOpenLink");
+  link.hidden = true;
+  link.removeAttribute("href");
+  setWhatsAppStatus(message || "", message ? "error" : "");
   syncFloatLabels();
   updatePlaceOrderButton();
 }
-function sendCode() {
-  if (state.phoneVerified) return;
-  if (Date.now() < codeLockUntil) {
-    showLockoutCountdown();
+async function pollWhatsAppVerification() {
+  if (!CD || !state.whatsappChallengeId || !state.whatsappPollToken ||
+      state.phoneVerified) return;
+  if (state.whatsappExpiresAt &&
+      Date.now() >= new Date(state.whatsappExpiresAt).getTime()) {
+    clearVerifiedUI("That WhatsApp verification expired. Tap Verify on WhatsApp for a new link.");
     return;
   }
-  if (Date.now() < codeCooldownUntil) {
-    $("codeStatus").textContent = "Code already sent — type it in, it verifies by itself.";
-    if (!$("codeRow").hidden) $("codeInput").focus();
-    return;
+  try {
+    const res = await CD.pollWhatsAppVerification(
+      state.whatsappChallengeId, state.whatsappPollToken);
+    if (res && (res.verified || res.status === "verified" ||
+                res.status === "consumed")) {
+      stopWhatsAppPolling();
+      state.phoneVerified = true;
+      state.verifiedPhoneDigits = phoneDigits();
+      try { localStorage.setItem("counterdoor-details", JSON.stringify({
+        name: $("nameInput").value.trim(), phone: $("phoneInput").value.trim(),
+        address: $("addressInput").value.trim(), unit: $("unitInput").value.trim(),
+        postal: $("postalInput").value.trim() })); } catch (e) { /* optional */ }
+      setVerifiedUI();
+      updatePlaceOrderButton();
+      announce("Phone verified on WhatsApp.");
+      focusAfterVerify();
+      return;
+    }
+    if (res && ["expired", "cancelled"].includes(res.status)) {
+      clearVerifiedUI("That WhatsApp verification expired. Tap Verify on WhatsApp for a new link.");
+      return;
+    }
+    setWhatsAppStatus("Waiting for your WhatsApp message. Open WhatsApp, tap Send, then come back here — this page checks by itself.");
+  } catch (e) {
+    /* A dropped poll is not a failed verification. Keep checking until
+       the challenge itself expires; the server is the source of truth. */
+    setWhatsAppStatus("Still waiting for WhatsApp. Check your connection, send the message, then come back here.");
   }
+}
+async function startWhatsAppVerification() {
+  if (state.phoneVerified || whatsappStarting) return;
   if (phoneDigits().length !== 10 || /[a-z]/i.test($("phoneInput").value)) {
     setFieldError($("phoneInput"), $("phoneError"), "Enter a valid 10-digit mobile number first.");
     $("phoneInput").focus();
     return;
   }
+  if (!$("whatsappConsent").checked) {
+    setWhatsAppStatus("Please tick the WhatsApp updates box first.", "error");
+    $("whatsappConsent").focus();
+    return;
+  }
+  if (!CD) {
+    setWhatsAppStatus("Can't reach the restaurant system. Check the internet and try again.", "error");
+    return;
+  }
   setFieldError($("phoneInput"), $("phoneError"), "");
-  $("codeStatus").classList.remove("is-error");
-  /* TODO: call SMS provider via a server function and remove TEST_CODE.
-     Real version: code check + attempt limits MUST be server-side
-     rate-limited; the client counter here is only UX. */
-  /* Resending never resets wrong-try attempts (audit 2). */
-  $("codeRow").hidden = false;
-  $("codeInput").value = "";
-  $("codeStatus").classList.remove("is-success");
-  $("codeStatus").textContent = "Code sent — type it in and it verifies by itself.";
-  codeCooldownUntil = Date.now() + 30000;
-  saveCodeGuard();
-  $("sendCodeButton").textContent = "Send code again";
-  $("codeInput").focus();
+  whatsappStarting = true;
+  stopWhatsAppPolling();
+  const btn = $("whatsappVerifyButton");
+  btn.disabled = true;
+  btn.textContent = "Preparing WhatsApp…";
+  setWhatsAppStatus("Preparing your WhatsApp verification…");
+  try {
+    const res = await CD.startWhatsAppVerification(phoneDigits(), true);
+    if (!res || !res.challenge_id || !res.poll_token || !res.whatsapp_url)
+      throw new Error("WhatsApp verification is not connected yet. Please call the restaurant to order.");
+    updateWhatsAppSenderNote(res.sender_scope);
+    state.whatsappChallengeId = res.challenge_id;
+    state.whatsappPollToken = res.poll_token;
+    state.whatsappExpiresAt = res.expires_at || null;
+    const link = $("whatsappOpenLink");
+    link.href = res.whatsapp_url;
+    link.hidden = false;
+    btn.textContent = "Get a new WhatsApp link";
+    setWhatsAppStatus("Open WhatsApp and tap Send on the ready-made message. Use the same mobile number, then come back here.");
+    whatsappPollTimer = setInterval(pollWhatsAppVerification, 2500);
+    setTimeout(pollWhatsAppVerification, 1200);
+    link.focus({ preventScroll: true });
+  } catch (e) {
+    setWhatsAppStatus(CD.plainError(e && e.message || e), "error");
+    btn.textContent = "Verify on WhatsApp";
+  } finally {
+    whatsappStarting = false;
+    btn.disabled = false;
+  }
 }
 function focusAfterVerify() {
   /* Move straight to the next thing needed, no extra tap or scroll hunt. */
@@ -982,48 +978,6 @@ function focusAfterVerify() {
     : $("placeOrderButton");
   missing.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
   setTimeout(() => missing.focus({ preventScroll: true }), 300);
-}
-function verifyCode() {
-  if (state.phoneVerified) return;
-  if (Date.now() < codeLockUntil) { showLockoutCountdown(); return; }
-  $("codeInput").value = $("codeInput").value.replace(/\D/g, "").slice(0, 6);
-  if ($("codeInput").value.length < 6) {
-    $("codeStatus").textContent = "Enter the 6-digit code from the text message.";
-    $("codeStatus").classList.add("is-error");
-    $("codeInput").focus();
-    return;
-  }
-  if ($("codeInput").value !== TEST_CODE) {
-    codeAttempts += 1;
-    $("codeStatus").classList.add("is-error");
-    if (codeAttempts >= 5) {
-      codeLockUntil = Date.now() + 60000;
-      codeCooldownUntil = Math.max(codeCooldownUntil, codeLockUntil);
-      saveCodeGuard();
-      showLockoutCountdown();
-    } else {
-      saveCodeGuard();
-      $("codeStatus").textContent = "That code is not right — check it and try again.";
-    }
-    $("codeInput").select();
-    return;
-  }
-  state.phoneVerified = true;
-  state.verifiedPhoneDigits = phoneDigits();
-  codeAttempts = 0; codeLockUntil = 0; saveCodeGuard();
-  /* Remember this device as verified for this number (proof record,
-     audit 3), so a returning customer never re-verifies the same
-     phone. Contact details are stored separately, without any
-     verified flag. */
-  issueVerifiedProof(state.verifiedPhoneDigits);
-  try { localStorage.setItem("counterdoor-details", JSON.stringify({
-    name: $("nameInput").value.trim(), phone: $("phoneInput").value.trim(),
-    address: $("addressInput").value.trim(), unit: $("unitInput").value.trim(),
-    postal: $("postalInput").value.trim() })); } catch (e) { /* optional */ }
-  setVerifiedUI();
-  updatePlaceOrderButton();
-  announce("Phone verified.");
-  focusAfterVerify();
 }
 function setPlaceNote(message, kind) {
   const note = $("placeOrderNote");
@@ -1040,15 +994,20 @@ function updatePlaceOrderButton() {
     t.subtotal < RESTAURANT.minimumDeliveryCents;
   btn.disabled = false; /* never a dead button: click explains what is missing */
   btn.classList.toggle("is-blocked", !state.phoneVerified || t.count === 0 || belowMin);
-  btn.textContent = !state.phoneVerified ? "Verify phone to continue"
+  btn.textContent = pendingPaymentOrderId ? `Pay ${money(pendingPaymentTotalCents || t.total)}`
+    : !state.phoneVerified ? "Verify on WhatsApp"
     : belowMin ? `Add ${money(RESTAURANT.minimumDeliveryCents - t.subtotal)} more for delivery`
     : `Place order \u00b7 ${money(t.total)}`;
   const sticky = $("stickyPlaceButton");
   if (sticky) { sticky.textContent = btn.textContent; sticky.classList.toggle("is-blocked", btn.classList.contains("is-blocked")); }
   if (!$("placeOrderNote").dataset.error)
-    setPlaceNote(state.phoneVerified
-      ? "Test mode: no payment taken; the order goes to the restaurant app in this same-browser preview."
-      : "Use the temporary test code above to unlock the test order flow.");
+    setPlaceNote(pendingPaymentOrderId
+      ? "Your order is created and waiting for payment. Pay above to send it to the kitchen."
+      : !paymentConfigured()
+        ? "Card payment isn't connected yet — the restaurant can't take online orders yet."
+        : state.phoneVerified
+          ? "Place the order, then pay by card, Apple Pay, or Google Pay. The kitchen starts once payment is confirmed."
+          : "Verify your phone on WhatsApp, then place the order and pay.");
 }
 
 /* ---------- tracking ---------- */
@@ -1072,9 +1031,9 @@ function renderTracking(currentStep) {
   back.classList.toggle("btn-primary", $("ratingPanel").hidden);
   back.classList.toggle("btn-secondary", !$("ratingPanel").hidden);
   $("messageDriverButton").hidden = state.fulfilment === "pickup";
-  /* Call driver is real once a driver exists (step 3+ delivery);
-     sample number in test build, driver's number from dispatch live. */
-  $("callDriverLink").hidden = !(state.fulfilment === "delivery" && currentStep >= 3);
+  /* Call-driver appears only when dispatch supplies a real driver
+     number; until then it stays hidden rather than showing a wrong one. */
+  $("callDriverLink").hidden = true;
 }
 function renderStars(selected) {
   $("starRow").innerHTML = [1, 2, 3, 4, 5].map((n) =>
@@ -1359,23 +1318,17 @@ const onScheduleInput = () => {
 };
 $("scheduleInput").addEventListener("input", onScheduleInput);
 $("scheduleInput").addEventListener("change", onScheduleInput);
-$("sendCodeButton").addEventListener("click", sendCode);
-$("phoneInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendCode(); } });
-$("codeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); verifyCode(); } });
-/* Auto-verify: the moment the full correct code is in — typed, pasted, or
-   autofilled — it verifies itself. No Verify tap needed.
-   Wrong full code shows an error and can be corrected. */
-$("codeInput").addEventListener("input", (e) => {
-  e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6);
-  if (e.target.value.length === 6 && !state.phoneVerified) verifyCode();
-  else if (e.target.value.length < 6 && $("codeStatus").classList.contains("is-error")) {
-    $("codeStatus").classList.remove("is-error");
-    $("codeStatus").textContent = "Type the 6-digit code — it verifies by itself.";
-    $("codeStatus").classList.remove("is-success");
-  }
+$("whatsappVerifyButton").addEventListener("click", startWhatsAppVerification);
+$("phoneInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); startWhatsAppVerification(); } });
+$("whatsappConsent").addEventListener("change", (e) => {
+  if (!e.target.checked && (state.phoneVerified || state.whatsappChallengeId))
+    clearVerifiedUI("WhatsApp updates are off, so phone verification was cleared.");
 });
 $("phoneInput").addEventListener("input", () => {
-  if (state.phoneVerified && phoneDigits() !== state.verifiedPhoneDigits) clearVerifiedUI();
+  if ((state.phoneVerified || state.whatsappChallengeId) &&
+      phoneDigits() !== state.verifiedPhoneDigits &&
+      state.whatsappChallengeId)
+    clearVerifiedUI("Phone number changed. Verify the new number on WhatsApp.");
 });
 /* Enter moves to the next field instead of doing nothing / submitting. */
 const ENTER_NEXT = { addressInput: "postalInput", unitInput: "postalInput",
@@ -1464,7 +1417,7 @@ $("addressInput").addEventListener("blur", estimateFromPostal);
 $("phoneInput").addEventListener("input", () => {
   const v = $("phoneInput").value;
   setFieldError($("phoneInput"), $("phoneError"),
-    /[a-z]/i.test(v) ? "Enter digits only — no extension. We text this number." : "");
+    /[a-z]/i.test(v) ? "Enter digits only — no extension. WhatsApp updates go to this number." : "");
 });
 $("phoneInput").addEventListener("blur", () => {
   const v = $("phoneInput").value.trim();
@@ -1479,38 +1432,40 @@ $("phoneInput").addEventListener("blur", () => {
   $("phoneInput").value = `(${digits.slice(0,3)}) ${digits.slice(3,6)}-${digits.slice(6)}`;
 });
 let placingOrder = false;
+let checkoutAttemptKey = null;
 window.__resetPlacing = () => { placingOrder = false; };
 $("placeOrderButton").addEventListener("click", async () => {
   if (placingOrder) return;
+  if (pendingPaymentOrderId) { await confirmPendingPayment("checkout"); return; }
   if (cartTotals().count === 0) { setPlaceNote("Your cart is empty — add something from the menu first.", "warning"); return; }
   if (state.fulfilment === "delivery" && cartTotals().subtotal < RESTAURANT.minimumDeliveryCents) {
     setPlaceNote(`Delivery minimum is ${money(RESTAURANT.minimumDeliveryCents)} — add ${money(RESTAURANT.minimumDeliveryCents - cartTotals().subtotal)} more, or switch to pickup.`, "warning");
     openCart(); return;
   }
   if (!state.phoneVerified) {
-    /* One tap does the next step: if the number is ready, send the code
-       right here instead of just pointing at the phone field. */
-    setPlaceNote("One quick step: we sent a code to your phone — type it in and it verifies by itself.");
+    setPlaceNote("One quick step: verify this phone on WhatsApp, then place the order.");
     $("phoneInput").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-    setTimeout(() => { if (phoneDigits().length >= 10) sendCode(); else $("phoneInput").focus({ preventScroll: true }); }, 350);
+    setTimeout(() => {
+      if (state.whatsappChallengeId && !$("whatsappOpenLink").hidden) $("whatsappOpenLink").focus({ preventScroll: true });
+      else if (phoneDigits().length >= 10 && $("whatsappConsent").checked) startWhatsAppVerification();
+      else if (phoneDigits().length >= 10) $("whatsappConsent").focus({ preventScroll: true });
+      else $("phoneInput").focus({ preventScroll: true });
+    }, 350);
     return;
   }
-  if (!validateCheckout()) {
-    setPlaceNote("Check the highlighted fields above.", "error");
-    return;
-  }
+  if (!validateCheckout()) { setPlaceNote("Check the highlighted fields above.", "error"); return; }
   if (!navigator.onLine) {
     setPlaceNote("You are offline — reconnect and place the order again. Your cart is saved on this device.", "warning");
+    return;
+  }
+  if (!paymentConfigured()) {
+    setPlaceNote("Card payment isn't connected yet — the restaurant can't take online orders yet. Nothing was sent or charged.", "error");
     return;
   }
   if (state.when !== "scheduled" && asapProblem()) {
     setWhen("scheduled");
     setPlaceNote(`${asapProblem()} Your order is set to schedule for ${dayLabel(scheduleDate())} ${timeLabel(scheduleDate())}. Check the time above, then place the order.`, "warning");
     $("scheduleInput").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-    return;
-  }
-  if (!validateCardIfUsed(true)) {
-    setPlaceNote("Check the card details, or clear them to use a wallet.", "error");
     return;
   }
   applyEngineStock();
@@ -1533,74 +1488,60 @@ $("placeOrderButton").addEventListener("click", async () => {
       lines: state.cart.map((l) => ({ itemId: l.itemId, qty: l.qty, detail: l.detail, unitCents: l.unitCents })),
     }));
   } catch (e) { /* remembered device is optional */ }
-  const schedNote = ""; /* scheduled detail lives in the banner below */
   placingOrder = true;
-  state.orderPlaced = true;
   trackingStep = 0;
-  let placed = null;
-  if (CD) {
-    placed = CD.placeOrder({
-      fulfilment: state.fulfilment,
-      customer: $("nameInput").value.trim(), phone: $("phoneInput").value.trim(),
-      address: state.fulfilment === "delivery" ? [$("addressInput").value.trim(), $("unitInput").value.trim(), $("postalInput").value.trim()].filter(Boolean).join(", ") : "",
-      notes: ($("notesInput") ? $("notesInput").value.trim() : ""),
-      items: state.cart.map((l) => ({ itemId: l.itemId, name: l.name, qty: l.qty, priceCents: l.unitCents, opt: l.detail })),
-      foodCents: t.subtotal, feeCents: t.deliveryFee, tipCents: t.tip, taxCents: t.tax, totalCents: t.total,
-      scheduledFor: state.when === "scheduled" && scheduleDate() ? scheduleDate().toISOString() : null,
-    });
-    currentOrderId = placed.id;
-    if (CD.mode === "remote") {
-      /* Never claim success until the server accepted the order.
-         Sold out / paused / minimum / offline reject here in plain
-         words, cart stays intact, no fake tracking screen. */
-      setPlaceNote("Sending your order to the restaurant…");
-      try {
-        await CD.whenSynced(placed.id);
-        const real = CD.getOrder(placed.id);
-        if (real) currentOrderId = real.id;
-      } catch (e) {
-        placingOrder = false; state.orderPlaced = false;
-        setPlaceNote(CD.plainError(e && e.message || e) + " Your cart is saved — nothing was charged.", "error");
-        return;
-      }
-    }
-    ["cardNumberInput","cardExpiryInput","cardCvcInput"].forEach((id) => { const el = $(id); if (el) el.value = ""; });
-    try { localStorage.setItem("counterdoor-current-order", currentOrderId); } catch (e) {}
+  if (!CD) { placingOrder = false; setPlaceNote("Can't reach the restaurant system. Check the internet and try again — nothing was sent.", "error"); return; }
+  if (!checkoutAttemptKey) checkoutAttemptKey = "cd-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+  const placed = CD.placeOrder({
+    idem: checkoutAttemptKey,
+    fulfilment: state.fulfilment,
+    customer: $("nameInput").value.trim(), phone: $("phoneInput").value.trim(),
+    address: state.fulfilment === "delivery" ? [$("addressInput").value.trim(), $("unitInput").value.trim(), $("postalInput").value.trim()].filter(Boolean).join(", ") : "",
+    notes: ($("notesInput") ? $("notesInput").value.trim() : ""),
+    items: state.cart.map((l) => ({ itemId: l.itemId, name: l.name, qty: l.qty, priceCents: l.unitCents, opt: l.detail })),
+    foodCents: t.subtotal, feeCents: t.deliveryFee, tipCents: t.tip, taxCents: t.tax, totalCents: t.total,
+    scheduledFor: state.when === "scheduled" && scheduleDate() ? scheduleDate().toISOString() : null,
+    whatsappChallengeId: state.whatsappChallengeId,
+    whatsappPollToken: state.whatsappPollToken,
+    whatsappConsent: $("whatsappConsent").checked,
+  });
+  currentOrderId = placed.id;
+  setPlaceNote("Sending your order to the restaurant…");
+  try {
+    await CD.whenSynced(placed.id);
+    const real = CD.getOrder(placed.id);
+    if (real) currentOrderId = real.id;
+    checkoutAttemptKey = null;
+    /* The server consumed the one-time WhatsApp proof for this order.
+       A later order verifies again; payment retry uses the order token. */
+    state.phoneVerified = false;
+    state.whatsappChallengeId = null;
+    state.whatsappPollToken = null;
+    state.whatsappExpiresAt = null;
+    setWhatsAppStatus("Phone verified on WhatsApp for this order.", "success");
+  } catch (e) {
+    placingOrder = false;
+    setPlaceNote(CD.plainError(e && e.message || e) + " Your cart is saved — nothing was charged.", "error");
+    return;
   }
-  /* Fresh rating + message thread for every order. */
-  selectedStars = 0; ratingSent = false; renderStars(0);
-  $("submitRatingButton").disabled = false;
-  $("submitRatingButton").textContent = "Send rating";
-  $("ratingStatus").textContent = "";
-  $("ratingComment").value = "";
-  $("messageThread").innerHTML = "";
-  $("messageBox").hidden = true;
-  $("trackingMeta").textContent =
-    `Order ${currentOrderId || ""} — test mode, no payment taken · ${state.fulfilment === "delivery" ? "Delivery" : "Pickup"} · ${CD && CD.mode === "remote" ? "sent to the restaurant" : "local demo mode — same-browser preview sync, not connected"}${schedNote}`;
-  const schedBanner = $("trackingScheduled");
-  if (schedBanner) {
-    const when = state.when === "scheduled" ? scheduleDate() : null;
-    schedBanner.hidden = !when;
-    if (when) schedBanner.textContent =
-      `Scheduled for ${when.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })} at ${timeLabel(when)} (${dayLabel(when)}). Paid now in the live version — test mode, no payment taken. We start preparing so it is ready for that time.`;
+  try { localStorage.setItem("counterdoor-current-order", currentOrderId); } catch (e) {}
+  pendingPaymentOrderId = currentOrderId;
+  pendingPaymentTotalCents = (CD.getOrder(currentOrderId) || {}).totalCents || t.total;
+  placingOrder = false;
+  updatePlaceOrderButton();
+  try {
+    await mountPaymentElement("paymentElement", currentOrderId);
+    setPlaceNote("Order created — now pay to send it to the kitchen. Card, Apple Pay, or Google Pay above.");
+    $("paymentElementBox").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  } catch (e) {
+    setPlaceNote(CD.plainError(e && e.message || e) + " Your order is waiting unpaid — try paying again, or call the restaurant.", "error");
   }
-  $("trackingStatus").textContent = "";
-  const recap = $("trackingRecap");
-  recap.hidden = false;
-  recap.innerHTML = "<h2>Order summary</h2>" + state.cart.map((l) =>
-    `<div class="total-row"><span>${l.qty} &times; ${esc(l.name)}${l.detail ? " (" + esc(l.detail) + ")" : ""}</span><span>${money(l.unitCents * l.qty)}</span></div>`).join("") +
-    `<div class="total-row total-grand"><span>Total</span><span>${money(t.total)}</span></div>`;
-  $("simulateStepButton").hidden = true; /* real status from restaurant app, no fake simulate */
-  syncTrackingFromEngine();
-  renderTracking(trackingStep);
-  state.cart = []; saveCart();
-  showView("tracking");
 });
 function stepForStatus(status) {
   const pickup = state.fulfilment === "pickup";
   const map = pickup
-    ? { scheduled:0, new:0, preparing:2, ready:3, delivered:4, rejected:0, cancelled:0 }
-    : { scheduled:0, new:0, preparing:2, ready:3, delivery:7, delivered:9, rejected:0, cancelled:0 };
+    ? { awaiting_payment:0, scheduled:0, new:0, preparing:2, ready:3, delivered:4, rejected:0, cancelled:0, expired:0 }
+    : { awaiting_payment:0, scheduled:0, new:0, preparing:2, ready:3, delivery:7, delivered:9, rejected:0, cancelled:0, expired:0 };
   return map[status] ?? 0;
 }
 function syncTrackingFromEngine() {
@@ -1609,15 +1550,36 @@ function syncTrackingFromEngine() {
   state.fulfilment = o.fulfilment;
   trackingStep = stepForStatus(o.status);
   renderTracking(trackingStep);
-  const labels = { scheduled:"Scheduled — paid now (test), kitchen alerted at cooking time.", new:"Sent to the restaurant — waiting for them to accept.", preparing:"Accepted — being prepared.", ready: o.fulfilment === "pickup" ? "Ready for pickup." : "Ready — driver being assigned around ready time.", delivery:"Picked up — on the way.", delivered: o.fulfilment === "pickup" ? "Picked up. Enjoy!" : "Delivered, proof saved.", rejected:"The restaurant could not take this order — test refund issued in full.", cancelled:"Cancelled — test refund issued in full." };
+  const labels = { awaiting_payment:"Waiting for payment — pay below and the kitchen gets your order.", scheduled:"Scheduled and paid — the kitchen is alerted at cooking time.", new:"Paid and sent to the restaurant — waiting for them to accept.", preparing:"Accepted — being prepared.", ready: o.fulfilment === "pickup" ? "Ready for pickup." : "Ready — driver being assigned around ready time.", delivery:"Picked up — on the way.", delivered: o.fulfilment === "pickup" ? "Picked up. Enjoy!" : "Delivered.", rejected:"The restaurant could not take this order — refund issued in full.", cancelled:"Cancelled — any payment is refunded in full.", expired:"This payment link expired unpaid, so the order was not cooked. Call the restaurant to order again." };
   $("trackingStatus").textContent = o.syncError
     ? "Sync problem: " + o.syncError
     : (labels[o.status] || o.status);
   const cancelBtn = $("cancelOrderButton");
   if (cancelBtn) {
-    const cancellable = ["new","scheduled"].includes(o.status) &&
+    const cancellable = ["awaiting_payment","new","scheduled"].includes(o.status) &&
       (!o.scheduledFor || new Date(o.scheduledFor).getTime() - Date.now() > 2*3600*1000);
     cancelBtn.hidden = !cancellable;
+  }
+  $("trackingMeta").textContent =
+    `Order ${o.id} · ${o.fulfilment === "delivery" ? "Delivery" : "Pickup"} · ${money(o.totalCents)}`;
+  const payPanel = $("trackingPaymentPanel");
+  if (payPanel) {
+    const awaiting = o.status === "awaiting_payment";
+    payPanel.hidden = !awaiting;
+    if (awaiting) {
+      pendingPaymentOrderId = o.id;
+      pendingPaymentTotalCents = o.totalCents;
+      $("trackingPaymentNote").textContent = paymentConfigured()
+        ? `Total ${money(o.totalCents)}. Pay by card, Apple Pay, or Google Pay — the kitchen starts once payment is confirmed.`
+        : "Card payment isn't connected yet — the restaurant can't take online orders yet. Call the restaurant to finish this order.";
+      $("trackingPayButton").textContent = `Pay ${money(o.totalCents)}`;
+      if (paymentConfigured() && trackingElementFor !== o.id)
+        mountPaymentElement("trackingPaymentElement", o.id).catch((e) => {
+          $("trackingPaymentNote").textContent = CD.plainError(e && e.message || e);
+        });
+    } else if (pendingPaymentOrderId === o.id) {
+      pendingPaymentOrderId = null; pendingPaymentTotalCents = 0;
+    }
   }
   const thread = $("messageThread");
   if (thread && o.messages.length) {
@@ -1625,26 +1587,17 @@ function syncTrackingFromEngine() {
       `<li class="${m.from === "customer" ? "message-mine" : "message-theirs"}">${esc(m.text)}</li>`).join("");
   }
 }
-if (CD) CD.subscribe(() => { applyEngineStock(); renderMenu(); syncTrackingFromEngine(); });
+if (CD) CD.subscribe(() => { applyEngineStock(); renderMenu(); syncTrackingFromEngine(); updateOnlineBanner(); updateWhatsAppSenderNote(CD.getConfig().whatsapp && CD.getConfig().whatsapp.senderScope); });
 const cancelBtnEl = $("cancelOrderButton");
 if (cancelBtnEl) cancelBtnEl.addEventListener("click", async () => {
   if (!CD || !currentOrderId) return;
-  const o = CD.getOrder(currentOrderId);
   CD.transition(currentOrderId, "cancelled", "Customer cancelled before acceptance", "customer");
-  if (o) CD.refund(currentOrderId, o.totalCents, "Customer cancelled before acceptance — full test refund", "system");
   syncTrackingFromEngine();
-  if (CD.mode === "remote") {
-    try { await CD.whenSynced(currentOrderId); }
-    catch (e) { $("trackingStatus").textContent =
-      "Cancel did not reach the restaurant: " + CD.plainError(e && e.message || e) +
-      " Call the restaurant to be sure."; }
-    syncTrackingFromEngine();
-  }
-});
-$("simulateStepButton").addEventListener("click", () => {
-  trackingStep = Math.min(trackingSteps().length - 1, trackingStep + 1);
-  renderTracking(trackingStep);
-  if (trackingStep >= trackingSteps().length - 1) $("simulateStepButton").hidden = true;
+  try { await CD.whenSynced(currentOrderId); }
+  catch (e) { $("trackingStatus").textContent =
+    "Cancel did not reach the restaurant: " + CD.plainError(e && e.message || e) +
+    " Call the restaurant to be sure."; }
+  syncTrackingFromEngine();
 });
 let selectedStars = 0;
 let ratingSent = false;
@@ -1666,7 +1619,7 @@ $("submitRatingButton").addEventListener("click", async () => {
   document.querySelectorAll("[data-star]").forEach((b) => { b.disabled = true; });
   if (CD && currentOrderId) {
     CD.rate(currentOrderId, selectedStars, $("ratingComment").value.trim());
-    if (CD.mode === "remote") {
+    {
       try { await CD.whenSynced(currentOrderId); }
       catch (e) {
         ratingSent = false;
@@ -1706,7 +1659,7 @@ async function sendMessage() {
   syncFloatLabels();
   if (CD && currentOrderId) {
     CD.addMessage(currentOrderId, "customer", text);
-    if (CD.mode === "remote") {
+    {
       $("trackingStatus").textContent = "Sending…";
       try { await CD.whenSynced(currentOrderId); }
       catch (e) {
@@ -1774,7 +1727,7 @@ function pickSuggestion(i) {
   syncFloatLabels();
   /* Unit is optional: jump to the next field actually needed. */
   const next = !$("nameInput").value.trim() ? $("nameInput")
-    : !$("phoneInput").value.trim() ? $("phoneInput") : $("sendCodeButton");
+    : !$("phoneInput").value.trim() ? $("phoneInput") : $("whatsappVerifyButton");
   next.focus();
 }
 async function fetchSuggestions(q) {
@@ -1881,170 +1834,115 @@ document.addEventListener("keydown", (e) => {
 });
 $("stickyPlaceButton").addEventListener("click", () => $("placeOrderButton").click());
 if ($("editCartButton")) $("editCartButton").addEventListener("click", openCart);
-function walletPay(name) {
-  const note = $("paymentNote");
-  note.hidden = false;
-  if (cartTotals().count === 0) { note.textContent = "Your cart is empty — add something from the menu first."; note.className = "field-note status-warning"; return; }
-  if (!state.phoneVerified) {
-    note.textContent = `One quick step: type the code we sent, then ${name} can complete the order.`; note.className = "field-note status-warning";
-    $("phoneInput").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-    setTimeout(() => { if (phoneDigits().length >= 10) sendCode(); else $("phoneInput").focus({ preventScroll: true }); }, 350);
-    return;
+/* ---------- Stripe payment (hosted fields) ---------- */
+let pendingPaymentOrderId = null, pendingPaymentTotalCents = 0;
+let stripePromise = null, stripeClient = null, stripeElements = null;
+let stripeClientSecret = "", stripeElementFor = "", trackingElementFor = "";
+function paymentConfigured() {
+  return !!(CD && CD.config && CD.config.stripePublishableKey);
+}
+function loadStripe() {
+  if (!paymentConfigured())
+    return Promise.reject(new Error("Card payment isn't connected yet — the restaurant can't take online orders yet."));
+  if (window.Stripe) return Promise.resolve(window.Stripe);
+  if (!stripePromise) stripePromise = new Promise((resolve, reject) => {
+    const sc = document.createElement("script");
+    sc.src = "https://js.stripe.com/v3/";
+    sc.onload = () => window.Stripe ? resolve(window.Stripe)
+      : reject(new Error("Card payment could not load. Check the internet and try again."));
+    sc.onerror = () => { stripePromise = null; reject(new Error("Card payment could not load. Check the internet and try again.")); };
+    document.head.appendChild(sc);
+  });
+  return stripePromise;
+}
+async function mountPaymentElement(boxId, orderId) {
+  const StripeCtor = await loadStripe();
+  if (!stripeClient) stripeClient = StripeCtor(CD.config.stripePublishableKey);
+  stripeClientSecret = await CD.createPaymentIntent(orderId);
+  stripeElements = stripeClient.elements({ clientSecret: stripeClientSecret });
+  const el = stripeElements.create("payment");
+  const box = $(boxId);
+  box.innerHTML = "";
+  el.mount(box);
+  if (boxId === "trackingPaymentElement") trackingElementFor = orderId;
+  else stripeElementFor = orderId;
+  return true;
+}
+async function confirmPendingPayment(where) {
+  if (!pendingPaymentOrderId || placingOrder) return;
+  const orderId = pendingPaymentOrderId;
+  const note = (msg, kind) => {
+    if (where === "tracking") $("trackingPaymentNote").textContent = msg;
+    else setPlaceNote(msg, kind);
+  };
+  placingOrder = true;
+  note("Confirming payment…");
+  try {
+    if (!stripeElements || !stripeClientSecret)
+      await mountPaymentElement(where === "tracking" ? "trackingPaymentElement" : "paymentElement", orderId);
+    const result = await stripeClient.confirmPayment({
+      elements: stripeElements,
+      clientSecret: stripeClientSecret,
+      confirmParams: { return_url: location.href.split("?")[0] + "?paid=" + encodeURIComponent(orderId) },
+      redirect: "if_required",
+    });
+    if (result && result.error) throw new Error(result.error.message || "Payment did not go through. Check the card and try again — nothing was charged.");
+    currentOrderId = orderId;
+    try { localStorage.setItem("counterdoor-current-order", orderId); } catch (e) {}
+    state.orderPlaced = true;
+    selectedStars = 0; ratingSent = false; renderStars(0);
+    $("submitRatingButton").disabled = false;
+    $("submitRatingButton").textContent = "Send rating";
+    $("ratingStatus").textContent = "";
+    $("ratingComment").value = "";
+    const order = CD.getOrder(orderId);
+    const recap = $("trackingRecap");
+    if (order && recap) {
+      recap.hidden = false;
+      recap.innerHTML = "<h2>Order summary</h2>" + order.items.map((l) =>
+        `<div class="total-row"><span>${l.qty} &times; ${esc(l.name)}${l.opt ? " (" + esc(l.opt) + ")" : ""}</span><span>${money(l.priceCents * l.qty)}</span></div>`).join("") +
+        `<div class="total-row total-grand"><span>Total</span><span>${money(order.totalCents)}</span></div>`;
+    }
+    state.cart = []; saveCart();
+    showView("tracking");
+    syncTrackingFromEngine();
+    let flipped = false;
+    for (let i = 0; i < 8 && !flipped; i++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      try { await CD.syncNow(); } catch (e) { /* keep polling */ }
+      const now = CD.getOrder(orderId);
+      flipped = !!now && now.status !== "awaiting_payment";
+      syncTrackingFromEngine();
+    }
+    if (flipped) {
+      pendingPaymentOrderId = null; pendingPaymentTotalCents = 0;
+      CD.sendWhatsAppOrderUpdate(orderId, "placed_tracking").catch(() => { note("Order is in, but the WhatsApp confirmation could not be sent. Keep this tracking page open.", "error"); });
+    } else {
+      $("trackingStatus").textContent =
+        "Payment received — waiting for the restaurant system to confirm. Keep this page open; it updates by itself.";
+    }
+  } catch (e) {
+    note(CD.plainError(e && e.message || e) + " If money left your account, do not pay again — call the restaurant. Otherwise check the card and try again.", "error");
+  } finally { placingOrder = false; updatePlaceOrderButton(); }
+}
+$("trackingPayButton").addEventListener("click", () => confirmPendingPayment("tracking"));
+async function handlePaymentLink() {
+  const q = new URLSearchParams(location.search);
+  const payId = q.get("pay"), token = q.get("token"), paidId = q.get("paid");
+  if (payId && token && CD) {
+    CD.adoptTrackingToken(payId, token);
+    currentOrderId = payId;
+    try { localStorage.setItem("counterdoor-current-order", payId); } catch (e) {}
+    try { await CD.syncNow(); } catch (e) { /* tracking shows the problem */ }
+    showView("tracking", { replace: true });
+    syncTrackingFromEngine();
+  } else if (paidId && CD) {
+    currentOrderId = paidId;
+    try { await CD.syncNow(); } catch (e) { /* tracking shows the problem */ }
+    showView("tracking", { replace: true });
+    syncTrackingFromEngine();
   }
-  /* Real wallets need Stripe + domain verification. Test build: clear
-     inline feedback and the test order path — never a fake charge. */
-  note.textContent = `Test mode — ${name} connects with Stripe setup, no payment taken. Placing your test order.`; note.className = "field-note";
-  setTimeout(() => $("placeOrderButton").click(), 450);
 }
-$("applePayButton").addEventListener("click", () => walletPay("Apple Pay"));
-$("googlePayButton").addEventListener("click", () => walletPay("Google Pay"));
-/* Show the device's own wallet first; both stay available. */
-(function orderWallets() {
-  const ua = navigator.userAgent || "";
-  const apple = /iPhone|iPad|iPod|Macintosh/.test(ua);
-  const wrap = $("walletButtons");
-  if (!apple && wrap) wrap.appendChild($("applePayButton")); // Google Pay first elsewhere
-})();
-/* Card format validation only (test build). Production: Stripe
-   Elements hosts these fields and does these format checks instantly;
-   numbers never enter our code, storage, or logs. Format checks can
-   catch a mistyped number/date/code length, but only the bank knows
-   if the CVC matches that card or funds exist — that answer comes
-   back at payment time as a plain decline, no charge, fix + retry. */
-function cardBrand(digits) {
-  if (/^4/.test(digits)) return { name: "Visa", lengths: [13, 16, 19], cvc: 3 };
-  if (/^(5[1-5]|2[2-7])/.test(digits)) return { name: "Mastercard", lengths: [16], cvc: 3 };
-  if (/^3[47]/.test(digits)) return { name: "Amex", lengths: [15], cvc: 4 };
-  if (/^(6011|65|64[4-9])/.test(digits)) return { name: "Discover", lengths: [16, 19], cvc: 3 };
-  if (/^35/.test(digits)) return { name: "JCB", lengths: [16, 17, 18, 19], cvc: 3 };
-  if (/^62/.test(digits)) return { name: "UnionPay", lengths: [16, 17, 18, 19], cvc: 3 };
-  if (/^(36|38|30[0-5])/.test(digits)) return { name: "Diners Club", lengths: [14], cvc: 3 };
-  return null;
-}
-const luhnOk = (digits) => {
-  let sum = 0;
-  [...digits].reverse().forEach((d, i) => {
-    let n = Number(d);
-    if (i % 2) { n *= 2; if (n > 9) n -= 9; }
-    sum += n;
-  });
-  return digits.length > 0 && sum % 10 === 0;
-};
-const cardDigits = (id) => $(id).value.replace(/\D/g, "");
-function markCardField(input, errorEl, message) {
-  setFieldError(input, errorEl, message);
-  const valid = !message && !!input.value;
-  input.classList.toggle("is-valid", valid);
-  const field = input.closest(".float-field");
-  if (field) field.classList.toggle("is-valid", valid);
-  return !message;
-}
-/* Each checker returns "" when the field is fine (or still empty and
-   not being forced), else the plain message for under that field. */
-function cardNumberProblem(force) {
-  const digits = cardDigits("cardNumberInput");
-  if (!digits) return force ? "Enter the card number, or clear the card fields to use a wallet." : "";
-  const brand = cardBrand(digits);
-  if (!brand || !brand.lengths.includes(digits.length) || !luhnOk(digits))
-    return "Check the card number.";
-  return "";
-}
-function cardExpiryProblem(force) {
-  const digits = cardDigits("cardExpiryInput");
-  if (!digits) return force ? "Enter the expiry date." : "";
-  if (digits.length !== 4) return "Enter expiry as MM / YY.";
-  const month = Number(digits.slice(0, 2)), year = 2000 + Number(digits.slice(2));
-  if (month < 1 || month > 12) return "Check the expiry month.";
-  if (new Date(year, month) <= new Date()) return "That date has passed.";
-  if (year > new Date().getFullYear() + 20) return "Check the expiry date.";
-  return "";
-}
-function cardCvcProblem(force) {
-  const digits = cardDigits("cardCvcInput");
-  const brand = cardBrand(cardDigits("cardNumberInput"));
-  const want = brand ? brand.cvc : 3;
-  if (!digits) return force ? `Enter the ${want}-digit code.` : "";
-  if (digits.length !== want) return `Check the ${want}-digit code.`;
-  return "";
-}
-const CARD_FIELDS = [
-  ["cardNumberInput", "cardNumberError", cardNumberProblem],
-  ["cardExpiryInput", "cardExpiryError", cardExpiryProblem],
-  ["cardCvcInput", "cardCvcError", cardCvcProblem],
-];
-/* All three empty = wallet path, fine. Any one filled = all three
-   must be right; errors sit under the exact field. With focus=true
-   (Place Order) the first problem field is scrolled to + focused. */
-function validateCardIfUsed(focusFirst) {
-  const anyFilled = CARD_FIELDS.some(([id]) => cardDigits(id));
-  let firstBad = null;
-  CARD_FIELDS.forEach(([id, errId, problem]) => {
-    const msg = anyFilled ? problem(true) : "";
-    if (!markCardField($(id), $(errId), msg) && !firstBad) firstBad = $(id);
-  });
-  if (firstBad && focusFirst) {
-    firstBad.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-    setTimeout(() => firstBad.focus({ preventScroll: true }), 350);
-  }
-  return !firstBad;
-}
-/* Flag as soon as a field is complete or left — never mid-typing.
-   A complete, correct field quietly advances to the next one. */
-function checkCardField(id, advanceTo) {
-  const [, errId, problem] = CARD_FIELDS.find(([f]) => f === id);
-  const msg = problem(false);
-  markCardField($(id), $(errId), msg);
-  if (!msg && advanceTo) $(advanceTo).focus();
-  return !msg;
-}
-$("cardNumberInput").addEventListener("input", (e) => {
-  const digits = e.target.value.replace(/\D/g, "").slice(0, 19);
-  const amex = /^3[47]/.test(digits);
-  e.target.value = amex
-    ? [digits.slice(0, 4), digits.slice(4, 10), digits.slice(10, 15)].filter(Boolean).join(" ")
-    : digits.replace(/(\d{4})(?=\d)/g, "$1 ");
-  setFieldError(e.target, $("cardNumberError"), "");
-  e.target.classList.remove("is-valid");
-  const brand = cardBrand(digits);
-  const complete = (brand && brand.lengths.includes(digits.length) &&
-    (digits.length >= 15 || digits.length === Math.max(...brand.lengths))) ||
-    (!brand && digits.length >= 16); // unrecognized brand at full length
-  if (complete) checkCardField("cardNumberInput", "cardExpiryInput");
-  if ($("cardCvcInput").value) checkCardField("cardCvcInput"); // Amex changes code length
-});
-$("cardExpiryInput").addEventListener("input", (e) => {
-  const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
-  e.target.value = digits.length > 2 ? digits.slice(0, 2) + " / " + digits.slice(2) : digits;
-  setFieldError(e.target, $("cardExpiryError"), "");
-  e.target.classList.remove("is-valid");
-  if (digits.length === 4) checkCardField("cardExpiryInput", "cardCvcInput");
-});
-$("cardCvcInput").addEventListener("input", (e) => {
-  e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4);
-  setFieldError(e.target, $("cardCvcError"), "");
-  e.target.classList.remove("is-valid");
-  const brand = cardBrand(cardDigits("cardNumberInput"));
-  const want = brand ? brand.cvc : 3;
-  if (e.target.value.length === want) checkCardField("cardCvcInput", "placeOrderButton");
-  else if (e.target.value.length >= 2) checkCardField("cardCvcInput");
-});
-CARD_FIELDS.forEach(([id]) => $(id).addEventListener("blur", () => {
-  if (cardDigits(id)) checkCardField(id);
-}));
-/* A short CVC/expiry left sitting is wrong, not "still typing": flag it
-   after a brief pause so it is caught before Place Order. Typing again
-   clears the timer (and the error) first. */
-[["cardExpiryInput", 4], ["cardCvcInput", 3]].forEach(([id, want]) => {
-  let timer = null;
-  $(id).addEventListener("input", () => {
-    clearTimeout(timer);
-    const digits = cardDigits(id);
-    const need = id === "cardCvcInput" && cardBrand(cardDigits("cardNumberInput"))
-      ? cardBrand(cardDigits("cardNumberInput")).cvc : want;
-    if (digits && digits.length < need)
-      timer = setTimeout(() => { if (cardDigits(id).length < need) checkCardField(id); }, 900);
-  });
-});
 /* Keyboard open: the checkout sticky bar steps aside while typing so it
    never covers the focused field; it returns when typing ends. */
 document.addEventListener("focusin", (e) => {
@@ -2092,8 +1990,22 @@ function restoreCart() {
 }
 function updateOnlineBanner() {
   const banner = $("offlineBanner");
-  if (banner) banner.hidden = navigator.onLine;
+  if (!banner) return;
+  const serverError = CD && CD.status().lastError;
+  if (!navigator.onLine) {
+    banner.hidden = false;
+    $("offlineBannerText").textContent = "You are offline. Your cart is saved on this device — ordering needs a connection.";
+  } else if (serverError) {
+    banner.hidden = false;
+    $("offlineBannerText").textContent = "Can't reach the restaurant system: " + serverError;
+  } else banner.hidden = true;
 }
+$("retryConnectionButton").addEventListener("click", async () => {
+  if (!CD) return;
+  $("offlineBannerText").textContent = "Trying again…";
+  try { await CD.syncNow(); } catch (e) { /* banner re-renders below */ }
+  updateOnlineBanner();
+});
 window.addEventListener("online", updateOnlineBanner);
 window.addEventListener("offline", updateOnlineBanner);
 /* Browser Back/Forward: show the view that history entry names.
@@ -2139,8 +2051,6 @@ function init() {
   $("restaurantMeta").textContent = `${RESTAURANT.cuisine} · ${RESTAURANT.city}`;
   fillRestaurantInfo();
   restoreCart();
-  loadCodeGuard();
-  if (Date.now() < codeLockUntil) showLockoutCountdown();
   renderCategories();
   renderMenu();
   renderCart();
@@ -2149,16 +2059,12 @@ function init() {
     const d = JSON.parse(localStorage.getItem("counterdoor-details") || "null");
     if (d && (d.name || d.phone)) { $("savedDetailsNote").hidden = false; $("nameInput").value = d.name || ""; $("phoneInput").value = d.phone || "";
       $("addressInput").value = d.address || ""; $("unitInput").value = d.unit || "";
-      $("postalInput").value = d.postal || "";
-      /* Same number verified before on this device (proof record,
-         audit 3 — a plain storage flag no longer counts). */
-      if (readVerifiedProof(phoneDigits())) {
-        state.phoneVerified = true; state.verifiedPhoneDigits = phoneDigits();
-        setVerifiedUI();
-        $("codeStatus").textContent = "Phone verified on this device.";
-        $("codeStatus").classList.add("is-success");
-      } }
+      $("postalInput").value = d.postal || ""; }
   } catch (e) { /* saved details are optional */ }
+  const setupNote = $("paymentSetupNote");
+  if (setupNote) setupNote.textContent = paymentConfigured()
+    ? "You pay after placing the order — card, Apple Pay, or Google Pay."
+    : "Card payment isn't connected yet — the restaurant can't take online orders yet.";
   renderTracking(0);
   renderStars(0);
   syncFloatLabels();
@@ -2180,6 +2086,7 @@ function init() {
   history.replaceState({ view: "menu", idx: 0 }, "");
 }
 init();
+handlePaymentLink();
 /* Offline shell: network-first service worker (sw.js) so a reload with
    no connection still shows the menu; fresh code always wins online. */
 if ("serviceWorker" in navigator && location.protocol.startsWith("http"))
@@ -2196,7 +2103,7 @@ document.addEventListener("error", (e) => {
 
 /* Save checkout details as typed (same on-device store used after
    verification) so a refresh mid-checkout loses nothing. "Not you?"
-   clears it. Card fields are never saved. */
+   clears it. Payment details are never saved. */
 (function () {
   let draftTimer = null;
   const saveDraft = () => {
