@@ -278,7 +278,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
         <div id="recoveryCard" style="text-align:left"></div>
       </div>
     </div>
-    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app</div><div class="version">v1.3.1</div></footer>
+    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app</div><div class="version">v1.3.2</div></footer>
   </div>
 </section>
 
@@ -294,7 +294,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
     </div>
   </div></header>
   <main class="wrap" id="main"></main>
-  <footer><div>CounterDoor restaurant app</div><div class="version">v1.3.1</div></footer>
+  <footer><div>CounterDoor restaurant app</div><div class="version">v1.3.2</div></footer>
   <nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in" id="bottomNav"></div></nav>
 </div>
 
@@ -871,6 +871,7 @@ $("forgotBtn").addEventListener("click",()=>{
   if(S.lockRole!=="owner"){card.innerHTML="";$("forgotHint").textContent=ROLE_INFO[S.lockRole].forgot;return;}
   $("forgotHint").textContent="";
   if(!cdStatus().signedIn||cdStatus().memberRole!=="owner"){
+    pinMsg("",""); /* one message, not two amber boxes saying the same thing */
     card.innerHTML=`<div class="note note-amber" style="margin-top:12px">Owner recovery needs the owner account signed in above first. Then a text code goes to the owner phone on file and you set a new owner PIN. Codes are reset, never shown.</div>`;
     return;
   }
@@ -2059,7 +2060,7 @@ function bindSettings(){
     S.todayClose=v||S.todayClose;render();
     toast(`Today closes ${S.todayClose} on this device only. Owner hours in business settings change the customer page.`);
   };
-  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v1.3.1 · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
+  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v1.3.2 · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
     <p class="muted" style="margin-top:8px">Support contact and training videos connect here. For disputes, Noor helps clients and shows them how to handle them.</p>
     <div class="actions"><button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
   const lo=$("lockToOwner");if(lo){lo.onclick=()=>{lockNow();selectLockRole("owner");};return;}

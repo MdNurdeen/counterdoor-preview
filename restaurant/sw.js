@@ -3,7 +3,7 @@
    reload shows the lock screen instead of a browser error page.
    Only same-origin GETs are cached; orders still need a connection
    (the offline banner in the page says so). */
-const CACHE = "counterdoor-restaurant-v1-3-1";
+const CACHE = "counterdoor-restaurant-v1-3-2";
 const SHELL = ["./", "./index.html", "./counterdoor-engine.js",
   "./manifest.webmanifest", "./icon-192.png", "./icon-512.png",
   "./icon-maskable-512.png", "./icon.svg", "./favicon.ico",
