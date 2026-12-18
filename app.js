@@ -1480,7 +1480,7 @@ $("phoneInput").addEventListener("blur", () => {
 });
 let placingOrder = false;
 window.__resetPlacing = () => { placingOrder = false; };
-$("placeOrderButton").addEventListener("click", () => {
+$("placeOrderButton").addEventListener("click", async () => {
   if (placingOrder) return;
   if (cartTotals().count === 0) { setPlaceNote("Your cart is empty — add something from the menu first.", "warning"); return; }
   if (state.fulfilment === "delivery" && cartTotals().subtotal < RESTAURANT.minimumDeliveryCents) {
@@ -1549,8 +1549,23 @@ $("placeOrderButton").addEventListener("click", () => {
       scheduledFor: state.when === "scheduled" && scheduleDate() ? scheduleDate().toISOString() : null,
     });
     currentOrderId = placed.id;
+    if (CD.mode === "remote") {
+      /* Never claim success until the server accepted the order.
+         Sold out / paused / minimum / offline reject here in plain
+         words, cart stays intact, no fake tracking screen. */
+      setPlaceNote("Sending your order to the restaurant…");
+      try {
+        await CD.whenSynced(placed.id);
+        const real = CD.getOrder(placed.id);
+        if (real) currentOrderId = real.id;
+      } catch (e) {
+        placingOrder = false; state.orderPlaced = false;
+        setPlaceNote(CD.plainError(e && e.message || e) + " Your cart is saved — nothing was charged.", "error");
+        return;
+      }
+    }
     ["cardNumberInput","cardExpiryInput","cardCvcInput"].forEach((id) => { const el = $(id); if (el) el.value = ""; });
-    try { localStorage.setItem("counterdoor-current-order", placed.id); } catch (e) {}
+    try { localStorage.setItem("counterdoor-current-order", currentOrderId); } catch (e) {}
   }
   /* Fresh rating + message thread for every order. */
   selectedStars = 0; ratingSent = false; renderStars(0);
@@ -1561,7 +1576,7 @@ $("placeOrderButton").addEventListener("click", () => {
   $("messageThread").innerHTML = "";
   $("messageBox").hidden = true;
   $("trackingMeta").textContent =
-    `Order ${currentOrderId || ""} — test mode, no payment taken · ${state.fulfilment === "delivery" ? "Delivery" : "Pickup"} · sent to the restaurant app (same-browser preview sync)${schedNote}`;
+    `Order ${currentOrderId || ""} — test mode, no payment taken · ${state.fulfilment === "delivery" ? "Delivery" : "Pickup"} · ${CD && CD.mode === "remote" ? "sent to the restaurant" : "local demo mode — same-browser preview sync, not connected"}${schedNote}`;
   const schedBanner = $("trackingScheduled");
   if (schedBanner) {
     const when = state.when === "scheduled" ? scheduleDate() : null;
@@ -1595,7 +1610,9 @@ function syncTrackingFromEngine() {
   trackingStep = stepForStatus(o.status);
   renderTracking(trackingStep);
   const labels = { scheduled:"Scheduled — paid now (test), kitchen alerted at cooking time.", new:"Sent to the restaurant — waiting for them to accept.", preparing:"Accepted — being prepared.", ready: o.fulfilment === "pickup" ? "Ready for pickup." : "Ready — driver being assigned around ready time.", delivery:"Picked up — on the way.", delivered: o.fulfilment === "pickup" ? "Picked up. Enjoy!" : "Delivered, proof saved.", rejected:"The restaurant could not take this order — test refund issued in full.", cancelled:"Cancelled — test refund issued in full." };
-  $("trackingStatus").textContent = labels[o.status] || o.status;
+  $("trackingStatus").textContent = o.syncError
+    ? "Sync problem: " + o.syncError
+    : (labels[o.status] || o.status);
   const cancelBtn = $("cancelOrderButton");
   if (cancelBtn) {
     const cancellable = ["new","scheduled"].includes(o.status) &&
@@ -1610,12 +1627,19 @@ function syncTrackingFromEngine() {
 }
 if (CD) CD.subscribe(() => { applyEngineStock(); renderMenu(); syncTrackingFromEngine(); });
 const cancelBtnEl = $("cancelOrderButton");
-if (cancelBtnEl) cancelBtnEl.addEventListener("click", () => {
+if (cancelBtnEl) cancelBtnEl.addEventListener("click", async () => {
   if (!CD || !currentOrderId) return;
   const o = CD.getOrder(currentOrderId);
   CD.transition(currentOrderId, "cancelled", "Customer cancelled before acceptance", "customer");
   if (o) CD.refund(currentOrderId, o.totalCents, "Customer cancelled before acceptance — full test refund", "system");
   syncTrackingFromEngine();
+  if (CD.mode === "remote") {
+    try { await CD.whenSynced(currentOrderId); }
+    catch (e) { $("trackingStatus").textContent =
+      "Cancel did not reach the restaurant: " + CD.plainError(e && e.message || e) +
+      " Call the restaurant to be sure."; }
+    syncTrackingFromEngine();
+  }
 });
 $("simulateStepButton").addEventListener("click", () => {
   trackingStep = Math.min(trackingSteps().length - 1, trackingStep + 1);
@@ -1636,11 +1660,24 @@ $("starRow").addEventListener("keydown", (e) => {
   const btn = document.querySelector(`[data-star="${selectedStars}"]`);
   if (btn) btn.focus();
 });
-$("submitRatingButton").addEventListener("click", () => {
+$("submitRatingButton").addEventListener("click", async () => {
   if (!selectedStars) { $("ratingStatus").textContent = "Tap a star first, then send your rating."; $("ratingStatus").className = "muted small status-error"; return; }
   ratingSent = true;
   document.querySelectorAll("[data-star]").forEach((b) => { b.disabled = true; });
-  if (CD && currentOrderId) CD.rate(currentOrderId, selectedStars, $("ratingComment").value.trim());
+  if (CD && currentOrderId) {
+    CD.rate(currentOrderId, selectedStars, $("ratingComment").value.trim());
+    if (CD.mode === "remote") {
+      try { await CD.whenSynced(currentOrderId); }
+      catch (e) {
+        ratingSent = false;
+        document.querySelectorAll("[data-star]").forEach((b) => { b.disabled = false; });
+        $("submitRatingButton").disabled = false;
+        $("ratingStatus").textContent = "Rating did not send: " + CD.plainError(e && e.message || e);
+        $("ratingStatus").className = "muted small status-error";
+        return;
+      }
+    }
+  }
   $("ratingStatus").textContent = "Thanks for rating — sent to the restaurant.";
   $("ratingStatus").className = "muted small status-success";
   $("submitRatingButton").disabled = true;
@@ -1658,7 +1695,7 @@ function openMessageBox(target) {
 }
 $("messageRestaurantButton").addEventListener("click", () => openMessageBox("restaurant"));
 $("messageDriverButton").addEventListener("click", () => openMessageBox("driver"));
-function sendMessage() {
+async function sendMessage() {
   const text = $("messageInput").value.trim();
   if (!text) { $("trackingStatus").textContent = "Type a message first."; return; }
   const li = document.createElement("li");
@@ -1667,7 +1704,18 @@ function sendMessage() {
   $("messageThread").appendChild(li);
   $("messageInput").value = "";
   syncFloatLabels();
-  if (CD && currentOrderId) CD.addMessage(currentOrderId, "customer", text);
+  if (CD && currentOrderId) {
+    CD.addMessage(currentOrderId, "customer", text);
+    if (CD.mode === "remote") {
+      $("trackingStatus").textContent = "Sending…";
+      try { await CD.whenSynced(currentOrderId); }
+      catch (e) {
+        $("trackingStatus").textContent =
+          "Message did not send: " + CD.plainError(e && e.message || e);
+        return;
+      }
+    }
+  }
   $("trackingStatus").textContent = `Sent to the ${messageTarget}.`;
   announce("Message sent.");
 }
