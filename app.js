@@ -761,7 +761,12 @@ function renderCart() {
      would jump later. */
   const taxReady = state.fulfilment === "pickup" || t.deliveryFeeKnown;
   $("sumTax").textContent = taxReady ? money(t.tax) : "At payment";
-  $("sumTotal").textContent = taxReady ? money(t.total) : money(t.subtotal + t.tip) + " + tax";
+  /* Once the server created the order, its total is the amount charged —
+     the summary must show exactly that, never a re-estimated figure. */
+  const lockedTotal = (typeof pendingPaymentOrderId !== "undefined" && pendingPaymentOrderId && pendingPaymentTotalCents)
+    ? pendingPaymentTotalCents : null;
+  $("sumTotal").textContent = lockedTotal != null ? money(lockedTotal)
+    : taxReady ? money(t.total) : money(t.subtotal + t.tip) + " + tax";
   if ($("stickyTotal")) $("stickyTotal").textContent = taxReady ? money(t.total) : money(t.subtotal + t.tip);
   const stickyLabel = document.querySelector(".checkout-sticky-total span");
   if (stickyLabel) stickyLabel.textContent = taxReady ? "Total" : "Before tax";
@@ -1598,6 +1603,7 @@ $("placeOrderButton").addEventListener("click", async () => {
     items: state.cart.map((l) => ({ itemId: l.itemId, name: l.name, qty: l.qty, priceCents: l.unitCents, opt: l.detail })),
     foodCents: t.subtotal, feeCents: t.deliveryFee, tipCents: t.tip, taxCents: t.tax, totalCents: t.total,
     scheduledFor: state.when === "scheduled" && scheduleDate() ? scheduleDate().toISOString() : null,
+    distanceKm: state.fulfilment === "delivery" ? state.deliveryDistanceKm : null,
     whatsappChallengeId: null,
     whatsappPollToken: null,
     whatsappConsent: false,
@@ -1971,12 +1977,10 @@ function updatePaymentLabels() {
   const setupNote = $("paymentSetupNote");
   if (setupNote) setupNote.textContent = !paymentConfigured()
     ? "Card payment isn't connected yet — the restaurant can't take online orders yet."
-    : paymentIsTest()
-      ? "Test payment mode — you pay after placing the order with a Stripe test card. No real money is charged."
-      : "You pay after placing the order — card, Apple Pay, or Google Pay.";
+    : "You pay after placing the order — card, Apple Pay, or Google Pay.";
   const stripeNote = $("paymentStripeNote");
   if (stripeNote) stripeNote.textContent = paymentIsTest()
-    ? "Test mode: pay by card, Apple Pay, or Google Pay with Stripe test details — no real charge. Card details never touch our servers."
+    ? "Card, Apple Pay, or Google Pay. Card details never touch our servers — payment is handled by Stripe."
     : "Pay by card, Apple Pay, or Google Pay. Payment is handled by Stripe — card details never touch our servers.";
 }
 function loadStripe() {
