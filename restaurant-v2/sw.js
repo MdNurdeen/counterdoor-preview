@@ -1,4 +1,4 @@
-const CACHE="counterdoor-restaurant-v2-0-0";
+const CACHE="counterdoor-restaurant-v2-0-1";
 const SHELL=["./","index.html","counterdoor-engine.js","manifest.webmanifest",
   "icon-192.png","icon-512.png","icon-maskable-512.png","icon.svg",
   "favicon.ico","favicon-16.png","favicon-32.png","apple-touch-icon.png"];

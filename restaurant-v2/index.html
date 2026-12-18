@@ -108,7 +108,7 @@ footer{padding:22px 18px 34px;text-align:center;color:var(--ink3);font-size:12.5
 <script src="counterdoor-engine.js"></script>
 <script>
 "use strict";
-const VERSION="v2.0.0";
+const VERSION="v2.0.1";
 const CD=window.CounterDoorEngine;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -162,6 +162,7 @@ function route(){
   }
   else if(!S.role){S.screen="lock";}
   else{S.screen="app";}
+  if(CD.setOrdersEnabled)CD.setOrdersEnabled(S.screen==="app");
   render();
 }
 function stateKey(){
@@ -171,7 +172,12 @@ function stateKey(){
 function captureForm(){
   const vals={};let focus=null;
   document.querySelectorAll("#root input,#root textarea,#root select").forEach(el=>{
-    if(el.id){vals[el.id]=el.type==="checkbox"?el.checked:el.value;
+    if(el.id){
+      /* Only preserve values the owner actually changed. Capturing an
+         untouched blank and restoring it after the shelf arrives
+         overwrote DB-prefilled identity fields (Noor, Dec 18). */
+      const untouched=el.type==="checkbox"?el.checked===el.defaultChecked:el.value===el.defaultValue;
+      if(!untouched)vals[el.id]=el.type==="checkbox"?el.checked:el.value;
       if(document.activeElement===el)focus=el.id;}});
   return{vals,focus};
 }

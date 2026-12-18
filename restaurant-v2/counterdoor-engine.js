@@ -34,6 +34,10 @@
   let ordersError = ""; // orders-read failure, isolated from membership/PIN setup
   let lastSyncAt = 0;
   let membership = null; // {role, restaurantId, email} after sign-in
+  /* Restaurant setup/lock screens do not need orders. The v2 app
+     enables order loading only after PIN entry opens the daily app,
+     so an orders-read problem can never block or scare setup. */
+  let ordersEnabled = !CONFIG.restaurantApp;
   let inflight = Promise.resolve();
   const pending = new Map(); // local order id -> remote promise (awaitable)
   const ROLE_RANK = { staff: 1, manager: 2, owner: 3 };
@@ -55,7 +59,7 @@
     if (/invite/i.test(m)) return m;
     /* Raw database errors never reach the owner (Noor, Dec 18:
        "permission denied for table orders" on the lock screen). */
-    if (/permission denied|row-level security|rls/i.test(m)) return "Your account is signed in, but the restaurant system would not share its orders yet. PIN setup still works — if this stays, the owner link needs checking.";
+    if (/permission denied|row-level security|rls/i.test(m)) return "Your account is signed in, but the restaurant system would not share your restaurant yet. Try again in a moment — if this stays, the owner link needs checking.";
     if (/jwt|token.*(expired|invalid)|session.*expired/i.test(m)) return "Your sign-in expired. Sign in again to reconnect this device.";
     if (/not set up|not configured|isn't connected|is not connected/i.test(m)) return m;
     if (/wrong pin|pin.*incorrect|incorrect.*pin/i.test(m)) return "That PIN is not right. Check it and try again.";
@@ -301,7 +305,7 @@
       shelf = await rpc("get_public_shelf", { p_slug: slug });
     }
     let remoteOrders = [];
-    if (getSession() && (!CONFIG.restaurantApp || (membership && membership.role))) {
+    if (ordersEnabled && getSession() && (!CONFIG.restaurantApp || (membership && membership.role))) {
       /* Orders-read failure is isolated: membership, PIN setup and
          the shelf still load; the owner sees plain words, never the
          raw database error. */
@@ -476,6 +480,13 @@
       return !!max && (ROLE_RANK[role] || 99) <= (ROLE_RANK[max] || 0);
     },
     membership() { return membership; },
+    setOrdersEnabled(enabled) {
+      const next = !!enabled;
+      if (ordersEnabled === next) return;
+      ordersEnabled = next;
+      if (!ordersEnabled) ordersError = "";
+      if (ordersEnabled) track(refresh()).catch(() => {});
+    },
     /* Await the remote write for one order (place/transition/message).
        Resolves when the server accepted it; rejects with plain words. */
     whenSynced(orderId) {
@@ -529,7 +540,7 @@
       return { user: data.user, memberRole: membership && membership.role || null };
     },
     signOut() {
-      setSession(null); membership = null; lastError = ""; ordersError = ""; lastSyncAt = 0;
+      setSession(null); membership = null; lastError = ""; ordersError = ""; lastSyncAt = 0; ordersEnabled = !CONFIG.restaurantApp;
       /* Restaurant identity/status/orders leave the device with the
          session. Server account and setup progress are untouched. */
       mutate((s) => clearRestaurantIdentity(s));
