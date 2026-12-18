@@ -1757,7 +1757,26 @@ function syncTrackingFromEngine() {
       `<li class="${m.from === "customer" ? "message-mine" : "message-theirs"}">${esc(m.text)}</li>`).join("");
   }
 }
-if (CD) CD.subscribe(() => { applyEngineShelf(); renderCategories(); renderMenu(); fillRestaurantInfo(); renderCart(); syncTrackingFromEngine(); updateOnlineBanner(); updateWhatsAppSenderNote(CD.getConfig().whatsapp && CD.getConfig().whatsapp.senderScope); });
+/* Engine notifications fire on genuine changes only, but guard here
+   too (Noor, Dec 18 glitch): if the shelf content signature is
+   unchanged, never rebuild the menu DOM — image nodes, scroll,
+   cart and filter state stay exactly as they are. Tracking and
+   the connection banner still update on every notification. */
+let lastShelfSignature = "";
+function shelfSignature() {
+  try { return JSON.stringify([RESTAURANT, MENU, CD ? CD.getConfig() : null]); }
+  catch (e) { return String(Date.now()); }
+}
+if (CD) CD.subscribe(() => {
+  applyEngineShelf();
+  const sig = shelfSignature();
+  if (sig !== lastShelfSignature) {
+    lastShelfSignature = sig;
+    renderCategories(); renderMenu(); fillRestaurantInfo(); renderCart();
+  }
+  syncTrackingFromEngine(); updateOnlineBanner();
+  updateWhatsAppSenderNote(CD.getConfig().whatsapp && CD.getConfig().whatsapp.senderScope);
+});
 const cancelBtnEl = $("cancelOrderButton");
 if (cancelBtnEl) cancelBtnEl.addEventListener("click", async () => {
   if (!CD || !currentOrderId) return;
@@ -2240,17 +2259,26 @@ function fillRestaurantInfo() {
   $("restaurantMeta").textContent = [RESTAURANT.cuisine, RESTAURANT.city].filter(Boolean).join(" · ");
   document.title = "Order — " + RESTAURANT.name;
   const hero = $("heroImage");
-  if (hero) { hero.hidden = !RESTAURANT.heroUrl; if (RESTAURANT.heroUrl) { hero.src = RESTAURANT.heroUrl; hero.alt = RESTAURANT.heroAlt || RESTAURANT.name; } }
+  if (hero) {
+    hero.hidden = !RESTAURANT.heroUrl;
+    /* Only touch src when it actually changes — resetting it on
+       every render reloads/flickers the hero image. */
+    if (RESTAURANT.heroUrl && hero.getAttribute("src") !== RESTAURANT.heroUrl) {
+      hero.src = RESTAURANT.heroUrl; hero.alt = RESTAURANT.heroAlt || RESTAURANT.name;
+    }
+  }
   const logo = $("brandLogo");
   if (logo) {
     /* A broken logo URL must never show a broken-image icon beside the
-       name: hide until it actually loads, hide again on any error. */
+       name: hide until it actually loads, hide again on any error.
+       A URL that already failed is never retried on re-render —
+       that re-requested the broken logo on every poll. */
     logo.onload = () => { logo.hidden = false; };
-    logo.onerror = () => { logo.hidden = true; logo.removeAttribute("src"); };
-    if (RESTAURANT.logoUrl) {
+    logo.onerror = () => { logo.hidden = true; logo.dataset.failedSrc = logo.getAttribute("src") || ""; logo.removeAttribute("src"); };
+    if (RESTAURANT.logoUrl && logo.dataset.failedSrc !== RESTAURANT.logoUrl) {
       if (logo.getAttribute("src") !== RESTAURANT.logoUrl) { logo.hidden = true; logo.src = RESTAURANT.logoUrl; }
       else if (logo.complete && logo.naturalWidth > 0) logo.hidden = false;
-    } else { logo.hidden = true; logo.removeAttribute("src"); }
+    } else { logo.hidden = true; if (!RESTAURANT.logoUrl) logo.removeAttribute("src"); }
   }
   if (RESTAURANT.colourTheme && RESTAURANT.colourTheme.primary)
     document.documentElement.style.setProperty("--green", RESTAURANT.colourTheme.primary);
@@ -2277,6 +2305,7 @@ function fillRestaurantInfo() {
 /* ---------- init ---------- */
 function init() {
   applyEngineShelf();
+  lastShelfSignature = shelfSignature();
   fillRestaurantInfo();
   restoreCart();
   renderCategories();

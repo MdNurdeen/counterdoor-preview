@@ -948,3 +948,29 @@ fieldset.panel legend + .field{margin-top:20px}
 /* Float label of the first field must clear the panel heading. */
 fieldset.panel legend + .field:first-of-type{margin-top:20px}
 .panel .field:first-of-type{margin-top:18px}
+
+/* ===== v1.18.4 (Noor, Dec 18): stable page + uniform deal cards =====
+   Deal cards in the row are all the same height regardless of
+   photo source/fallback or how much label/meta/tag text the owner
+   filled in: the row stretches every card to the tallest, the
+   photo area is fixed, and price + Add sit on the same bottom
+   line on every card. (Family Feast — hero-fallback photo, no
+   offer label/meta/tags — measured 33px shorter than its
+   neighbours with price/Add floating higher.) */
+.deals-row{align-items:stretch}
+.deals-row .deal-card{display:grid;grid-template-rows:auto 1fr}
+.deal-card .item-photo{height:140px;flex:none}
+.deal-card .item-body{display:flex;flex-direction:column}
+.deal-card .item-price{margin-top:auto}
+/* Add and its stepper share one width (the photo column), so the
+   control does not jump sideways when a dish is added. */
+.add-button{min-width:112px}
+.row-stepper{width:112px;justify-content:space-between}
+@media (max-width:380px){
+  .add-button{min-width:104px}
+  .row-stepper{width:104px}
+}
+/* Sticky header/tab bars: fully opaque ground so menu text and
+   prices scrolling underneath never ghost through. */
+.site-header{background:var(--paper)}
+.category-nav{background:var(--paper)}
