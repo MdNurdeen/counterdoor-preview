@@ -237,7 +237,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
 </style>
 </head>
 <body>
-<div class="ribbon">PREVIEW — restaurant app <span>· sample data only, no backend, nothing real is sent or charged</span></div>
+<div class="ribbon" id="modeRibbon">PREVIEW — restaurant app <span>· sample data only, nothing real is charged</span></div>
 <button class="banner banner-alert" id="alertBanner" type="button"></button>
 <div class="banner banner-offline" id="offlineBanner" role="alert"></div>
 <button class="banner banner-printer" id="printerBanner" type="button"></button>
@@ -251,6 +251,8 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
       <span class="sample-tag">Sample restaurant</span>
       <p class="muted small" id="lockStatus"></p>
     </div>
+    <div id="demoBanner" hidden></div>
+    <div class="card" id="memberCard" style="margin-top:24px;padding:20px" hidden></div>
     <div class="card" style="margin-top:24px;padding:20px">
       <div class="tabs" role="tablist" aria-label="Login type" id="lockTabs"></div>
       <p class="mode-line" id="modeLine"></p>
@@ -270,7 +272,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
         <button class="chip-btn" id="resetSampleLock" type="button">Reset to sample data</button>
       </div>
     </div>
-    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app — design preview</div><div class="version">v0.4.0</div></footer>
+    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app — design preview</div><div class="version">v0.5.0</div></footer>
   </div>
 </section>
 
@@ -286,7 +288,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
     </div>
   </div></header>
   <main class="wrap" id="main"></main>
-  <footer><div>CounterDoor restaurant app — sample preview, no backend</div><div class="version">v0.4.0</div></footer>
+  <footer><div>CounterDoor restaurant app — sample preview, no backend</div><div class="version">v0.5.0</div></footer>
   <nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in" id="bottomNav"></div></nav>
 </div>
 
@@ -427,7 +429,7 @@ function syncFromEngine(announce){
   }
   engineOrders.forEach(o=>{if(o.status!=="new")seenNewOrders.add(o.id);});
 }
-if(CD){syncFromEngine(false);CD.subscribe(()=>{syncFromEngine(true);if(S.role)render();else renderBanners();});}
+if(CD){syncFromEngine(false);CD.subscribe(()=>{syncFromEngine(true);if(S.role)render();else{renderBanners();renderMemberCard();}});}
 
 /* ============ banners / failure states ============ */
 function renderBanners(){
@@ -451,9 +453,85 @@ const ROLE_INFO={
   manager:{mode:"<strong>Manager PIN</strong> — staff screens plus refunds and daily summary",forgot:"Ask the owner to reset your manager PIN. Codes are reset, never shown."},
   owner:{mode:"<strong>Owner PIN</strong> — everything: menu, prices, Money, bank and settings",forgot:"Owner recovery is a text code sent to the owner phone on file."},
 };
+/* ===== member sign-in (remote) / local demo mode =====
+   Remote: email+password session authorizes server writes; PIN tabs
+   stay the device gate and are capped by membership role.
+   Local demo: same-browser only, demo PINs, never claims connected. */
+function cdStatus(){return CD?CD.status():{mode:"local-demo",signedIn:false,label:"Local demo mode"};}
+function syncLine(){
+  const st=cdStatus();
+  const when=st.lastSyncAt?new Date(st.lastSyncAt).toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit",second:"2-digit"}):"not yet";
+  if(st.mode!=="remote")return "Local demo mode — same browser only, NOT connected to the database.";
+  if(st.lastError)return "Connection problem: "+st.lastError+" (last good sync "+when+")";
+  return "Connected to CounterDoor database · last sync "+when+(st.signedIn?" · signed in as "+(st.email||"member")+" ("+(st.memberRole||"member")+")":" · not signed in");
+}
+function renderMemberCard(){
+  const st=cdStatus(),card=$("memberCard"),banner=$("demoBanner");
+  const ribbon=$("modeRibbon");
+  if(ribbon)ribbon.innerHTML=st.mode==="remote"
+    ? "PREVIEW — restaurant app <span>· connected to database, test payments only, nothing real is charged</span>"
+    : "LOCAL DEMO MODE — restaurant app <span>· same browser only, not connected, nothing real is sent or charged</span>";
+  if(st.mode!=="remote"){
+    banner.hidden=false;
+    banner.innerHTML=`<div class="note note-amber" style="margin-top:24px"><strong>Local demo mode.</strong> Orders sync only inside this browser. Nothing reaches the database or another device.
+      <div style="margin-top:10px"><button class="btn btn-secondary btn-small" id="exitDemoBtn" type="button">Exit demo mode — connect</button></div></div>`;
+    $("exitDemoBtn").onclick=()=>{CD.setDemoMode(false);location.reload();};
+    card.hidden=true;return;
+  }
+  banner.hidden=true;card.hidden=false;
+  if(st.signedIn){
+    card.innerHTML=`<h2 style="font-size:17px">Restaurant sign-in</h2>
+      <p class="muted small" style="margin-top:8px">Signed in as <strong>${esc(st.email||"member")}</strong> · membership role <strong>${esc(st.memberRole||"—")}</strong>. PIN tabs above your role stay locked.</p>
+      <p class="muted small" style="margin-top:6px">${esc(syncLine())}</p>
+      <div class="controls" style="margin-bottom:0"><button class="chip-btn" id="memberSignOut" type="button">Sign out of restaurant account</button></div>`;
+    $("memberSignOut").onclick=()=>{CD.signOut();buildLock();renderBanners();toast("Signed out. PIN alone cannot sync orders until you sign in again.");};
+    return;
+  }
+  card.innerHTML=`<h2 style="font-size:17px">Restaurant sign-in</h2>
+    <p class="muted small" style="margin-top:8px">Sign in once on this device with the restaurant account email and password. Then staff use the PIN tabs below. Your password is never stored on this device.</p>
+    <div class="field"><label for="memberEmail">Email</label><input id="memberEmail" type="email" autocomplete="username" inputmode="email" placeholder="owner@example.com"></div>
+    <div class="field"><label for="memberPassword">Password</label><input id="memberPassword" type="password" autocomplete="current-password" placeholder="Password"></div>
+    <div id="memberError" aria-live="polite"></div>
+    <button class="btn btn-primary btn-block" id="memberSignIn" type="button" style="margin-top:16px">Sign in</button>
+    <div style="text-align:center;margin-top:14px">
+      <button class="text-button" id="enterDemoBtn" type="button">Local demo mode instead (same browser only)</button>
+    </div>`;
+  $("enterDemoBtn").onclick=()=>{CD.setDemoMode(true);location.reload();};
+  const doSignIn=async()=>{
+    const email=$("memberEmail").value.trim(),pw=$("memberPassword").value;
+    const err=$("memberError"),btn=$("memberSignIn");
+    if(!email||!pw){err.innerHTML=`<div class="note note-error">Type the email and password first.</div>`;return;}
+    btn.disabled=true;btn.textContent="Signing in…";err.innerHTML="";
+    try{
+      await CD.signIn(email,pw);
+      if($("memberPassword"))$("memberPassword").value="";
+      syncFromEngine(false);buildLock();renderBanners();
+      toast("Signed in. Now pick your PIN tab below.");
+    }catch(e){
+      if($("memberPassword"))$("memberPassword").value="";
+      err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+      btn.disabled=false;btn.textContent="Sign in";
+    }
+  };
+  $("memberSignIn").onclick=doSignIn;
+  $("memberPassword").addEventListener("keydown",e=>{if(e.key==="Enter")doSignIn();});
+}
 function buildLock(){
-  $("lockTabs").innerHTML=["staff","manager","owner"].map(r=>`<button class="tab ${r===S.lockRole?"is-active":""}" role="tab" aria-selected="${r===S.lockRole}" data-role="${r}" type="button">${ROLE_LABEL[r]} login</button>`).join("");
-  document.querySelectorAll("#lockTabs .tab").forEach(t=>t.onclick=()=>selectLockRole(t.dataset.role));
+  renderMemberCard();
+  if(CD&&!CD.roleAllowed(S.lockRole))S.lockRole=CD.maxRole()||"staff";
+  $("lockTabs").innerHTML=["staff","manager","owner"].map(r=>{
+    const allowed=!CD||CD.roleAllowed(r);
+    return `<button class="tab ${r===S.lockRole?"is-active":""}" role="tab" aria-selected="${r===S.lockRole}" data-role="${r}" type="button" ${allowed?"":"disabled aria-disabled=\"true\" title=\"Locked by your membership role\""} style="${allowed?"":"opacity:.45"}">${ROLE_LABEL[r]} login</button>`;
+  }).join("");
+  document.querySelectorAll("#lockTabs .tab").forEach(t=>t.onclick=()=>{
+    if(CD&&!CD.roleAllowed(t.dataset.role)){
+      pinMsg("amber",cdStatus().signedIn
+        ? "Your membership role does not include "+ROLE_LABEL[t.dataset.role]+" mode."
+        : "Sign in with the restaurant account first — then the PIN tabs unlock.");
+      return;
+    }
+    selectLockRole(t.dataset.role);
+  });
   $("pad").innerHTML=["1","2","3","4","5","6","7","8","9","","0","back"].map(k=>{
     if(k==="")return `<span class="key key-blank"></span>`;
     if(k==="back")return `<button class="key" data-key="back" type="button" aria-label="Delete last digit"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5H9L2 12l7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6"/><path d="m12 9 6 6"/></svg></button>`;
@@ -493,6 +571,13 @@ function pressKey(k){
 }
 function checkPin(){
   const r=S.lockRole;
+  if(CD&&!CD.roleAllowed(r)){
+    S.entry="";renderDots();S.lockBusy=false;
+    pinMsg("amber",cdStatus().signedIn
+      ? "Your membership role does not include "+ROLE_LABEL[r]+" mode."
+      : "Sign in with the restaurant account first — then use the PIN.");
+    return;
+  }
   if(S.entry===DEMO_PINS[r]){unlock(r);return;}
   S.tries[r]++;renderDots("error");
   const d=$("dots");d.classList.remove("shake");void d.offsetWidth;d.classList.add("shake");
@@ -1177,7 +1262,10 @@ function viewSettings(){
     <p style="margin-top:10px"><span class="badge ${S.online?"green":"red"}">${S.online?"Online":"Internet down"}</span>
     <span class="badge ${S.printer?"green":"amber"}">Printer ${S.printer?"ready":"not connected"}</span>
     <span class="badge">${paused?"Orders paused":"Open · till "+esc(S.todayClose)}</span></p>
+    <p class="muted small" id="syncStatusLine" style="margin-top:10px">${esc(syncLine())}</p>
     <div class="controls" style="margin-bottom:0">
+      ${cdStatus().mode==="remote"&&cdStatus().signedIn?`<button class="chip-btn" id="settingsSignOut" type="button">Sign out of restaurant account</button>`:""}
+      ${cdStatus().mode!=="remote"?`<button class="chip-btn" id="settingsExitDemo" type="button">Exit local demo mode — connect</button>`:""}
       <button class="chip-btn" id="reconnectPrinter" type="button">Reconnect printer</button>
       <button class="chip-btn" id="testPrint" type="button">Test print</button>
       <button class="chip-btn" id="toggleOnline" type="button">${S.online?"Simulate internet down":"Reconnect internet"}</button>
@@ -1248,6 +1336,8 @@ function viewSettings(){
 }
 function feeExampleText(){return `Example: 4 km = ${money(feeForKm(4))} · 6 km = ${money(feeForKm(6))}. Exact fee shows in the customer total before payment.`;}
 function bindSettings(){
+  const so=$("settingsSignOut");if(so)so.onclick=()=>{CD.signOut();lockNow();buildLock();toast("Signed out of the restaurant account.");};
+  const ed=$("settingsExitDemo");if(ed)ed.onclick=()=>{CD.setDemoMode(false);location.reload();};
   $("reconnectPrinter").onclick=()=>{S.printer=true;render();toast("Printer reconnected (preview).");};
   $("testPrint").onclick=()=>toast(S.printer?"Test ticket printed (preview).":"Printer not connected — reconnect first. Accepting orders is never blocked.");
   $("toggleOnline").onclick=()=>{S.online=!S.online;render();toast(S.online?"Back online — queued updates synced (preview).":"Internet down: customer ordering paused politely, accepted orders stay visible.");};
@@ -1267,7 +1357,7 @@ function bindSettings(){
     seq++;S.orders.unshift({id:"TEST"+seq,status:"test",type:"pickup",customer:"Training",phone:"—",items:[{name:"Butter Chicken",qty:1,price:18.99}],food:18.99,fee:0,tip:0,placed:"just now",driver:"",forwarded:false,messages:[],allergy:""});
     S.screen="orders";S.orderTab="live";render();toast("TEST order in Live — never prints, forwards, or touches Money/History.");
   };
-  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v0.4.0 preview · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
+  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v0.5.0 preview · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
     <p class="muted" style="margin-top:8px">Support contact and training videos connect here. For disputes, Noor helps clients and shows them how to handle them.</p>
     <div class="actions"><button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
   const lo=$("lockToOwner");if(lo){lo.onclick=()=>{lockNow();selectLockRole("owner");};return;}
