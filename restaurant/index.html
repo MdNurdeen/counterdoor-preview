@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Punjabi Kitchen — Restaurant app (sample preview)</title>
+<title>Punjabi Kitchen — Restaurant app</title>
 <style>
-/* All tokens from design-bible.md (preview v3). No invented colours. */
+/* All tokens from design-bible.md. No invented colours. */
 :root{
   --paper:#fafaf9;--surface:#fff;--ink:#1c1917;--ink-2:#57534e;--ink-3:#78716c;
   --line:#e7e5e4;--line-strong:#d6d3d1;--green:#166534;--green-deep:#14532d;--green-tint:#f0fdf4;
@@ -36,7 +36,7 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.015em}p{margin:0}
 .topbar-in{min-height:56px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
 .brand-mark{width:34px;height:34px;flex:none;border-radius:10px;background:var(--green);color:#fff;display:grid;place-items:center}
 .brand-name{font-size:17px;font-weight:700;letter-spacing:-.015em}
-.sample-tag{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);background:var(--chip-bg);border-radius:6px;padding:2.5px 6px}
+.rest-tag{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);background:var(--chip-bg);border-radius:6px;padding:2.5px 6px}
 .mode-badge{display:inline-flex;align-items:center;font-size:12.5px;font-weight:700;border-radius:8px;padding:5px 10px}
 .mode-badge.staff{background:var(--chip-bg);color:var(--ink-2)}
 .mode-badge.manager{background:var(--amber-bg);color:var(--amber-ink)}
@@ -196,8 +196,8 @@ footer .version{font-weight:600;margin-top:2px}
 .key{min-height:68px;border:1px solid var(--line);border-radius:var(--r-btn);background:var(--surface);color:var(--ink);font-size:24px;font-weight:600;display:grid;place-items:center;box-shadow:var(--shadow-card);transition:transform .08s ease,background .15s ease}
 .key:active{transform:scale(.97);background:var(--green-tint)}
 .key-blank{border:0;background:transparent;box-shadow:none;pointer-events:none}
-.preview-tools{margin-top:16px;background:var(--info-bg);border-radius:var(--r-input);padding:12px 14px;color:var(--info-ink);font-size:13.5px}
-.preview-tools .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.note-tools{margin-top:16px;background:var(--info-bg);border-radius:var(--r-input);padding:12px 14px;color:var(--info-ink);font-size:13.5px}
+.note-tools .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 
 /* takeover + sheet */
 .takeover{position:fixed;inset:0;z-index:100;background:var(--paper);overflow-y:auto;display:none}
@@ -229,7 +229,7 @@ footer .version{font-weight:600;margin-top:2px}
 .swatch-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .swatch{width:52px;height:52px;border-radius:12px;border:2px solid var(--line);cursor:pointer}
 .swatch.is-active{border-color:var(--ink);box-shadow:0 0 0 3px var(--green-tint)}
-.mini-preview{border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden;background:var(--surface)}
+.mini-view{border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden;background:var(--surface)}
 .mini-head{padding:14px 16px;color:#fff;font-weight:750;font-size:18px}
 .mini-body{padding:14px 16px;display:grid;gap:10px}
 .mini-block{border:1px dashed var(--line-strong);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--ink-2);display:flex;justify-content:space-between;gap:8px;align-items:center}
@@ -237,7 +237,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
 </style>
 </head>
 <body>
-<div class="ribbon" id="modeRibbon">PREVIEW — restaurant app <span>· sample data only, nothing real is charged</span></div>
+<div class="ribbon" id="modeRibbon">Punjabi Kitchen — restaurant app</div>
 <button class="banner banner-alert" id="alertBanner" type="button"></button>
 <div class="banner banner-offline" id="offlineBanner" role="alert"></div>
 <button class="banner banner-printer" id="printerBanner" type="button"></button>
@@ -248,10 +248,9 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
     <div class="brand">
       <div class="brand-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></div>
       <h1>Punjabi Kitchen</h1>
-      <span class="sample-tag">Sample restaurant</span>
       <p class="muted small" id="lockStatus"></p>
     </div>
-    <div id="demoBanner" hidden></div>
+    <div class="card" id="pinSetupCard" style="margin-top:24px;padding:20px" hidden></div>
     <div class="card" id="memberCard" style="margin-top:24px;padding:20px" hidden></div>
     <div class="card" style="margin-top:24px;padding:20px">
       <div class="tabs" role="tablist" aria-label="Login type" id="lockTabs"></div>
@@ -262,17 +261,10 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
       <div style="text-align:center;margin-top:16px">
         <button class="text-button" id="forgotBtn" type="button">Forgot code?</button>
         <p class="muted small" id="forgotHint" style="min-height:20px"></p>
+        <div id="recoveryCard" style="text-align:left"></div>
       </div>
     </div>
-    <div class="preview-tools">
-      <strong>Preview only.</strong> Demo PINs — Staff <strong>123456</strong> · Manager <strong>234567</strong> · Owner <strong>345678</strong>.
-      <div class="row">
-        <button class="chip-btn" id="simAlertLock" type="button">Simulate new-order alert</button>
-        <button class="chip-btn" id="openSetupLock" type="button">Setup wizard (Owner PIN)</button>
-        <button class="chip-btn" id="resetSampleLock" type="button">Reset to sample data</button>
-      </div>
-    </div>
-    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app — design preview</div><div class="version">v0.5.0</div></footer>
+    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app</div><div class="version">v1.2.1</div></footer>
   </div>
 </section>
 
@@ -280,7 +272,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
 <div id="app" hidden>
   <header class="topbar"><div class="wrap topbar-in">
     <div class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></div>
-    <span class="brand-name">Punjabi Kitchen</span><span class="sample-tag">Sample</span>
+    <span class="brand-name">Punjabi Kitchen</span>
     <span class="open-badge" id="openBadge"></span>
     <div class="top-actions">
       <span class="mode-badge staff" id="modeBadge">Staff mode</span>
@@ -288,7 +280,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
     </div>
   </div></header>
   <main class="wrap" id="main"></main>
-  <footer><div>CounterDoor restaurant app — sample preview, no backend</div><div class="version">v0.5.0</div></footer>
+  <footer><div>CounterDoor restaurant app</div><div class="version">v1.2.1</div></footer>
   <nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in" id="bottomNav"></div></nav>
 </div>
 
@@ -300,50 +292,45 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
 <script src="counterdoor-engine.js"></script>
 <script>
 "use strict";
-/* ============ sample state (labelled sample; real data comes from setup/database) ============ */
+/* ============ restaurant state (orders come from the database) ============ */
 const $=id=>document.getElementById(id);
 const money=n=>"$"+n.toFixed(2);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const DEMO_PINS={staff:"123456",manager:"234567",owner:"345678"};
 const ROLE_LABEL={staff:"Staff",manager:"Manager",owner:"Owner"};
 let seq=240;
 const S={
   role:null, lockRole:"staff", entry:"", tries:{staff:0,manager:0,owner:0},
-  cooldownUntil:{manager:0,owner:0}, cooldownTimer:null, lockBusy:false,
+  cooldownUntil:{staff:0,manager:0,owner:0}, cooldownTimer:null, lockBusy:false,
+  pinStatus:null, pinStatusError:"", pinCodeVersion:null, textNote:"",
+  whatsappStatus:null, whatsappStatusError:"", whatsappLoading:false,
   screen:"orders", orderTab:"live", historyFilter:"all", historySearch:"",
-  prep:25, pausedUntil:0, autoSend:true, deliveryConnected:true, online:true, printer:true,
-  volume:80, largeText:false, pickupTip:false, feeBase:5, feeBaseKm:3, feePerKm:1, minimum:15, taxRate:15,
-  todayClose:"10:00 PM", managers:[{name:"Harpreet (manager)",pin:"set by owner"}],
+  prep:25, pausedUntil:0, autoSend:true, deliveryConnected:true,
+  online:navigator.onLine, printer:false, printerBanner:false,
+  volume:80, largeText:false, pickupTip:false, feeBase:5, feeBaseKm:3, feePerKm:1, minimum:20, taxRate:15,
+  todayClose:"10:00 PM",
   setupStep:0, setupDone:{}, moneyRange:"today", menuSearch:"",
-  pageBlocks:["Header / hero","Delivery–pickup choice","Deals","Curries","Breads","Vegetarian","Drinks"],
+  pageBlocks:["Header / hero","Delivery–pickup choice","Deals","Recommended","Mains","Breads and Rice","Drinks and Extras"],
   pageColour:"#166534", pageLayout:"Signature", pageToggles:{strip:true,pairs:true,chips:true,chef:false,countdown:false},
-  orders:[
-    {id:"QFC238",status:"preparing",type:"delivery",customer:"Simran K.",phone:"902-555-0142",address:"12 Quinpool Rd, Unit 4",notes:"Buzzer 204. Leave at door.",items:[{name:"Butter Chicken",qty:1,price:18.99,opt:"Medium spice"},{name:"Garlic Naan",qty:2,price:4.49}],food:28.0,fee:6,tip:4.20,placed:"6:41 PM",readyIn:9,driver:"No driver yet — assigning around ready time",forwarded:true,messages:[{from:"customer",text:"Please make it medium, not hot."}],allergy:""},
-    {id:"QFC237",status:"preparing",type:"pickup",customer:"Daniel M.",phone:"902-555-0117",items:[{name:"Chicken Biryani",qty:1,price:17.99,opt:"Raita on side"},{name:"Mango Lassi",qty:1,price:5.99}],food:23.98,fee:0,tip:0,placed:"6:44 PM",readyIn:14,driver:"",forwarded:false,messages:[],allergy:"Peanut allergy — no garnish"},
-    {id:"QFC236",status:"ready",type:"pickup",customer:"Aisha R.",phone:"902-555-0190",items:[{name:"Palak Paneer",qty:1,price:16.99},{name:"Plain Naan",qty:2,price:3.99}],food:24.97,fee:0,tip:0,placed:"6:22 PM",readyWait:6,driver:"",forwarded:false,messages:[],allergy:""},
-    {id:"QFC235",status:"ready",type:"delivery",customer:"Marc T.",phone:"902-555-0123",address:"88 Spring Garden Rd",notes:"",items:[{name:"Family Feast (serves 4)",qty:1,price:64.99,opt:"2 butter chicken, 1 dal, 4 naan"}],food:64.99,fee:5,tip:9.75,placed:"6:18 PM",readyWait:12,driver:"Assigned — Gurpreet S., arriving in 4 min",forwarded:true,messages:[],allergy:""},
-    {id:"QFC234",status:"delivery",type:"delivery",customer:"Emily W.",phone:"902-555-0161",address:"301 Larry Uteck Blvd",notes:"Ring twice",items:[{name:"Chicken Tikka Masala",qty:2,price:18.49},{name:"Basmati Rice",qty:2,price:4.99}],food:46.96,fee:7,tip:7.04,placed:"6:05 PM",driver:"Gurpreet S. — picked up, on the way, ETA 8 min",forwarded:true,messages:[{from:"driver",text:"On my way, about 8 minutes."}],allergy:""},
-    {id:"QFC233",status:"scheduled",type:"delivery",customer:"Noah P.",phone:"902-555-0108",address:"45 Alderney Dr, Dartmouth",notes:"",items:[{name:"Lamb Curry",qty:1,price:19.99},{name:"Garlic Naan",qty:2,price:4.49}],food:28.97,fee:8,tip:4.35,placed:"5:50 PM",scheduledFor:"Tomorrow 12:30 PM",driver:"",forwarded:false,messages:[],allergy:""},
-    {id:"QFC232",status:"delivered",type:"delivery",customer:"Priya S.",phone:"902-555-0175",address:"9 Fenwick St",notes:"",items:[{name:"Butter Chicken",qty:1,price:18.99},{name:"Basmati Rice",qty:1,price:4.99}],food:23.98,fee:5,tip:3.60,placed:"5:31 PM",driver:"Gurpreet S. — delivered 6:02 PM, proof photo saved",forwarded:true,messages:[],allergy:"",rating:5},
-    {id:"QFC231",status:"delivered",type:"pickup",customer:"Jordan L.",phone:"902-555-0139",items:[{name:"Veg Biryani",qty:1,price:15.99}],food:15.99,fee:0,tip:0,placed:"5:12 PM",driver:"",forwarded:false,messages:[{from:"customer",text:"Food was great, thank you!"}],allergy:"",rating:5,refund:{amount:3.99,by:"Harpreet (manager)",reason:"Missing naan — item refunded"}},
-    {id:"QFC230",status:"delivered",type:"delivery",customer:"Chris D.",phone:"902-555-0154",address:"1200 Barrington St",notes:"",items:[{name:"Chicken Biryani",qty:2,price:17.99}],food:35.98,fee:5,tip:2.00,placed:"Yesterday 7:40 PM",driver:"Delivered Yesterday 8:15 PM, proof photo saved",forwarded:true,messages:[{from:"customer",text:"Arrived cold."}],allergy:"",rating:2,complaint:"Arrived cold",dispute:{amount:35.98,deadline:"Dec 24",status:"Evidence ready to submit"}},
-  ],
+  orders:[],
   menu:[
-    {group:"Deals",cid:"family",name:"Family Feast (serves 4)",desc:"2 curries, dal, 4 naan, rice · $16.25/person",price:64.99,stock:true,deal:true,initials:"FF"},
-    {group:"Deals",name:"Buy 1 Get 1 Biryani",desc:"Weekdays till 4 PM",price:17.99,stock:true,deal:true,initials:"B1"},
-    {group:"Curries",cid:"butter-chicken",name:"Butter Chicken",desc:"Tomato-butter, mild to hot",price:18.99,stock:true,initials:"BC",tags:"Halal option"},
-    {group:"Curries",cid:"tikka",name:"Chicken Tikka Masala",desc:"Charred tikka, spiced tomato",price:18.49,stock:true,initials:"TM"},
-    {group:"Curries",cid:"lamb",name:"Lamb Curry",desc:"Slow-cooked, house garam masala",price:19.99,stock:false,initials:"LC",overnight:true},
-    {group:"Curries",cid:"palak",name:"Palak Paneer",desc:"Spinach, paneer, ginger",price:16.99,stock:true,initials:"PP",tags:"Vegetarian"},
-    {group:"Breads",cid:"garlic-naan",name:"Garlic Naan",desc:"Tandoor, garlic butter",price:4.49,stock:true,initials:"GN"},
-    {group:"Breads",cid:"plain-naan",name:"Plain Naan",desc:"Tandoor flatbread",price:3.99,stock:true,initials:"PN"},
-    {group:"Vegetarian",name:"Veg Biryani",desc:"Seasonal vegetables, raita",price:15.99,stock:false,initials:"VB",tags:"Vegetarian",overnight:true},
-    {group:"Vegetarian",name:"Dal Tadka",desc:"Yellow dal, ghee tadka",price:14.99,stock:true,initials:"DT",tags:"Vegetarian"},
-    {group:"Drinks",cid:"mango-lassi",name:"Mango Lassi",desc:"Yogurt, mango",price:5.99,stock:true,initials:"ML"},
-    {group:"Drinks",cid:"pop",name:"Pop (355 ml)",desc:"Coke, Sprite, Canada Dry",price:2.49,stock:true,initials:"PO"},
+    {group:"Deals",cid:"family",name:"Family Dinner for Four",desc:"Butter chicken, chana masala, four naan, basmati rice, and four drinks.",price:54.99,stock:true,deal:true,initials:"FD"},
+    {group:"Deals",cid:"lunch",name:"Lunch Special",desc:"Any curry, rice, and naan. Weekdays until 3 p.m.",price:12.99,stock:true,deal:true,initials:"LS"},
+    {group:"Recommended",cid:"butter-chicken",name:"Butter Chicken",desc:"Tandoor-roasted chicken simmered in tomato and butter sauce.",price:18.99,stock:true,initials:"BC"},
+    {group:"Recommended",cid:"garlic-naan",name:"Garlic Naan",desc:"Fresh from the tandoor, brushed with garlic butter.",price:4.49,stock:true,initials:"GN",tags:"Vegetarian"},
+    {group:"Recommended",cid:"biryani",name:"Chicken Biryani",desc:"Layered basmati rice, saffron, crispy onions, raita on the side.",price:17.49,stock:true,initials:"CB"},
+    {group:"Mains",cid:"tikka",name:"Chicken Tikka Masala",desc:"Charred chicken in a spiced tomato-cream sauce.",price:18.49,stock:true,initials:"TM"},
+    {group:"Mains",cid:"palak",name:"Palak Paneer",desc:"Spinach curry with house-made paneer. Vegetarian.",price:16.49,stock:true,initials:"PP",tags:"Vegetarian"},
+    {group:"Mains",cid:"chana",name:"Chana Masala",desc:"Chickpeas in a tangy tomato and onion masala. Vegan.",price:15.49,stock:true,initials:"CM",tags:"Vegan"},
+    {group:"Mains",cid:"lamb",name:"Lamb Rogan Josh",desc:"Slow-cooked lamb in a rich Kashmiri chilli sauce.",price:21.49,stock:false,initials:"LR",overnight:true},
+    {group:"Breads and Rice",cid:"plain-naan",name:"Plain Naan",desc:"Soft tandoor flatbread.",price:3.49,stock:true,initials:"PN",tags:"Vegan"},
+    {group:"Breads and Rice",cid:"rice",name:"Basmati Rice",desc:"Steamed long-grain basmati.",price:4.49,stock:true,initials:"BR",tags:"Vegan"},
+    {group:"Breads and Rice",cid:"raita",name:"Raita",desc:"Cooling yogurt with cucumber and mint.",price:2.99,stock:true,initials:"RA",tags:"Vegetarian"},
+    {group:"Drinks and Extras",cid:"mango-lassi",name:"Mango Lassi",desc:"Mango and yogurt, lightly sweetened.",price:5.49,stock:true,initials:"ML",tags:"Vegetarian"},
+    {group:"Drinks and Extras",cid:"pop",name:"Canned Pop",desc:"Coke, Diet Coke, Sprite, or ginger ale.",price:1.99,stock:true,initials:"CP"},
+    {group:"Drinks and Extras",cid:"papad",name:"Papadum (2)",desc:"Crisp lentil wafers with tamarind chutney.",price:3.49,stock:true,initials:"PA",tags:"Vegan"},
   ],
 };
-const STATUS_LABEL={new:"New order",preparing:"Being Prepared",ready:"Ready",delivery:"Being Delivered",scheduled:"Upcoming",delivered:"Delivered",rejected:"Rejected",cancelled:"Cancelled",noshow:"No-show",test:"TEST order"};
+const STATUS_LABEL={awaiting_payment:"Awaiting payment",new:"New order",preparing:"Being Prepared",ready:"Ready",delivery:"Being Delivered",scheduled:"Upcoming",delivered:"Delivered",rejected:"Rejected",cancelled:"Cancelled",noshow:"No-show",expired:"Expired unpaid"};
 function orderTotals(o){const tax=(o.food+o.fee)*S.taxRate/100;return{tax,total:o.food+tax+o.fee+o.tip,cardFee:(o.food+tax+o.fee+o.tip)*0.029+0.30};}
 function toast(text,actionLabel,actionFn){
   $("toastText").textContent=text;const b=$("toastAction");
@@ -353,7 +340,7 @@ function toast(text,actionLabel,actionFn){
 }
 function hideToast(){$("toast").classList.remove("is-on");}
 $("toastClose").addEventListener("click",hideToast);
-function seam(what){toast(what+" — preview seam: connects when the backend/Stripe/SMS accounts are wired. Nothing was sent or charged.");}
+function notConnected(what){toast(what+" isn't connected yet. Nothing was sent or charged.");}
 function openSheet(html){$("sheetIn").innerHTML=html;$("sheet").classList.add("is-on");$("sheetBackdrop").classList.add("is-on");}
 function closeSheet(){$("sheet").classList.remove("is-on");$("sheetBackdrop").classList.remove("is-on");}
 $("sheetBackdrop").addEventListener("click",closeSheet);
@@ -365,37 +352,34 @@ function confirmSheet(title,body,confirmLabel,fn,danger){
 }
 
 
-/* ============ engine: single shared store (Supabase-swap-ready) ============
-   Every screen reads/writes S through render(); mutations call Store.save().
-   Swap path: replace Store.load/save with Supabase queries + realtime
-   subscriptions per table (see database/README.md mapping). No screen
-   talks to storage directly. */
+/* ============ device settings store ============
+   Orders live in the database (shared engine); this store only keeps
+   this device's settings and menu stock view between reloads. Role
+   never persists — reload returns to the lock screen. */
 const Store={
-  KEY:"counterdoor-restaurant-preview-v2",
-  PERSIST:["orders","menu","prep","pausedUntil","autoSend","deliveryConnected","volume","largeText","pickupTip","feeBase","feeBaseKm","feePerKm","minimum","taxRate","todayClose","managers","setupDone","pageBlocks","pageColour","pageLayout","pageToggles"],
+  KEY:"counterdoor-restaurant-v1",
+  PERSIST:["menu","prep","pausedUntil","autoSend","deliveryConnected","volume","largeText","pickupTip","feeBase","feeBaseKm","feePerKm","minimum","taxRate","todayClose","setupDone","pageBlocks","pageColour","pageLayout","pageToggles"],
   load(){
     try{const raw=localStorage.getItem(this.KEY);if(!raw)return false;
       const data=JSON.parse(raw);this.PERSIST.forEach(k=>{if(k in data)S[k]=data[k];});
-      seq=Math.max(seq,...S.orders.map(o=>parseInt(String(o.id).replace(/\D/g,""))||0));
       return true;}catch(e){return false;}
   },
   save(){
     try{const data={};this.PERSIST.forEach(k=>data[k]=S[k]);localStorage.setItem(this.KEY,JSON.stringify(data));}catch(e){}
   },
-  reset(){try{localStorage.removeItem(this.KEY);}catch(e){}if(window.CounterDoorEngine)window.CounterDoorEngine.reset();location.reload();}
+  clearDevice(){try{localStorage.removeItem(this.KEY);}catch(e){}if(window.CounterDoorEngine)window.CounterDoorEngine.clearCache();location.reload();}
 };
 const Engine={
   transition(order,status,note,patch){order.status=status;order.events=order.events||[];order.events.push({status,note:note||"",at:new Date().toISOString(),by:S.role||"system"});
     if(order.engine&&window.CounterDoorEngine)window.CounterDoorEngine.transition(order.id,status,note,S.role||"system",patch);
     Store.save();},
   setStock(item,on){item.stock=on;if(item.cid&&window.CounterDoorEngine)window.CounterDoorEngine.setStock(item.cid,on);Store.save();},
-  refund(order,amount,reason){order.refund={amount,by:S.role==="owner"?"Owner":"Harpreet (manager)",reason};
+  refund(order,amount,reason){order.refund={amount:(order.refund?order.refund.amount:0)+amount,by:ROLE_LABEL[S.role]||"Manager",reason};
     if(order.engine&&window.CounterDoorEngine)window.CounterDoorEngine.refund(order.id,Math.round(amount*100),reason,order.refund.by);
     Store.save();},
 };
 Store.load();
-/* ===== shared platform engine sync (customer <-> restaurant) =====
-   Preview seam: same-browser storage; Supabase realtime replaces CD. */
+/* ===== shared platform engine sync (customer <-> restaurant) ===== */
 const CD=window.CounterDoorEngine||null;
 const seenNewOrders=new Set();
 function mapEngineOrder(eo){
@@ -407,6 +391,7 @@ function mapEngineOrder(eo){
     scheduledFor:eo.scheduledFor?new Date(eo.scheduledFor).toLocaleString("en-CA",{weekday:"short",hour:"numeric",minute:"2-digit"}):"",
     readyIn:eo.prepMinutes||S.prep,readyWait:0,forwarded:!!eo.forwarded,driver:eo.driver||"",
     messages:(eo.messages||[]).map(m=>({from:m.from,text:m.text,read:m.from==="restaurant"})),
+    placedAt:eo.placedAt,totalCents:eo.totalCents,
     refund:eo.refund?{amount:eo.refund.amountCents/100,by:eo.refund.by,reason:eo.refund.reason}:undefined,
     rating:eo.rating||undefined,events:eo.events||[]};
 }
@@ -417,11 +402,9 @@ function syncFromEngine(announce){
   S.autoSend=st.config.autoSend!==false;
   S.pickupTip=!!st.config.pickupTipEnabled;
   if(st.config.prepMinutes)S.prep=st.config.prepMinutes;
-  const CID_BY_NAME={"Family Feast (serves 4)":"family","Butter Chicken":"butter-chicken","Chicken Tikka Masala":"tikka","Lamb Curry":"lamb","Palak Paneer":"palak","Garlic Naan":"garlic-naan","Plain Naan":"plain-naan","Mango Lassi":"mango-lassi","Pop (355 ml)":"pop"};
-  S.menu.forEach(i=>{i.cid=i.cid||CID_BY_NAME[i.name];if(i.cid&&i.cid in st.stock)i.stock=!!st.stock[i.cid];});
+  S.menu.forEach(i=>{if(i.cid&&i.cid in st.stock)i.stock=!!st.stock[i.cid];});
   const engineOrders=st.orders.map(mapEngineOrder);
-  const sample=S.orders.filter(o=>!o.engine&&!engineOrders.some(e=>e.id===o.id));
-  S.orders=[...engineOrders.reverse(),...sample];
+  S.orders=[...engineOrders.reverse()];
   seq=Math.max(seq,...S.orders.map(o=>parseInt(String(o.id).replace(/\D/g,""))||0));
   if(announce&&S.role){
     const fresh=engineOrders.find(o=>o.status==="new"&&!seenNewOrders.has(o.id));
@@ -429,7 +412,14 @@ function syncFromEngine(announce){
   }
   engineOrders.forEach(o=>{if(o.status!=="new")seenNewOrders.add(o.id);});
 }
-if(CD){syncFromEngine(false);CD.subscribe(()=>{syncFromEngine(true);if(S.role)render();else{renderBanners();renderMemberCard();}});}
+if(CD){try{syncFromEngine(false);}catch(e){}
+  CD.subscribe(()=>{try{syncFromEngine(true);checkPinVersion();
+    if(S.role){
+      const ae=document.activeElement;
+      const typing=ae&&$("main")&&$("main").contains(ae)&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName);
+      if(!(typing&&S.screen!=="orders"))render();
+    }else{renderBanners();maybeBuildLock();}
+  }catch(e){/* lock UI must survive a bad sync payload */}});}
 
 /* ============ banners / failure states ============ */
 function renderBanners(){
@@ -437,15 +427,18 @@ function renderBanners(){
   const pending=S.orders.find(o=>o.status==="new");
   if(pending&&!S.role){alert.className="banner banner-alert is-on";alert.innerHTML=`<span>New order waiting<small>Unlock to view it — no details on a locked screen</small></span><span class="go">Unlock</span>`;}
   else alert.className="banner banner-alert";
-  if(!S.online){off.className="banner banner-offline is-on";off.innerHTML=`<span>Internet down — new ordering is paused on the customer page.<small>Accepted orders stay visible. Mark Ready / Handed queue and sync on reconnect.</small></span>`;}
+  const connError=CD?CD.status().lastError:"";
+  S.online=navigator.onLine&&!connError;
+  if(!navigator.onLine){off.className="banner banner-offline is-on";off.innerHTML=`<span>Internet down — new ordering is paused on the customer page.<small>Accepted orders stay visible. New changes cannot sync until you are back online — check order status after reconnecting.</small></span>`;}
+  else if(connError){off.className="banner banner-offline is-on";off.innerHTML=`<span>Can't reach the restaurant system.<small>${esc(connError)} Tap Try again in Settings, or check the internet.</small></span>`;}
   else off.className="banner banner-offline";
-  if(!S.printer&&S.role){pr.className="banner banner-printer is-on";pr.innerHTML=`<span>Printer not connected<small>Accepting orders is never blocked. Tap to reconnect, then reprint from the order.</small></span><span class="go">Reconnect</span>`;}
+  if(S.printerBanner&&S.role){pr.className="banner banner-printer is-on";pr.innerHTML=`<span>Printer not connected<small>Accepting orders is never blocked. Reprint from the order once a printer is connected.</small></span><span class="go">Dismiss</span>`;}
   else pr.className="banner banner-printer";
-  const ls=$("lockStatus");if(ls)ls.innerHTML=`<span class="open-badge ${S.pausedUntil>Date.now()?"paused":""}"><span class="dot7"></span>${S.pausedUntil>Date.now()?"Paused":"Open · till "+esc(S.todayClose)}</span> &nbsp;${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"}`;
+  const ls=$("lockStatus");if(ls)ls.innerHTML=`<span class="open-badge ${S.pausedUntil>Date.now()?"paused":""}"><span class="dot7"></span>${S.pausedUntil>Date.now()?"Paused":"Open · till "+esc(S.todayClose)}</span> &nbsp;${S.online?"Online":"Connection problem"} · Printer ${S.printer?"ready":"not connected"}`;
   const ob=$("openBadge");if(ob){const paused=S.pausedUntil>Date.now();ob.className="open-badge"+(paused?" paused":"");ob.innerHTML=`<span class="dot7"></span>${paused?"Paused":"Open"} · prep ${S.prep} min`;}
 }
 $("alertBanner").addEventListener("click",()=>{document.querySelector("#lockScreen .card").scrollIntoView({behavior:"smooth",block:"center"});});
-$("printerBanner").addEventListener("click",()=>{S.printer=true;renderBanners();toast("Printer reconnected (preview). Reprint any ticket from its full order screen.");if(S.role)render();});
+$("printerBanner").addEventListener("click",()=>{S.printerBanner=false;renderBanners();});
 
 /* ============ lock screen ============ */
 const ROLE_INFO={
@@ -453,38 +446,132 @@ const ROLE_INFO={
   manager:{mode:"<strong>Manager PIN</strong> — staff screens plus refunds and daily summary",forgot:"Ask the owner to reset your manager PIN. Codes are reset, never shown."},
   owner:{mode:"<strong>Owner PIN</strong> — everything: menu, prices, Money, bank and settings",forgot:"Owner recovery is a text code sent to the owner phone on file."},
 };
-/* ===== member sign-in (remote) / local demo mode =====
-   Remote: email+password session authorizes server writes; PIN tabs
-   stay the device gate and are capped by membership role.
-   Local demo: same-browser only, demo PINs, never claims connected. */
-function cdStatus(){return CD?CD.status():{mode:"local-demo",signedIn:false,label:"Local demo mode"};}
+/* ===== member sign-in + server role PINs =====
+   Email+password session authorizes server writes; the PIN tab is
+   checked on the server (member_verify_pin) and capped by membership
+   role. No PIN is ever stored on this device. First run: the owner
+   sets Staff/Manager/Owner PINs here, then the pad unlocks. */
+function cdStatus(){return CD?CD.status():{mode:"remote",signedIn:false,label:"Connection problem",lastError:"Engine did not load"};}
 function syncLine(){
   const st=cdStatus();
   const when=st.lastSyncAt?new Date(st.lastSyncAt).toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit",second:"2-digit"}):"not yet";
-  if(st.mode!=="remote")return "Local demo mode — same browser only, NOT connected to the database.";
   if(st.lastError)return "Connection problem: "+st.lastError+" (last good sync "+when+")";
   return "Connected to CounterDoor database · last sync "+when+(st.signedIn?" · signed in as "+(st.email||"member")+" ("+(st.memberRole||"member")+")":" · not signed in");
 }
-function renderMemberCard(){
-  const st=cdStatus(),card=$("memberCard"),banner=$("demoBanner");
-  const ribbon=$("modeRibbon");
-  if(ribbon)ribbon.innerHTML=st.mode==="remote"
-    ? "PREVIEW — restaurant app <span>· connected to database, test payments only, nothing real is charged</span>"
-    : "LOCAL DEMO MODE — restaurant app <span>· same browser only, not connected, nothing real is sent or charged</span>";
-  if(st.mode!=="remote"){
-    banner.hidden=false;
-    banner.innerHTML=`<div class="note note-amber" style="margin-top:24px"><strong>Local demo mode.</strong> Orders sync only inside this browser. Nothing reaches the database or another device.
-      <div style="margin-top:10px"><button class="btn btn-secondary btn-small" id="exitDemoBtn" type="button">Exit demo mode — connect</button></div></div>`;
-    $("exitDemoBtn").onclick=()=>{CD.setDemoMode(false);location.reload();};
-    card.hidden=true;return;
+function trivialPin(pin){
+  if(!/^\d{6}$/.test(pin))return "PIN must be exactly 6 digits.";
+  if(/^(\d)\1{5}$/.test(pin))return "That PIN is too easy to guess — pick a less obvious one.";
+  const d=[...pin].map(Number);
+  const up=d.every((v,i)=>i===0||v===d[i-1]+1), down=d.every((v,i)=>i===0||v===d[i-1]-1);
+  if(up||down)return "That PIN is too easy to guess — pick a less obvious one.";
+  return "";
+}
+function pinMissing(){
+  if(!S.pinStatus)return null;
+  return ["staff","manager","owner"].filter(r=>!S.pinStatus[r+"_set"]);
+}
+function pinsReady(){const m=pinMissing();return !!m&&m.length===0;}
+async function refreshPinStatus(){
+  if(!CD||!cdStatus().signedIn){S.pinStatus=null;renderPinSetup();return null;}
+  try{
+    S.pinStatus=await CD.pinStatus();S.pinStatusError="";
+  }catch(e){
+    S.pinStatus=null;
+    S.pinStatusError=CD.plainError(e&&e.message||e);
   }
-  banner.hidden=true;card.hidden=false;
+  renderPinSetup();buildLock();
+  return S.pinStatus;
+}
+let pinVersionCheckAt=0;
+async function checkPinVersion(){
+  if(!S.role||!CD||!cdStatus().signedIn)return;
+  if(Date.now()-pinVersionCheckAt<5000)return;
+  pinVersionCheckAt=Date.now();
+  try{
+    const st=await CD.pinStatus();S.pinStatus=st;
+    if(S.pinCodeVersion!=null&&st.code_version!==S.pinCodeVersion){
+      lockNow();
+      pinMsg("amber","PINs were changed, so this device locked. Enter the new PIN.");
+    }
+  }catch(e){/* connection banner already shows the problem */}
+}
+function renderPinSetup(){
+  const card=$("pinSetupCard");if(!card)return;
+  const missingKey=(S.pinStatus&&cdStatus().signedIn)
+    ? ["staff","manager","owner"].filter(r=>!S.pinStatus[r+"_set"]).join(",")
+    : "";
+  /* Poll re-renders must never wipe PIN setup mid-typing or erase a
+     validation error: same missing set + form already shown = keep. */
+  if(card.dataset.missingKey===missingKey&&card.innerHTML)return;
+  card.dataset.missingKey=missingKey;
+  const st=cdStatus(),missing=pinMissing();
+  if(!st.signedIn||!missing||missing.length===0){card.hidden=true;card.innerHTML="";return;}
+  card.hidden=false;
+  if(st.memberRole!=="owner"){
+    card.innerHTML=`<h2 style="font-size:17px">Finish setup</h2>
+      <p class="muted small" style="margin-top:8px">The owner must finish setup first — PINs are not set yet. Ask the owner to sign in on this device and set the Staff, Manager and Owner PINs.</p>`;
+    return;
+  }
+  card.innerHTML=`<h2 style="font-size:17px">Set your PINs</h2>
+    <p class="muted small" style="margin-top:8px">First-run setup. Choose a different 6-digit PIN for each role and type it twice. PINs are checked on the server and never shown again — they can only be reset.</p>
+    ${missing.map(r=>`<div class="field"><label for="pinSet-${r}">${ROLE_LABEL[r]} PIN</label>
+      <input id="pinSet-${r}" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="6 digits"></div>
+      <div class="field"><label for="pinSet2-${r}">Type ${ROLE_LABEL[r]} PIN again</label>
+      <input id="pinSet2-${r}" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="6 digits again"></div>`).join("")}
+    <div id="pinSetupError" aria-live="polite"></div>
+    <button class="btn btn-primary btn-block" id="pinSetupSave" type="button" style="margin-top:16px">Save PINs</button>`;
+  $("pinSetupSave").onclick=async()=>{
+    const err=$("pinSetupError"),btn=$("pinSetupSave");
+    const chosen={};
+    for(const r of missing){
+      const a=$("pinSet-"+r).value.trim(),b=$("pinSet2-"+r).value.trim();
+      const bad=trivialPin(a);
+      if(bad){err.innerHTML=`<div class="note note-error">${ROLE_LABEL[r]}: ${esc(bad)}</div>`;return;}
+      if(a!==b){err.innerHTML=`<div class="note note-error">${ROLE_LABEL[r]} PINs do not match. Type the same PIN twice.</div>`;return;}
+      if(Object.values(chosen).includes(a)){err.innerHTML=`<div class="note note-error">Each role needs a different PIN.</div>`;return;}
+      chosen[r]=a;
+    }
+    btn.disabled=true;btn.textContent="Saving PINs…";err.innerHTML="";
+    try{
+      for(const r of missing)await CD.setPin(r,chosen[r]);
+      missing.forEach(r=>{$("pinSet-"+r).value="";$("pinSet2-"+r).value="";});
+      await refreshPinStatus();
+      pinMsg("ok","PINs are set. Pick your tab and enter your PIN.");
+      toast("PINs set. Now sign in with your PIN.");
+    }catch(e){
+      err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+      btn.disabled=false;btn.textContent="Save PINs";
+    }
+  };
+}
+let memberCardState="";
+function renderMemberCard(){
+  const st=cdStatus(),card=$("memberCard");
+  if(!card)return;
+  /* Poll/subscribe re-renders must never wipe a sign-in form the user
+     is typing in (cold-load/race bug: blank card, lost input). Only
+     re-render when the visible state actually changes. */
+  const stateKey=[st.signedIn,st.email,st.memberRole,st.lastError?1:0,
+    S.pinStatusError,pinsReady()].join("|");
+  if(stateKey===memberCardState&&card.innerHTML)return;
+  memberCardState=stateKey;
+  const ribbon=$("modeRibbon");
+  if(ribbon)ribbon.innerHTML=st.lastError
+    ? "Punjabi Kitchen — restaurant app <span>· connection problem</span>"
+    : st.signedIn
+      ? "Punjabi Kitchen — restaurant app <span>· connected</span>"
+      : "Punjabi Kitchen — restaurant app <span>· sign in to connect</span>";
+  card.hidden=false;
   if(st.signedIn){
     card.innerHTML=`<h2 style="font-size:17px">Restaurant sign-in</h2>
       <p class="muted small" style="margin-top:8px">Signed in as <strong>${esc(st.email||"member")}</strong> · membership role <strong>${esc(st.memberRole||"—")}</strong>. PIN tabs above your role stay locked.</p>
       <p class="muted small" style="margin-top:6px">${esc(syncLine())}</p>
+      ${S.pinStatusError?`<div class="note note-error" style="margin-top:10px">Could not check PIN setup: ${esc(S.pinStatusError)}</div>
+      <div class="controls"><button class="chip-btn" id="pinStatusRetry" type="button">Try again</button></div>`:""}
       <div class="controls" style="margin-bottom:0"><button class="chip-btn" id="memberSignOut" type="button">Sign out of restaurant account</button></div>`;
-    $("memberSignOut").onclick=()=>{CD.signOut();buildLock();renderBanners();toast("Signed out. PIN alone cannot sync orders until you sign in again.");};
+    $("memberSignOut").onclick=()=>{CD.signOut();S.pinStatus=null;S.pinCodeVersion=null;buildLock();renderBanners();toast("Signed out. PIN alone cannot sync orders until you sign in again.");};
+    const rt=$("pinStatusRetry");if(rt)rt.onclick=()=>refreshPinStatus();
+    renderPinSetup();
     return;
   }
   card.innerHTML=`<h2 style="font-size:17px">Restaurant sign-in</h2>
@@ -492,11 +579,7 @@ function renderMemberCard(){
     <div class="field"><label for="memberEmail">Email</label><input id="memberEmail" type="email" autocomplete="username" inputmode="email" placeholder="owner@example.com"></div>
     <div class="field"><label for="memberPassword">Password</label><input id="memberPassword" type="password" autocomplete="current-password" placeholder="Password"></div>
     <div id="memberError" aria-live="polite"></div>
-    <button class="btn btn-primary btn-block" id="memberSignIn" type="button" style="margin-top:16px">Sign in</button>
-    <div style="text-align:center;margin-top:14px">
-      <button class="text-button" id="enterDemoBtn" type="button">Local demo mode instead (same browser only)</button>
-    </div>`;
-  $("enterDemoBtn").onclick=()=>{CD.setDemoMode(true);location.reload();};
+    <button class="btn btn-primary btn-block" id="memberSignIn" type="button" style="margin-top:16px">Sign in</button>`;
   const doSignIn=async()=>{
     const email=$("memberEmail").value.trim(),pw=$("memberPassword").value;
     const err=$("memberError"),btn=$("memberSignIn");
@@ -505,8 +588,10 @@ function renderMemberCard(){
     try{
       await CD.signIn(email,pw);
       if($("memberPassword"))$("memberPassword").value="";
-      syncFromEngine(false);buildLock();renderBanners();
-      toast("Signed in. Now pick your PIN tab below.");
+      syncFromEngine(false);
+      await refreshPinStatus();
+      renderBanners();
+      toast(pinsReady()?"Signed in. Now pick your PIN tab below.":"Signed in. Finish PIN setup below.");
     }catch(e){
       if($("memberPassword"))$("memberPassword").value="";
       err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
@@ -515,19 +600,34 @@ function renderMemberCard(){
   };
   $("memberSignIn").onclick=doSignIn;
   $("memberPassword").addEventListener("keydown",e=>{if(e.key==="Enter")doSignIn();});
+  renderPinSetup();
+}
+let lastLockKey="";
+function lockStateKey(){
+  const st=cdStatus();
+  return [st.signedIn,st.memberRole,pinsReady(),S.pinStatusError].join("|");
+}
+/* Rebuild tabs/pad only when lock state changes (session/membership/
+   PIN setup arriving after cold load) — never mid-PIN-entry on a poll. */
+function maybeBuildLock(){
+  if(lockStateKey()!==lastLockKey)buildLock();
+  else renderMemberCard();
 }
 function buildLock(){
-  renderMemberCard();
+  lastLockKey=lockStateKey();
+  try{renderMemberCard();}catch(e){/* tabs + pad below still render */}
   if(CD&&!CD.roleAllowed(S.lockRole))S.lockRole=CD.maxRole()||"staff";
   $("lockTabs").innerHTML=["staff","manager","owner"].map(r=>{
-    const allowed=!CD||CD.roleAllowed(r);
+    const allowed=!!CD&&CD.roleAllowed(r)&&pinsReady();
     return `<button class="tab ${r===S.lockRole?"is-active":""}" role="tab" aria-selected="${r===S.lockRole}" data-role="${r}" type="button" ${allowed?"":"disabled aria-disabled=\"true\" title=\"Locked by your membership role\""} style="${allowed?"":"opacity:.45"}">${ROLE_LABEL[r]} login</button>`;
   }).join("");
   document.querySelectorAll("#lockTabs .tab").forEach(t=>t.onclick=()=>{
-    if(CD&&!CD.roleAllowed(t.dataset.role)){
-      pinMsg("amber",cdStatus().signedIn
-        ? "Your membership role does not include "+ROLE_LABEL[t.dataset.role]+" mode."
-        : "Sign in with the restaurant account first — then the PIN tabs unlock.");
+    if(!CD||!CD.roleAllowed(t.dataset.role)||!pinsReady()){
+      pinMsg("amber",!cdStatus().signedIn
+        ? "Sign in with the restaurant account first — then the PIN tabs unlock."
+        : !pinsReady()
+          ? (cdStatus().memberRole==="owner" ? "Set the PINs above first — then the PIN tabs unlock." : "The owner must finish setup first — PINs are not set yet.")
+          : "Your membership role does not include "+ROLE_LABEL[t.dataset.role]+" mode.");
       return;
     }
     selectLockRole(t.dataset.role);
@@ -544,48 +644,71 @@ function renderDots(state){
   $("dots").innerHTML=Array.from({length:6},(_,i)=>`<span class="pin-dot ${i<S.entry.length?(state==="error"?"is-error":"is-filled"):""}"></span>`).join("");
 }
 function pinMsg(kind,text){$("pinMessage").innerHTML=text?`<div class="note note-${kind}">${esc(text)}</div>`:"";}
-function cooldownLeft(){return Math.max(0,Math.ceil((S.cooldownUntil[S.lockRole]-Date.now())/1000));}
+function cooldownLeft(){return Math.max(0,Math.ceil(((S.cooldownUntil[S.lockRole]||0)-Date.now())/1000));}
 function refreshCooldown(){
   clearInterval(S.cooldownTimer);
   const keys=document.querySelectorAll("#pad .key[data-key]");
-  if(S.lockRole!=="staff"&&cooldownLeft()>0){
+  const usable=pinsReady()&&!!CD&&CD.roleAllowed(S.lockRole);
+  if(usable&&cooldownLeft()>0){
     keys.forEach(b=>b.disabled=true);
     const tick=()=>{const left=cooldownLeft();
-      if(left<=0){clearInterval(S.cooldownTimer);keys.forEach(b=>b.disabled=false);pinMsg("","");S.tries[S.lockRole]=0;}
-      else pinMsg("amber",`Too many wrong tries. ${ROLE_LABEL[S.lockRole]} login is paused for ${left}s — Staff login still works.`);};
+      if(left<=0){clearInterval(S.cooldownTimer);keys.forEach(b=>b.disabled=false);pinMsg("","");}
+      else pinMsg("amber",`Too many wrong tries. ${ROLE_LABEL[S.lockRole]} login is paused for ${left}s.`);};
     tick();S.cooldownTimer=setInterval(tick,500);
-  }else keys.forEach(b=>b.disabled=false);
+  }else keys.forEach(b=>b.disabled=!usable);
 }
 function selectLockRole(r){
   S.lockRole=r;S.entry="";S.lockBusy=false;
   document.querySelectorAll("#lockTabs .tab").forEach(t=>{const on=t.dataset.role===r;t.classList.toggle("is-active",on);t.setAttribute("aria-selected",on);});
-  $("modeLine").innerHTML=ROLE_INFO[r].mode;$("forgotHint").textContent="";
-  renderDots();pinMsg("","");refreshCooldown();
+  $("modeLine").innerHTML=ROLE_INFO[r].mode;$("forgotHint").textContent="";const rc=$("recoveryCard");if(rc)rc.innerHTML="";
+  renderDots();
+  if(!cdStatus().signedIn)pinMsg("amber","Sign in with the restaurant account first — then use the PIN.");
+  else if(S.pinStatusError)pinMsg("error","Could not check PIN setup: "+S.pinStatusError+" Use Try again above.");
+  else if(!pinsReady())pinMsg("amber",cdStatus().memberRole==="owner"?"Set the PINs above first.":"The owner must finish setup first — PINs are not set yet.");
+  else pinMsg("","");
+  refreshCooldown();
 }
 function pressKey(k){
-  if(S.lockBusy||(S.lockRole!=="staff"&&cooldownLeft()>0))return;
-  if(k==="back"){S.entry=S.entry.slice(0,-1);renderDots();pinMsg("","");return;}
+  if(S.lockBusy||!pinsReady()||!CD||!CD.roleAllowed(S.lockRole)||cooldownLeft()>0)return;
+  if(k==="back"){S.entry=S.entry.slice(0,-1);renderDots();return;}
   if(S.entry.length>=6)return;
-  S.entry+=k;renderDots();pinMsg("","");
-  if(S.entry.length===6){S.lockBusy=true;setTimeout(checkPin,180);}
+  S.entry+=k;renderDots();
+  if(S.entry.length===6){S.lockBusy=true;setTimeout(checkPin,120);}
 }
-function checkPin(){
-  const r=S.lockRole;
-  if(CD&&!CD.roleAllowed(r)){
-    S.entry="";renderDots();S.lockBusy=false;
+async function checkPin(){
+  const r=S.lockRole,entry=S.entry;
+  S.entry="";
+  if(!CD||!CD.roleAllowed(r)){
+    renderDots();S.lockBusy=false;
     pinMsg("amber",cdStatus().signedIn
       ? "Your membership role does not include "+ROLE_LABEL[r]+" mode."
       : "Sign in with the restaurant account first — then use the PIN.");
     return;
   }
-  if(S.entry===DEMO_PINS[r]){unlock(r);return;}
-  S.tries[r]++;renderDots("error");
-  const d=$("dots");d.classList.remove("shake");void d.offsetWidth;d.classList.add("shake");
-  S.entry="";setTimeout(()=>renderDots(),450);
-  if(S.tries[r]>=5){
-    if(r==="staff"){S.tries.staff=0;pinMsg("amber","Wrong staff code 5 times — the owner has been alerted. Staff login stays open so a rush is never blocked; try again or ask a manager to reset the code.");}
-    else{S.cooldownUntil[r]=Date.now()+30000;refreshCooldown();}
-  }else{const left=5-S.tries[r];pinMsg("error",`Wrong ${r==="staff"?"code":"PIN"}. ${left} ${left===1?"try":"tries"} left before a pause.`);}
+  pinMsg("amber","Checking PIN…");
+  try{
+    const res=await CD.verifyPin(r,entry);
+    if(res&&res.ok){
+      const role=["staff","manager","owner"].includes(res.role)?res.role:r;
+      if(!CD.roleAllowed(role)){S.lockBusy=false;renderDots();pinMsg("error","That PIN opens a role above this account. Sign in with the right account.");return;}
+      unlock(role,res.code_version);
+      return;
+    }
+    renderDots("error");
+    const d=$("dots");d.classList.remove("shake");void d.offsetWidth;d.classList.add("shake");
+    setTimeout(()=>renderDots(),450);
+    const cool=res&&res.cooldown_until?new Date(res.cooldown_until).getTime():0;
+    if(cool&&cool>Date.now()){
+      S.cooldownUntil[r]=cool;S.lockBusy=false;refreshCooldown();return;
+    }
+    const left=res&&typeof res.tries_left==="number"?res.tries_left:null;
+    pinMsg("error",left!=null
+      ? `Wrong ${r==="staff"?"code":"PIN"}. ${left} ${left===1?"try":"tries"} left before a pause.`
+      : `Wrong ${r==="staff"?"code":"PIN"}. Check it and try again.`);
+  }catch(e){
+    renderDots("error");setTimeout(()=>renderDots(),450);
+    pinMsg("error",CD.plainError(e&&e.message||e));
+  }
   S.lockBusy=false;
 }
 let lastActivity=Date.now();
@@ -598,21 +721,76 @@ setInterval(()=>{
     render();toast("Manager/Owner auto-locked to Staff after 5 inactive minutes.");
   }else if(S.role==="staff"&&idle>30*60000){lockNow();}
 },30000);
-function unlock(r){lastActivity=Date.now();
+function unlock(r,codeVersion){lastActivity=Date.now();
   S.role=r;S.entry="";S.tries[r]=0;S.lockBusy=false;
+  S.pinCodeVersion=codeVersion!=null?codeVersion:(S.pinStatus?S.pinStatus.code_version:null);
+  try{sessionStorage.setItem("counterdoor-pin-version",String(S.pinCodeVersion));}catch(e){}
   $("lockScreen").hidden=true;$("app").hidden=false;
   const badge=$("modeBadge");badge.className="mode-badge "+r;badge.textContent=ROLE_LABEL[r]+" mode";
   S.screen="orders";renderBanners();render();
   const pending=S.orders.find(o=>o.status==="new");
   if(pending)showNewOrder(pending);
-  else toast(`Signed in as ${ROLE_LABEL[r]} (sample preview).`);
+  else toast(`Signed in as ${ROLE_LABEL[r]}.`);
 }
 function lockNow(){
-  S.role=null;closeSheet();$("takeover").classList.remove("is-on");
+  S.role=null;S.pinCodeVersion=null;S.lockRole="staff";
+  try{sessionStorage.removeItem("counterdoor-pin-version");}catch(e){}
+  closeSheet();$("takeover").classList.remove("is-on");
   $("app").hidden=true;$("lockScreen").hidden=false;
-  selectLockRole("staff");renderBanners();
+  buildLock();renderBanners();
 }
-$("forgotBtn").addEventListener("click",()=>{$("forgotHint").textContent=ROLE_INFO[S.lockRole].forgot;});
+$("forgotBtn").addEventListener("click",()=>{
+  const card=$("recoveryCard");
+  if(S.lockRole!=="owner"){card.innerHTML="";$("forgotHint").textContent=ROLE_INFO[S.lockRole].forgot;return;}
+  $("forgotHint").textContent="";
+  if(!cdStatus().signedIn||cdStatus().memberRole!=="owner"){
+    card.innerHTML=`<div class="note note-amber" style="margin-top:12px">Owner recovery needs the owner account signed in above first. Then a text code goes to the owner phone on file and you set a new owner PIN. Codes are reset, never shown.</div>`;
+    return;
+  }
+  card.innerHTML=`<div class="note" style="margin-top:12px;text-align:left">
+    <strong>Recover owner PIN</strong>
+    <p class="muted small" style="margin-top:6px">We text a code to the owner phone on file. Enter it with a new 6-digit owner PIN. The old PIN stops working right away.</p>
+    <button class="btn btn-secondary btn-block" id="recSend" type="button" style="margin-top:12px">Text me a recovery code</button>
+    <div id="recStep2" hidden>
+      <div class="field"><label for="recCode">Code from the text</label><input id="recCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="6-digit code"></div>
+      <div class="field"><label for="recPin">New owner PIN (6 digits)</label><input id="recPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="6 digits"></div>
+      <div class="field"><label for="recPin2">Type the new PIN again</label><input id="recPin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="6 digits again"></div>
+      <button class="btn btn-primary btn-block" id="recReset" type="button" style="margin-top:14px">Reset owner PIN</button>
+    </div>
+    <div id="recError" aria-live="polite" style="margin-top:10px"></div>
+  </div>`;
+  const err=$("recError");
+  $("recSend").onclick=async()=>{
+    const btn=$("recSend");btn.disabled=true;btn.textContent="Sending code…";err.innerHTML="";
+    try{
+      const res=await CD.ownerRecoveryStart();
+      btn.textContent="Text a new code";
+      err.innerHTML=`<div class="note note-ok">Code sent to the owner phone ending ${esc(String(res.phone_masked||"").slice(-4))}. It expires soon — enter it below.</div>`;
+      $("recStep2").hidden=false;$("recCode").focus();
+    }catch(e){
+      err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+      btn.textContent="Text me a recovery code";
+    }
+    btn.disabled=false;
+  };
+  $("recReset").onclick=async()=>{
+    const code=$("recCode").value.trim(),a=$("recPin").value.trim(),b=$("recPin2").value.trim();
+    if(!/^[0-9]{4,10}$/.test(code)){err.innerHTML=`<div class="note note-error">Enter the code from the text message.</div>`;return;}
+    const bad=trivialPin(a);
+    if(bad){err.innerHTML=`<div class="note note-error">${esc(bad)}</div>`;return;}
+    if(a!==b){err.innerHTML=`<div class="note note-error">New PINs do not match. Type the same PIN twice.</div>`;return;}
+    const btn=$("recReset");btn.disabled=true;btn.textContent="Resetting…";err.innerHTML="";
+    try{
+      await CD.ownerRecoveryReset(code,a);
+      card.innerHTML="";
+      pinMsg("ok","Owner PIN reset. Enter your new owner PIN.");
+      toast("Owner PIN reset.");
+    }catch(e){
+      err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+      btn.disabled=false;btn.textContent="Reset owner PIN";
+    }
+  };
+});
 $("lockNowBtn").addEventListener("click",lockNow);
 document.addEventListener("keydown",e=>{
   if(S.role)return;
@@ -638,6 +816,23 @@ function renderNav(){
   document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{S.screen=b.dataset.nav;render();window.scrollTo(0,0);});
 }
 function pushConfig(){if(CD)CD.setConfig({pausedUntil:S.pausedUntil,autoSend:S.autoSend,pickupTipEnabled:S.pickupTip,prepMinutes:S.prep});}
+/* Essential customer WhatsApp update. The database trigger enqueues
+   it durably; this call flushes the worker. Failure is shown, never
+   hidden, and the order itself never waits on WhatsApp. */
+function notifyCustomer(o,kind){
+  if(!CD||!o.engine)return;
+  const whatsappKind=kind==="ready"?"ready_or_nearby":kind==="delivered"?"delivered_proof":kind;
+  CD.sendWhatsAppOrderUpdate(o.id,whatsappKind).then(res=>{
+    if(res&&res.status==="queued"){
+      S.textNote="WhatsApp update for "+o.id+" is queued and will retry automatically.";
+      if(S.role)render();
+    }else if(S.textNote){S.textNote="";if(S.role)render();}
+  }).catch(e=>{
+    S.textNote="WhatsApp update to "+o.id+" customer did not send: "+CD.plainError(e&&e.message||e);
+    toast(S.textNote);
+    if(S.role)render();
+  });
+}
 function render(){
   Store.save();renderNav();renderBanners();
   const m=$("main");
@@ -654,7 +849,7 @@ function render(){
 
 /* ============ 2 · Orders ============ */
 function tabOrders(tab){
-  if(tab==="live")return S.orders.filter(o=>["preparing","scheduled","test"].includes(o.status));
+  if(tab==="live")return S.orders.filter(o=>["preparing","scheduled"].includes(o.status));
   if(tab==="ready")return S.orders.filter(o=>o.status==="ready");
   if(tab==="delivery")return S.orders.filter(o=>o.status==="delivery");
   return S.orders.filter(o=>o.status!=="new");
@@ -664,7 +859,7 @@ function statusBadge(o){
   if(o.status==="preparing")return `<span class="badge amber">Being Prepared</span>`;
   if(o.status==="delivery")return `<span class="badge green">Being Delivered</span>`;
   if(o.status==="scheduled")return `<span class="badge">Upcoming</span>`;
-  if(o.status==="test")return `<span class="badge dark">TEST</span>`;
+  if(o.status==="awaiting_payment")return `<span class="badge amber">Awaiting payment</span>`;
   if(o.status==="delivered")return `<span class="badge">Delivered</span>`;
   return `<span class="badge red">${STATUS_LABEL[o.status]||o.status}</span>`;
 }
@@ -675,9 +870,8 @@ function orderCard(o,full){
   if(o.status==="preparing")action=`<button class="btn btn-primary" data-act="ready" data-id="${o.id}" type="button">Mark Ready</button>`;
   else if(o.status==="ready"&&o.type==="pickup")action=`<button class="btn btn-primary" data-act="handed" data-id="${o.id}" type="button">Handed to Customer</button><button class="btn btn-secondary" data-act="noshow" data-id="${o.id}" type="button">No-show</button>`;
   else if(o.status==="ready"&&o.type==="delivery")action=`<button class="btn btn-secondary" data-act="pickedup" data-id="${o.id}" type="button">Driver picked up (“${o.id.slice(-3)}”)</button>`;
-  else if(o.status==="delivery")action=`<button class="btn btn-secondary" data-act="delivered" data-id="${o.id}" type="button">Mark Delivered (preview)</button>`;
+  else if(o.status==="delivery")action=`<button class="btn btn-secondary" data-act="delivered" data-id="${o.id}" type="button">Mark Delivered</button>`;
   else if(o.status==="scheduled")action=`<button class="btn btn-secondary" data-act="startcook" data-id="${o.id}" type="button">Start cooking now</button>`;
-  else if(o.status==="test")action=`<button class="btn btn-secondary" data-act="cleartest" data-id="${o.id}" type="button">Clear test order</button>`;
   const wait=o.status==="preparing"?`<span class="wait">${o.readyIn} min left</span>`
     :o.status==="ready"?`<span class="wait ${o.readyWait>=10?"late":""}">waiting ${o.readyWait} min${o.readyWait>=10?" — over 10":""}</span>`
     :o.status==="scheduled"?`<span class="wait">${esc(o.scheduledFor)}</span>`:"";
@@ -687,7 +881,7 @@ function orderCard(o,full){
       ${o.source==="phone"?'<span class="badge">Phone order</span>':""}
       ${unread?`<span class="msg-badge" aria-label="${unread} unread messages">${unread}</span>`:""}
       <span style="margin-left:auto">${wait}</span></div>
-    <p class="order-meta">${esc(o.customer)} · placed ${esc(o.placed)} · <span class="num">${money(t.total)}</span> paid online${o.type==="delivery"&&o.forwarded?" · forwarded to delivery company (auto)":""}</p>
+    <p class="order-meta">${esc(o.customer)} · placed ${esc(o.placed)} · <span class="num">${money(t.total)}</span> ${o.status==="awaiting_payment"?"awaiting payment — kitchen does not start yet":"paid online"}${o.type==="delivery"&&o.forwarded?" · forwarded to delivery company (auto)":""}</p>
     ${full?`<ul class="order-items">${o.items.map(i=>`<li><strong>${i.qty} ×</strong> ${esc(i.name)}${i.opt?` <span class="opt">— ${esc(i.opt)}</span>`:""}</li>`).join("")}
       ${o.allergy?`<li class="allergy">Allergy: ${esc(o.allergy)}</li>`:""}</ul>`:""}
     ${action?`<div class="order-foot">${action}</div>`:""}
@@ -711,25 +905,18 @@ function viewOrders(){
   <div style="margin-top:16px" class="${S.orderTab==="live"?"":"grid2"}">
     ${list.length?list.map(o=>orderCard(o,S.orderTab==="live")).join(""):`<div class="empty"><strong>No ${S.orderTab==="live"?"live":S.orderTab} orders.</strong><br>New orders will appear here with a loud alert.</div>`}
   </div>
-  <div class="preview-tools"><strong>Preview tools.</strong> Simulate what the connected system will do.
-    <div class="row">
-      <button class="chip-btn" id="simNewOrder" type="button">Simulate new order</button>
-      <button class="chip-btn" id="simOffline" type="button">${S.online?"Simulate internet down":"Reconnect internet"}</button>
-      <button class="chip-btn" id="simPrinter" type="button">${S.printer?"Simulate printer offline":"Reconnect printer"}</button>
-      <button class="chip-btn" id="resetSample" type="button">Reset to sample data</button>
-    </div></div>`;
+  ${S.textNote?`<div class="note note-error" style="margin-top:16px">${esc(S.textNote)}</div>`:""}
+  ${cdStatus().lastError?`<div class="note note-error" style="margin-top:16px">Can't reach the restaurant system: ${esc(cdStatus().lastError)} <button class="chip-btn" id="retrySync" type="button">Try again</button></div>`:""}
+`;
 }
 function bindOrders(){
   document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.orderTab=b.dataset.tab;render();});
-  $("prepMinus").onclick=()=>{S.prep=Math.max(5,S.prep-5);pushConfig();render();toast(`Prep promise now ${S.prep} min — customer page updates immediately (preview).`);};
-  $("prepPlus").onclick=()=>{S.prep=Math.min(90,S.prep+5);pushConfig();render();toast(`Prep promise now ${S.prep} min — customer page updates immediately (preview).`);};
+  $("prepMinus").onclick=()=>{S.prep=Math.max(5,S.prep-5);pushConfig();render();toast(`Prep promise now ${S.prep} min — customer page updates immediately.`);};
+  $("prepPlus").onclick=()=>{S.prep=Math.min(90,S.prep+5);pushConfig();render();toast(`Prep promise now ${S.prep} min — customer page updates immediately.`);};
   document.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{S.pausedUntil=Date.now()+ +b.dataset.pause*60000;pushConfig();render();toast(`Orders paused ${b.dataset.pause} min, then auto-resume. Customer page shows the return time.`);});
   const rb=$("resumeBtn");if(rb)rb.onclick=()=>{S.pausedUntil=0;pushConfig();render();toast("Orders resumed.");};
   $("phoneOrderBtn").onclick=()=>{S.screen="phone";render();window.scrollTo(0,0);};
-  $("simNewOrder").onclick=simulateNewOrder;
-  $("simOffline").onclick=()=>{S.online=!S.online;render();toast(S.online?"Back online — queued updates synced (preview).":"Internet down: ordering paused on customer page, accepted orders stay visible.");};
-  $("simPrinter").onclick=()=>{S.printer=!S.printer;render();toast(S.printer?"Printer reconnected (preview).":"Printer offline — accepting is never blocked; reprint from the order.");};
-  $("resetSample").onclick=()=>confirmSheet("Reset to sample data?","All preview changes on this device are cleared and the sample restaurant is restored.","Reset sample",()=>Store.reset(),true);
+  const rs=$("retrySync");if(rs)rs.onclick=async()=>{rs.disabled=true;rs.textContent="Trying…";try{await CD.syncNow();}catch(e){}render();};
   bindOrderCards();
 }
 function bindOrderCards(){
@@ -743,23 +930,15 @@ function orderAction(act,id){
   const o=S.orders.find(x=>x.id===id);if(!o)return;
   if(act==="ready"){
     const prev={status:o.status,readyIn:o.readyIn};Engine.transition(o,"ready","Mark Ready");o.readyWait=0;render();
-    toast(`${o.id} ready — customer, delivery company and driver notified (one shared status).`,"Undo",()=>{Object.assign(o,prev);if(o.engine&&CD)CD.transition(o.id,prev.status,"Mark Ready undone",S.role);render();toast("Mark Ready undone.");});
+    if(o.type==="pickup")notifyCustomer(o,"ready");
+    toast(`${o.id} ready${o.type==="pickup"?" — WhatsApp pickup update queued":" — driver assignment next"}.`,"Undo",()=>{Object.assign(o,prev);if(o.engine&&CD)CD.transition(o.id,prev.status,"Mark Ready undone",S.role);render();toast("Mark Ready undone.");});
   }
-  else if(act==="handed"){Engine.transition(o,"delivered","Handed to customer");o.driver="Handed to customer at counter";render();toast(`${o.id} handed over. Customer gets the one-star rating prompt.`);}
-  else if(act==="noshow")confirmSheet("Mark pickup no-show?","Food is held till closing and staff try text and phone first. No refund for food already made. This records the no-show evidence.", "Mark no-show",()=>{Engine.transition(o,"noshow","Pickup no-show, held till closing");render();toast(`${o.id} marked no-show, evidence recorded.`);});
-  else if(act==="pickedup"){Engine.transition(o,"delivery","Driver picked up");o.driver="Driver picked up — on the way (status synced to customer + delivery company)";render();toast(`${o.id} picked up. Customer sees on-the-way tracking.`);}
-  else if(act==="delivered"){Engine.transition(o,"delivered","Delivered with proof");o.driver="Delivered, proof photo saved (preview)";render();toast(`${o.id} delivered with proof. Tracking link expires in 24 hours.`);}
+  else if(act==="handed"){Engine.transition(o,"delivered","Handed to customer");o.driver="Handed to customer at counter";notifyCustomer(o,"delivered");render();toast(`${o.id} handed over. Customer gets the rating prompt.`);}
+  else if(act==="noshow")confirmSheet("Mark pickup no-show?","Food is held till closing and staff try WhatsApp and phone first. No refund for food already made. This records the no-show evidence.", "Mark no-show",()=>{Engine.transition(o,"noshow","Pickup no-show, held till closing");render();toast(`${o.id} marked no-show, evidence recorded.`);});
+  else if(act==="pickedup"){Engine.transition(o,"delivery","Driver picked up");o.driver="Driver picked up — on the way (status synced to customer + delivery company)";notifyCustomer(o,"ready");render();toast(`${o.id} picked up. WhatsApp on-the-way update queued.`);}
+  else if(act==="delivered"){Engine.transition(o,"delivered","Delivered");o.driver="Delivered";notifyCustomer(o,"delivered");render();toast(`${o.id} delivered. WhatsApp delivered update queued.`);}
   else if(act==="startcook"){Engine.transition(o,"preparing","Start cooking now");o.readyIn=S.prep;render();toast(`${o.id} moved to Being Prepared.`);}
-  else if(act==="cleartest"){S.orders=S.orders.filter(x=>x.id!==id);render();toast("Test order cleared. It never touched Money or History.");}
 }
-function simulateNewOrder(){
-  seq++;
-  const o={id:"QFC"+seq,status:"new",type:seq%2?"delivery":"pickup",customer:"Sample Customer",phone:"902-555-01"+(10+seq%80),
-    address:"22 Quinpool Rd",notes:"",items:[{name:"Butter Chicken",qty:1,price:18.99,opt:"Medium spice"},{name:"Garlic Naan",qty:2,price:4.49}],
-    food:27.97,fee:seq%2?6:0,tip:seq%2?4.2:0,placed:"just now",driver:"",forwarded:false,messages:[],allergy:"",source:"web"};
-  S.orders.unshift(o);showNewOrder(o);
-}
-
 /* ============ 3 · New-order alert + pre-accept ============ */
 let alertPrep=25;
 function showNewOrder(o){
@@ -806,7 +985,7 @@ function showNewOrder(o){
       const item=o.items[+b.dataset.oos];
       const m=S.menu.find(x=>x.name===item.name);if(m)m.stock=false;
       closeSheet();$("takeover").classList.remove("is-on");Engine.transition(o,"cancelled","Item out of stock — sent for customer review");S.screen="orders";render();
-      toast(`${item.name} marked out of stock and customer sent a review link (preview). Order not accepted.`);
+      toast(`${item.name} marked out of stock. Order not accepted — call the customer about a substitute.`);
     });
     $("oosBack").onclick=closeSheet;
   };
@@ -822,7 +1001,7 @@ function rejectProcess(o){
     openSheet(`<h2>Confirm rejection</h2><p class="muted" style="margin-top:8px">Reason: <strong>${esc(reason)}</strong>. The customer is refunded in full automatically (food, tax, fee and tip) and sent a polite message. This cannot be undone.</p>
     <div class="actions"><button class="btn btn-danger" id="rejYes" type="button">Reject and refund in full</button>
     <button class="btn btn-secondary" id="rejNo" type="button">Go back</button></div>`);
-    $("rejYes").onclick=()=>{closeSheet();o.rejectReason=reason;Engine.transition(o,"rejected","Rejected: "+reason);$("takeover").classList.remove("is-on");S.screen="orders";render();toast(`${o.id} rejected — full refund sent automatically, customer messaged (preview).`);};
+    $("rejYes").onclick=()=>{closeSheet();o.rejectReason=reason;Engine.transition(o,"rejected","Rejected: "+reason);$("takeover").classList.remove("is-on");S.screen="orders";render();toast(`${o.id} rejected — full refund sent automatically.`);};
     $("rejNo").onclick=()=>rejectProcess(o);
   });
   $("rejBack").onclick=closeSheet;
@@ -853,7 +1032,7 @@ function viewFullOrder(id){
           ${o.fee?`<div class="kv"><span>Delivery fee → delivery side</span><b>${money(o.fee)}</b></div>`:""}
           ${o.tip?`<div class="kv"><span>Delivery tip → driver (via delivery company)</span><b>${money(o.tip)}</b></div>`:""}
           <div class="kv"><span>Card fee (split proportionally restaurant / delivery)</span><b>${money(t.cardFee)}</b></div>
-          <div class="kv total"><span>Total paid online</span><b>${money(t.total)}</b></div>
+          <div class="kv total"><span>${o.status==="awaiting_payment"?"Total awaiting payment":"Total paid online"}</span><b>${money(t.total)}</b></div>
           ${o.refund?`<div class="kv"><span>Refund by ${esc(o.refund.by)} — ${esc(o.refund.reason)}</span><b>−${money(o.refund.amount)}</b></div>`:""}
         </div></div>
       <div class="card"><h2 style="font-size:17px">Customer</h2>
@@ -891,7 +1070,7 @@ function viewFullOrder(id){
       </div>
       <div class="card"><h2 style="font-size:17px">Timeline</h2>
         <ul class="timeline" style="margin-top:12px">
-          <li>Placed and paid online — ${esc(o.placed)}</li>
+          <li>${o.status==="awaiting_payment"?"Placed, awaiting payment":"Placed and paid online"} — ${esc(o.placed)}</li>
           <li>Accepted — receipt printed, promise sent</li>
           ${o.forwarded?`<li>Forwarded to delivery company at Accept (fee + tip reported)</li>`:""}
           ${["ready","delivery","delivered"].includes(o.status)?`<li>Ready for ${o.type==="pickup"?"pickup":"delivery"} — all parties notified</li>`:""}
@@ -911,25 +1090,25 @@ function bindFullOrder(id){
     <div class="actions"><a class="btn btn-primary" href="tel:${esc(o.phone)}">Call now</a>
     <button class="btn btn-secondary" id="logCall" type="button">Log call attempt</button>
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
-  document.addEventListener("click",function h(e){if(e.target.id==="logCall"){closeSheet();toast("Call attempt logged on "+o.id+" (preview).");document.removeEventListener("click",h);}});
-  $("printBtn").onclick=()=>{if(!S.printer)toast("Printer not connected — reconnect in Settings, then reprint. Accepting was never blocked.");else toast(`Ticket for ${o.id} sent to printer (preview).`);};
+  document.addEventListener("click",function h(e){if(e.target.id==="logCall"){closeSheet();toast("Call attempt logged on "+o.id+".");document.removeEventListener("click",h);}});
+  $("printBtn").onclick=()=>{S.printerBanner=true;renderBanners();toast("Printer isn't connected yet — accepting is never blocked. Reprint from this order once a printer is connected.");};
   const fb=$("forwardBtn");if(fb)fb.onclick=()=>{o.forwarded=true;if(o.engine&&CD)CD.transition(o.id,o.status,"Forwarded to delivery company",S.role,{forwarded:true});o.driver="Forwarded manually — delivery company assigning around ready time";render();toast(`${o.id} forwarded. Delivery app told fee ${money(o.fee)} + tip ${money(o.tip)} charged.`);};
-  const send=text=>{if(!text.trim())return;o.messages.push({from:"restaurant",text:text.trim(),read:true});if(o.engine&&CD)CD.addMessage(o.id,"restaurant",text.trim());render();toast("Message sent to customer (tracking + essential text in live version).");};
+  const send=text=>{if(!text.trim())return;o.messages.push({from:"restaurant",text:text.trim(),read:true});if(o.engine&&CD)CD.addMessage(o.id,"restaurant",text.trim());render();toast("Message sent to customer on their tracking page.");};
   $("sendMsg").onclick=()=>send($("msgInput").value);
   document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>send(b.dataset.quick));
   $("substBtn").onclick=()=>openSheet(`<h2>Substitution</h2><p class="muted" style="margin-top:8px">Text the customer an approve/decline link for the swap. No reply in 5 minutes: call ${esc(o.phone)}, then finalize swap, partial refund or cancellation here — recorded on the order.</p>
     <div class="actions"><button class="btn btn-primary" id="substSend" type="button">Text approve/decline link</button>
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
-  document.addEventListener("click",function h(e){if(e.target.id==="substSend"){closeSheet();toast("Substitution link texted (preview seam — SMS connects later).");document.removeEventListener("click",h);}});
+  document.addEventListener("click",function h(e){if(e.target.id==="substSend"){closeSheet();notConnected("Substitution WhatsApp link");document.removeEventListener("click",h);}});
   $("changeBtn").onclick=()=>openSheet(`<h2>Change ${o.id}</h2><p class="muted" style="margin-top:8px">Add item (extra payment link), remove item (partial refund), fix address/phone, pickup↔delivery switch. Cutoffs apply before accept/ready/pickup; money changes need manager access.</p>
     <div class="actions"><button class="btn btn-secondary" id="chgAdd" type="button">Add item — send payment link</button>
     <button class="btn btn-secondary" id="chgFix" type="button">Fix address / phone</button>
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
   document.addEventListener("click",function h(e){
-    if(e.target.id==="chgAdd"){closeSheet();toast("Extra payment link ready to text (preview seam).");document.removeEventListener("click",h);}
-    if(e.target.id==="chgFix"){closeSheet();toast("Address/phone edit opens here in the connected build; change is recorded on the order.");document.removeEventListener("click",h);}
+    if(e.target.id==="chgAdd"){closeSheet();notConnected("Extra payment link");document.removeEventListener("click",h);}
+    if(e.target.id==="chgFix"){closeSheet();notConnected("Address/phone edit");document.removeEventListener("click",h);}
   });
-  const db=$("disputeBtn");if(db)db.onclick=()=>toast("Evidence pack from this order submitted (preview seam — Stripe connects later). Noor helps clients through disputes.");
+  const db=$("disputeBtn");if(db)db.onclick=()=>notConnected("Dispute evidence submission");
   const rb=$("refundBtn");if(rb)rb.onclick=()=>{
     const t=orderTotals(o);
     openSheet(`<h2>Refund ${o.id}</h2><p class="muted" style="margin-top:8px">Signed in as ${ROLE_LABEL[S.role]} — this refund carries your name on Money. Customer is told when the money lands.</p>
@@ -944,7 +1123,7 @@ function bindFullOrder(id){
       if(!(amt>0)||amt>cap){toast(o.status==="delivered"?"After delivery, refunds are food only — fee and driver tip stay. Max now "+money(Math.max(0,cap))+".":"Enter an amount up to the remaining "+money(Math.max(0,cap))+".");return;}
       if(!reason){toast("A reason is required for every refund.");return;}
       Engine.refund(o,amt,reason);
-      closeSheet();render();toast(`Refund ${money(amt)} issued by ${o.refund.by} (preview). Shows on Money; post-payout refunds deduct from next payout.`);
+      closeSheet();render();toast(`Refund ${money(amt)} issued by ${o.refund.by}. Shows on Money; post-payout refunds deduct from next payout.`);
     };
   };
 }
@@ -954,7 +1133,7 @@ function viewMenu(){
   const overnight=S.menu.filter(i=>i.overnight&&!i.stock);
   const groups=[...new Set(S.menu.map(i=>i.group))];
   const q=S.menuSearch.toLowerCase();
-  return `<div class="head-row"><div><h1>Menu</h1><p class="sub">${S.role==="owner"?"Owner: tap an item to edit. Saved changes go live immediately — no publish step.":"Staff: stock switches only. Prices and editing need Owner mode."} Deals sit here as their own items.</p></div>
+  return `<div class="head-row"><div><h1>Menu</h1><p class="sub">${S.role==="owner"?"Owner: tap an item to edit. Stock switches sync to the customer page immediately.":"Staff: stock switches only. Prices and editing need Owner mode."} Deals sit here as their own items.</p></div>
     ${S.role==="owner"?`<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary btn-small" id="importBtn" type="button">Import menu</button><button class="btn btn-primary btn-small" id="addItemBtn" type="button">Add item</button></span>`:""}</div>
   ${overnight.length?`<div class="card"><h2 style="font-size:17px">Back today?</h2><p class="muted small" style="margin-top:4px">Left out of stock overnight — one tap each.</p>
     ${overnight.map(i=>`<div class="switch-row"><span class="grow"><strong>${esc(i.name)}</strong></span>
@@ -992,19 +1171,19 @@ function bindMenu(){
     <div class="field"><label for="importLink">Menu link</label><input id="importLink" type="text" placeholder="https://…"></div>
     <div class="actions"><button class="btn btn-primary" id="importGo" type="button">Build menu from link</button>
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
-  document.addEventListener("click",function h(e){if(e.target.id==="importGo"){closeSheet();toast("Import is a preview seam — menu builder connects with the backend. Nothing was published.");document.removeEventListener("click",h);}});
+  document.addEventListener("click",function h(e){if(e.target.id==="importGo"){closeSheet();notConnected("Menu import");document.removeEventListener("click",h);}});
   const gp=$("gotoPage");if(gp)gp.onclick=()=>{S.screen="yourpage";render();window.scrollTo(0,0);};
 }
 function editItem(name){
-  const item=name?S.menu.find(i=>i.name===name):{group:"Curries",name:"",desc:"",price:0,stock:true,initials:"NEW"};
+  const item=name?S.menu.find(i=>i.name===name):{group:"Mains",name:"",desc:"",price:0,stock:true,initials:"NEW"};
   openSheet(`<h2>${name?"Edit item":"Add item"}</h2>
     <div class="field"><label for="eiName">Name</label><input id="eiName" type="text" value="${esc(item.name)}" placeholder="Dish name"></div>
     <div class="field"><label for="eiDesc">Description</label><input id="eiDesc" type="text" value="${esc(item.desc)}" placeholder="Short, plain description"></div>
     <div class="field-row">
       <div class="field"><label for="eiPrice">Price ($)</label><input id="eiPrice" type="number" min="0" step="0.01" value="${item.price}"></div>
-      <div class="field"><label for="eiGroup">Group</label><select id="eiGroup">${["Deals","Curries","Breads","Vegetarian","Drinks"].map(g=>`<option ${g===item.group?"selected":""}>${g}</option>`).join("")}</select></div>
+      <div class="field"><label for="eiGroup">Group</label><select id="eiGroup">${["Deals","Recommended","Mains","Breads and Rice","Drinks and Extras"].map(g=>`<option ${g===item.group?"selected":""}>${g}</option>`).join("")}</select></div>
     </div>
-    <div class="note note-info">Photo crop/zoom/fit with live preview, options/extras/spice, tags and owner-confirmed allergen tags live here in the connected build. Cart price is honoured if you raise a price mid-cart.</div>
+    <div class="note note-info">Photo crop/zoom/fit, options/extras/spice, tags and owner-confirmed allergen tags are edited in Your Page setup. Cart price is honoured if you raise a price mid-cart.</div>
     <div class="actions"><button class="btn btn-primary" id="eiSave" type="button">Save — goes live immediately</button>
     ${name?`<button class="btn btn-secondary" id="eiArchive" type="button">Archive item</button>`:""}
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
@@ -1013,19 +1192,19 @@ function editItem(name){
     if(!n||!(p>=0)){toast("Name and a valid price are required.");return;}
     if(name){Object.assign(item,{name:n,desc:$("eiDesc").value,price:p,group:$("eiGroup").value});}
     else S.menu.push({group:$("eiGroup").value,name:n,desc:$("eiDesc").value,price:p,stock:true,initials:n.slice(0,2).toUpperCase()});
-    closeSheet();render();toast(`“${n}” saved and live on the customer page (preview).`);
+    closeSheet();render();toast(`“${n}” saved on this device. Menu publishing to the customer shelf isn't connected yet.`);
   };
   const ar=$("eiArchive");if(ar)ar.onclick=()=>{S.menu=S.menu.filter(i=>i.name!==name);closeSheet();render();toast("Item archived (not deleted) — price history kept.","Undo",()=>{S.menu.push(item);render();});};
 }
 
 /* ============ 6 · Phone delivery order ============ */
-let phoneCart={},phoneLinkOrder=null;
+let phoneCart={},phoneLinkOrder=null,phoneLinkNote="";
 function viewPhone(){
-  const items=S.menu.filter(i=>!i.deal);
+  const items=S.menu.filter(i=>i.cid);
   const subtotal=Object.entries(phoneCart).reduce((s,[n,q])=>{const i=S.menu.find(x=>x.name===n);return s+(i?i.price*q:0);},0);
   return `<button class="text-button" id="backBtn" type="button">← Back to Orders</button>
   <h1>Phone delivery order</h1>
-  <p class="sub">Delivery only — phone pickup stays on the restaurant's own system. No cash, no card numbers on the phone: text a payment link instead.</p>
+  <p class="sub">Delivery only — phone pickup stays on the restaurant's own system. No cash, no card numbers on the phone: send a WhatsApp payment link instead.</p>
   <div class="grid2" style="margin-top:16px"><div>
     <div class="card"><h2 style="font-size:17px">Items (same menu as the website)</h2>
       ${items.map(i=>`<div class="switch-row"><span class="grow"><strong>${esc(i.name)}</strong><br><span class="muted small">${money(i.price)}${i.stock?"":" · out of stock"}</span></span>
@@ -1035,7 +1214,7 @@ function viewPhone(){
     </div></div>
   <div><div class="card"><h2 style="font-size:17px">Customer</h2>
     <div class="field"><label for="phName">Name</label><input id="phName" type="text" placeholder="Customer name"></div>
-    <div class="field"><label for="phPhone">Phone (for the payment-link text)</label><input id="phPhone" type="tel" placeholder="902-555-0100"></div>
+    <div class="field"><label for="phPhone">Mobile (for the WhatsApp payment link)</label><input id="phPhone" type="tel" placeholder="902-555-0100"></div>
     <div class="field"><label for="phAddr">Delivery address</label><input id="phAddr" type="text" placeholder="Street, unit/buzzer"></div>
     <div class="field"><label for="phKm">Distance (km) — fee ${money(S.feeBase)} to ${S.feeBaseKm} km, +${money(S.feePerKm)}/km</label><input id="phKm" type="number" min="0" step="0.5" value="4"></div>
     <div class="field"><label for="phAllergy">Allergy note (optional)</label><input id="phAllergy" type="text" placeholder="e.g. peanut allergy"></div>
@@ -1044,10 +1223,11 @@ function viewPhone(){
       <div class="kv"><span>Delivery fee</span><b id="phFee">${money(feeForKm(4))}</b></div>
       <div class="kv"><span>Tax (${S.taxRate}%)</span><b id="phTax">${money((subtotal+feeForKm(4))*S.taxRate/100)}</b></div>
       <div class="kv total"><span>Total before tip</span><b id="phTotal">${money(subtotal+feeForKm(4)+(subtotal+feeForKm(4))*S.taxRate/100)}</b></div>
-      <p class="muted small">Minimum order ${money(S.minimum)} on food. Link page preselects 15% delivery tip; customer pays by Apple Pay / Google Pay / card. Link valid 30 minutes.</p>
+      <p class="muted small">Minimum order ${money(S.minimum)} on food. We send a WhatsApp payment link; the customer pays by Apple Pay / Google Pay / card. Link valid 30 minutes. The kitchen starts only once payment is confirmed.</p>
+      <label class="switch-row" style="align-items:flex-start;cursor:pointer"><input id="phWhatsappConsent" type="checkbox" style="width:21px;height:21px;flex:none;margin-top:2px;accent-color:var(--green)"><span class="grow"><strong>Customer agreed to WhatsApp</strong><br><span class="muted small">Ask first: “Can I send the payment link and essential order updates to this number on WhatsApp?”</span></span></label>
     </div>
-    <button class="btn btn-primary btn-block" id="sendLink" type="button" style="margin-top:16px">Ask permission, then text payment link</button>
-    <div id="linkState"></div>
+    <button class="btn btn-primary btn-block" id="sendLink" type="button" style="margin-top:16px">Send WhatsApp payment link</button>
+    <div id="linkState">${phoneLinkNote}</div>
   </div></div></div>`;
 }
 function feeForKm(km){return S.feeBase+Math.max(0,Math.ceil(km-S.feeBaseKm))*S.feePerKm;}
@@ -1058,44 +1238,97 @@ function bindPhone(){
   document.querySelectorAll("[data-phone-plus]").forEach(b=>b.onclick=()=>{phoneCart[b.dataset.phonePlus]=(phoneCart[b.dataset.phonePlus]||0)+1;rerender();});
   document.querySelectorAll("[data-phone-minus]").forEach(b=>b.onclick=()=>{const n=b.dataset.phoneMinus;phoneCart[n]=Math.max(0,(phoneCart[n]||0)-1);if(!phoneCart[n])delete phoneCart[n];rerender();});
   $("phKm").addEventListener("input",updatePhoneTotals);
-  $("sendLink").onclick=()=>{
+  $("sendLink").onclick=async()=>{
     const name=$("phName").value.trim(),phone=$("phPhone").value.trim(),addr=$("phAddr").value.trim();
     const entries=Object.entries(phoneCart);
     if(!entries.length){toast("Add at least one item first.");return;}
     if(!name||!phone||!addr){toast("Name, phone and address are all needed for the payment link.");return;}
+    if(!$("phWhatsappConsent").checked){toast("Ask the customer for WhatsApp permission and tick the box first.");$("phWhatsappConsent").focus();return;}
     const food=entries.reduce((s,[n,q])=>s+S.menu.find(i=>i.name===n).price*q,0);
     if(food<S.minimum){toast(`Below the ${money(S.minimum)} minimum — add ${money(S.minimum-food)} more food.`);return;}
     const feeD=feeForKm(parseFloat($("phKm").value)||0);
     const taxD=(food+feeD)*S.taxRate/100;
-    let engineOrder=null;
-    if(CD)engineOrder=CD.placeOrder({source:"phone",fulfilment:"delivery",status:"awaiting_payment",
+    const btn=$("sendLink");btn.disabled=true;btn.textContent="Creating order…";
+    const engineOrder=CD.placeOrder({source:"phone",fulfilment:"delivery",whatsappConsent:true,
       customer:name,phone,address:addr,allergy:$("phAllergy").value.trim(),
+      distanceKm:parseFloat($("phKm").value)||0,
       items:entries.map(([n,q])=>({itemId:(S.menu.find(i=>i.name===n)||{}).cid||"",name:n,qty:q,priceCents:Math.round(S.menu.find(i=>i.name===n).price*100)})),
       foodCents:Math.round(food*100),feeCents:Math.round(feeD*100),tipCents:0,
-      taxCents:Math.round(taxD*100),totalCents:Math.round((food+feeD+taxD)*100),paymentStatus:"awaiting_payment"});
-    seq++;
-    phoneLinkOrder={id:engineOrder?engineOrder.id:"QFC"+seq,engine:!!engineOrder,status:"awaiting-payment",type:"delivery",customer:name,phone,address:addr,notes:"",
-      items:entries.map(([n,q])=>({name:n,qty:q,price:S.menu.find(i=>i.name===n).price})),
-      food,fee:feeD,tip:0,placed:"just now",driver:"",forwarded:false,messages:[],allergy:$("phAllergy").value.trim(),source:"phone"};
-    const t=orderTotals(phoneLinkOrder);
-    $("linkState").innerHTML=`<div class="note note-ok">Text sent (preview): “Your ${phoneLinkOrder.id} order — ${entries.map(([n,q])=>q+" × "+esc(n)).join(", ")}. Total before tip ${money(t.total)}. Pay securely here — card details are not saved on any server. Link valid 30 minutes.”</div>
-      <div style="display:grid;gap:10px;margin-top:12px">
-      <button class="btn btn-primary" id="simPaid" type="button">Simulate customer pays (15% tip added)</button>
-      <button class="btn btn-secondary" id="simExpire" type="button">Simulate link expires unpaid</button></div>`;
-    $("simPaid").onclick=()=>{
-      phoneLinkOrder.tip=Math.round(phoneLinkOrder.food*0.15*100)/100;
-      phoneLinkOrder.status="new";
-      if(phoneLinkOrder.engine&&CD){const t2=orderTotals(phoneLinkOrder);
-        CD.transition(phoneLinkOrder.id,"new","Phone payment link paid (test)", "customer",
-          {tipCents:Math.round(phoneLinkOrder.tip*100),totalCents:Math.round(t2.total*100),payment:{mode:"test",status:"test_paid"}});
-        syncFromEngine(false);}
-      else S.orders.unshift(phoneLinkOrder);
-      phoneCart={};
-      const o=phoneLinkOrder;phoneLinkOrder=null;showNewOrder(o);
-      toast("Paid — kitchen flow starts on confirmed payment, same as a website order. Essential texts only from here.");
-    };
-    $("simExpire").onclick=()=>{if(phoneLinkOrder&&phoneLinkOrder.engine&&CD)CD.transition(phoneLinkOrder.id,"cancelled","Payment link expired unpaid (30 min)","system");phoneLinkOrder=null;$("linkState").innerHTML=`<div class="note note-amber">Link expired unpaid after 30 minutes — order does not cook. Resend a fresh link or cancel. No cash, no pay-at-door.</div>`;};
+      taxCents:Math.round(taxD*100),totalCents:Math.round((food+feeD+taxD)*100)});
+    try{
+      await CD.whenSynced(engineOrder.id);
+    }catch(e){
+      btn.disabled=false;btn.textContent="Send WhatsApp payment link";
+      $("linkState").innerHTML=`<div class="note note-error" style="margin-top:12px">Order did not reach the system: ${esc(CD.plainError(e&&e.message||e))} Nothing was sent or charged.</div>`;
+      return;
+    }
+    const real=CD.getOrder(engineOrder.id);
+    phoneLinkOrder={id:real?real.id:engineOrder.id,expiresAt:Date.now()+30*60000};
+    await sendWhatsAppPaymentLink(entries);
+    watchPhonePayment();
   };
+}
+async function sendWhatsAppPaymentLink(entries){
+  const o=CD.getOrder(phoneLinkOrder.id);
+  const url=CD.paymentLinkUrl(phoneLinkOrder.id,
+    location.href.replace(/restaurant\/?(index\.html)?(\?.*)?$/,""));
+  phoneLinkOrder.url=url;
+  const total=o?o.totalCents/100:0;
+  const fallback=`<div style="display:grid;gap:10px;margin-top:12px">
+      <label class="field" style="margin-top:0"><span class="muted small">Payment link (copy it if WhatsApp cannot send)</span>
+      <input id="paymentLinkCopy" type="text" readonly value="${esc(url)}"></label>
+      <button class="btn btn-secondary" id="copyPaymentLink" type="button">Copy payment link</button>
+      <button class="btn btn-secondary" id="resendLink" type="button">Send WhatsApp link again</button></div>`;
+  try{
+    const res=await CD.sendWhatsAppPaymentLink(phoneLinkOrder.id,url,true);
+    const queued=res&&res.status==="queued";
+    phoneLinkNote=`<div class="note ${queued?"note-amber":"note-ok"}" style="margin-top:12px">Payment link ${queued?"queued on WhatsApp":"sent on WhatsApp"} for ${esc(phoneLinkOrder.id)} — total ${money(total)}. ${queued?"It will retry automatically. ":""}Waiting for payment; the kitchen starts only once it is confirmed. Link valid 30 minutes.</div>
+      <div id="linkWait" class="muted small" style="margin-top:10px">Waiting for payment… link expires in 30 min. This screen updates by itself.</div>
+      ${fallback}`;
+  }catch(e){
+    phoneLinkNote=`<div class="note note-error" style="margin-top:12px">Order ${esc(phoneLinkOrder.id)} is created awaiting payment, but the WhatsApp link did not send: ${esc(CD.plainError(e&&e.message||e))} Copy the link below and send it another way, or call the customer.</div>
+      <div id="linkWait" class="muted small" style="margin-top:10px">Waiting for payment… link expires in 30 min. This screen updates by itself.</div>
+      ${fallback}`;
+  }
+  const ls=$("linkState");if(ls)ls.innerHTML=phoneLinkNote;
+  const rb=$("resendLink");if(rb)rb.onclick=()=>sendWhatsAppPaymentLink(entries);
+  const cb=$("copyPaymentLink");if(cb)cb.onclick=async()=>{
+    const input=$("paymentLinkCopy");
+    try{await navigator.clipboard.writeText(url);toast("Payment link copied.");}
+    catch(e){if(input){input.focus();input.select();}toast("Payment link selected — copy it now.");}
+  };
+}
+let phoneWatchTimer=null;
+function watchPhonePayment(){
+  clearInterval(phoneWatchTimer);
+  const tick=async()=>{
+    if(!phoneLinkOrder){clearInterval(phoneWatchTimer);return;}
+    try{await CD.syncNow();}catch(e){}
+    syncFromEngine(false);
+    const o=S.orders.find(x=>x.id===phoneLinkOrder.id);
+    const wait=$("linkWait");
+    if(o&&o.status!=="awaiting_payment"){
+      clearInterval(phoneWatchTimer);
+      const done=phoneLinkOrder;phoneLinkOrder=null;phoneCart={};
+      if(o.status==="new"){showNewOrder(o);toast("Paid — kitchen flow starts on confirmed payment, same as a website order.");}
+      else toast(done.id+" is now "+(STATUS_LABEL[o.status]||o.status)+".");
+      return;
+    }
+    const left=Math.max(0,phoneLinkOrder.expiresAt-Date.now());
+    if(left<=0){
+      clearInterval(phoneWatchTimer);
+      const id=phoneLinkOrder.id;phoneLinkOrder=null;
+      if(o)Engine.transition(o,"expired","Payment link expired unpaid (30 min)");
+      const ls=$("linkState");
+      phoneLinkNote=`<div class="note note-amber" style="margin-top:12px">Link for ${esc(id)} expired unpaid after 30 minutes — the order does not cook. Take a fresh phone order to send a new link. No cash, no pay-at-door.</div>`;
+      const ls2=$("linkState");if(ls2)ls2.innerHTML=phoneLinkNote;
+      toast(id+" payment link expired unpaid.");
+      return;
+    }
+    if(wait)wait.textContent="Waiting for payment… link expires in "+Math.ceil(left/60000)+" min. This screen updates by itself.";
+  };
+  tick();
+  phoneWatchTimer=setInterval(tick,5000);
 }
 function updatePhoneTotals(){
   const subtotal=Object.entries(phoneCart).reduce((s,[n,q])=>s+S.menu.find(i=>i.name===n).price*q,0);
@@ -1121,20 +1354,20 @@ function viewYourPage(){
       <div class="field"><label for="layoutSel">Section layout</label><select id="layoutSel">
         ${["Signature","Classic list","Grid","Slide row","Compact rows","Deal card","No-photo","Drink tiles"].map(l=>`<option ${l===S.pageLayout?"selected":""}>${l}</option>`).join("")}</select></div>
     </div>
-    <div class="card"><h2 style="font-size:17px">Preview features</h2>
+    <div class="card"><h2 style="font-size:17px">Page features</h2>
       <div class="switch-row"><span class="grow">Large-text + allergy/diet filter <span class="muted small">(always on)</span></span><span class="badge green">On</span></div>
       ${[["strip","Kitchen time strip"],["pairs","Pairs-well suggestions"],["chips","Popular-search chips"],["chef","Chef / story card (default off)"],["countdown","Lunch countdown (default off)"]].map(([k,label])=>`
       <div class="switch-row"><span class="grow">${label}</span><button class="switch" role="switch" aria-checked="${S.pageToggles[k]}" data-page-toggle="${k}" type="button" aria-label="${label}"></button></div>`).join("")}
     </div>
-    <button class="btn btn-primary btn-block" id="pageSave" type="button" style="margin-top:16px">Save — goes live immediately</button>
+    <button class="btn btn-primary btn-block" id="pageSave" type="button" style="margin-top:16px">Save arrangement</button>
   </div>
-  <div><div class="card"><h2 style="font-size:17px">Live phone preview</h2>
-    <div class="mini-preview" style="margin-top:12px">
+  <div><div class="card"><h2 style="font-size:17px">Live phone view</h2>
+    <div class="mini-view" style="margin-top:12px">
       <div class="mini-head" style="background:${/^#[0-9a-fA-F]{6}$/.test(S.pageColour)?S.pageColour:"#166534"}">Punjabi Kitchen</div>
       <div class="mini-body">${S.pageBlocks.map(b=>`<div class="mini-block"><span>${esc(b)}</span><span class="badge">${esc(S.pageLayout)}</span></div>`).join("")}
       ${S.pageToggles.strip?`<div class="mini-block"><span>Kitchen time strip</span><span class="badge green">${S.prep} min</span></div>`:""}
       </div></div>
-    <p class="muted small" style="margin-top:10px">Logo, colours and font are edited only here; owner Settings links here. Full drag-and-drop builder is the connected build — this preview proves the arrangement model.</p>
+    <p class="muted small" style="margin-top:10px">Logo, colours and font are edited only here; owner Settings links here. Full drag-and-drop arrangement is edited in the builder; publishing from here isn't connected yet.</p>
   </div></div></div>`;
 }
 function bindYourPage(){
@@ -1145,82 +1378,68 @@ function bindYourPage(){
   document.querySelectorAll("[data-colour]").forEach(b=>b.onclick=()=>{S.pageColour=b.dataset.colour;render();});
   $("layoutSel").onchange=e=>{S.pageLayout=e.target.value;render();};
   document.querySelectorAll("[data-page-toggle]").forEach(b=>b.onclick=()=>{S.pageToggles[b.dataset.pageToggle]=!S.pageToggles[b.dataset.pageToggle];render();});
-  $("pageSave").onclick=()=>toast("Your Page saved — customers see the new shelf immediately (preview).");
+  $("pageSave").onclick=()=>toast("Your Page arrangement saved on this device. Publishing to the customer shelf isn't connected yet.");
 }
 
 /* ============ 8 · Money ============ */
+function moneyOrders(){
+  const now=new Date();const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const from=S.moneyRange==="week"?new Date(start-6*864e5):S.moneyRange==="month"?new Date(start-29*864e5):start;
+  return S.orders.filter(o=>o.status==="delivered"&&o.placedAt&&new Date(o.placedAt)>=from);
+}
 function viewMoney(){
   if(S.role==="staff")return `<h1>Money</h1><div class="empty"><strong>Manager or Owner mode needed.</strong><br>Staff never see aggregate money. Managers see today's summary; the owner sees everything.<br><button class="btn btn-primary btn-small" id="lockToManager" type="button" style="margin-top:14px">Lock and sign in as Manager</button></div>`;
-  const done=S.orders.filter(o=>o.status==="delivered");
-  const sales=done.reduce((s,o)=>s+o.food,0)+412.60;
-  const count=done.length+14;
-  const stats=`<div class="stat-grid">
-    <div class="stat"><p class="v">${money(sales)}</p><p class="l">Today's food sales (sample)</p></div>
-    <div class="stat"><p class="v">${count}</p><p class="l">Orders today</p></div>
-    <div class="stat"><p class="v">${money(sales/count)}</p><p class="l">Average order</p></div>
-    <div class="stat"><p class="v">${money(286.40)}</p><p class="l">Balance waiting for payout</p></div></div>`;
+  const done=moneyOrders();
+  const sales=done.reduce((sum,o)=>sum+o.food,0);
+  const count=done.length;
+  const rangeLabel=S.moneyRange==="today"?"today":S.moneyRange==="week"?"last 7 days":"last 30 days";
+  const statCards=`
+    <div class="stat"><p class="v">${money(sales)}</p><p class="l">Food sales (${rangeLabel})</p></div>
+    <div class="stat"><p class="v">${count}</p><p class="l">Delivered orders</p></div>
+    <div class="stat"><p class="v">${count?money(sales/count):"—"}</p><p class="l">Average food order</p></div>`;
   if(S.role==="manager")return `<h1>Money — today</h1><p class="sub">Manager daily summary only. Full Money, payouts and bank stay owner-only.</p>
-    <div style="margin-top:16px"><div class="stat-grid">
-    <div class="stat"><p class="v">${money(sales)}</p><p class="l">Today's food sales (sample)</p></div>
-    <div class="stat"><p class="v">${count}</p><p class="l">Orders today</p></div>
-    <div class="stat"><p class="v">${money(sales/count)}</p><p class="l">Average order</p></div></div></div>
+    <div style="margin-top:16px"><div class="stat-grid">${statCards}</div></div>
     <div class="note note-info">Refunds you issue carry your name and show on the owner's Money screen.</div>`;
   const refunds=S.orders.filter(o=>o.refund);
   const disputes=S.orders.filter(o=>o.dispute);
-  return `<div class="head-row"><div><h1>Money</h1><p class="sub">Plain numbers, no comparison against any other company. CounterDoor's monthly invoice is separate — never a cut of orders.</p></div>
+  const pickupSales=done.filter(o=>o.type==="pickup").reduce((sum,o)=>sum+o.food,0);
+  const deliverySales=sales-pickupSales;
+  const deliverySide=done.reduce((sum,o)=>sum+o.fee+o.tip,0);
+  const itemCounts={};
+  done.forEach(o=>o.items.forEach(i=>{itemCounts[i.name]=(itemCounts[i.name]||0)+i.qty;}));
+  const topItems=Object.entries(itemCounts).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  return `<div class="head-row"><div><h1>Money</h1><p class="sub">Plain numbers from delivered orders. CounterDoor's monthly invoice is separate — never a cut of orders.</p></div>
     <div style="display:flex;gap:8px">${["today","week","month"].map(r=>`<button class="chip-btn ${S.moneyRange===r?"is-active":""}" data-range="${r}" type="button">${r[0].toUpperCase()+r.slice(1)}</button>`).join("")}</div></div>
-  ${stats}
+  <div class="stat-grid">${statCards}
+    <div class="stat"><p class="v">—</p><p class="l">Balance waiting for payout (bank not connected)</p></div></div>
   <div class="grid2" style="margin-top:12px"><div>
-    <div class="card"><h2 style="font-size:17px">Sales by day</h2>
-      <div class="bars">${[["Thu",320],["Fri",540],["Sat",690],["Sun",610],["Mon",380],["Tue",430],["Today",Math.round(sales)]].map(([d,v],i,arr)=>`<div class="bar-col"><div class="bar ${i===arr.length-1?"today":""}" style="height:${Math.max(8,v/7)}px" title="${d}: ${money(v)}"></div><span>${d}</span></div>`).join("")}</div>
-      <div style="margin-top:14px">
-        <div class="kv"><span>Pickup sales</span><b>${money(sales*0.38)}</b></div>
-        <div class="kv"><span>Delivery food sales</span><b>${money(sales*0.62)}</b></div>
-        <div class="kv"><span>Delivery fee + tips → delivery side</span><b>${money(96.35)}</b></div>
-        <div class="kv"><span>Pickup tips (own line, only if turned on)</span><b>${S.pickupTip?money(18.50):"Off"}</b></div>
-        <div class="kv"><span>Card fees (split proportionally)</span><b>−${money(21.74)}</b></div>
+    <div class="card"><h2 style="font-size:17px">Sales split (${rangeLabel})</h2>
+      <div style="margin-top:10px">
+        <div class="kv"><span>Pickup food sales</span><b>${money(pickupSales)}</b></div>
+        <div class="kv"><span>Delivery food sales</span><b>${money(deliverySales)}</b></div>
+        <div class="kv"><span>Delivery fee + tips → delivery side</span><b>${money(deliverySide)}</b></div>
+        <div class="kv"><span>Refunds issued (all orders shown)</span><b>−${money(refunds.reduce((sum,o)=>sum+o.refund.amount,0))}</b></div>
       </div></div>
     <div class="card"><h2 style="font-size:17px">Payouts</h2>
-      <div style="margin-top:10px">
-        <div class="kv"><span>Next payout (daily automatic)</span><b>${money(286.40)}</b></div>
-        <div class="kv"><span>Expected</span><b>3 business days</b></div>
-        <div class="kv"><span>First payout after going live</span><b>7–14 days</b></div>
-        <div class="kv"><span>Last payout sent</span><b>${money(512.18)}</b></div>
-      </div>
-      <button class="btn btn-secondary btn-small" id="payoutBtn" type="button" style="margin-top:12px">Payout details</button>
-      <p class="muted small" style="margin-top:8px">Never quote 3-day money for week one — first payout typically lands 7–14 days after the first live payment.</p></div>
+      <div class="note note-info" style="margin-top:10px">Payout bank isn't connected yet, so there is no payout balance to show. Connect Stripe payouts in Settings → Bank.</div>
+      <p class="muted small" style="margin-top:8px">Once connected: normal payouts about 3 business days; the first payout typically lands 7–14 days after the first live payment. Never quote 3-day money for week one.</p></div>
   </div><div>
     <div class="card"><h2 style="font-size:17px">Refunds & disputes</h2>
       ${refunds.map(o=>`<div class="switch-row"><span class="grow"><strong>${o.id}</strong> · −${money(o.refund.amount)}<br><span class="muted small">by ${esc(o.refund.by)} — ${esc(o.refund.reason)}</span></span>
         <button class="chip-btn" data-open-order="${o.id}" type="button">Open</button></div>`).join("")||'<p class="muted" style="margin-top:8px">No refunds.</p>'}
       ${disputes.map(o=>`<div class="note note-error">Dispute ${money(o.dispute.amount)} on ${o.id} — evidence deadline ${esc(o.dispute.deadline)}. <button class="text-button" data-open-order="${o.id}" type="button" style="min-height:0;padding:2px 4px">Open order →</button></div>`).join("")}
     </div>
-    <div class="card"><h2 style="font-size:17px">Item sales</h2>
-      ${[["Butter Chicken",42],["Garlic Naan",58],["Chicken Biryani",31],["Mango Lassi",9],["Dal Tadka",2]].map(([n,c])=>`<div class="switch-row"><span class="grow">${n}</span><strong class="num">${c}</strong><button class="chip-btn" data-goto-menu="${esc(n)}" type="button">Menu</button></div>`).join("")}
-      <p class="muted small" style="margin-top:8px">Best sellers and items that do not sell — tap Menu to fix price, photo or drop it.</p></div>
-    <div class="card"><h2 style="font-size:17px">Customer funnel (counts only)</h2>
-      <div class="funnel">${[["Opened menu",320],["Added to cart",180],["Started checkout",120],["Verified phone",104],["Reached payment",98],["Completed order",count+72]].map(([l,v])=>`
-        <div class="funnel-row"><span>${l}</span><div class="funnel-track"><div class="funnel-fill" style="width:${Math.round(v/320*100)}%"></div></div><strong class="num">${v}</strong></div>`).join("")}</div>
-      <p class="muted small" style="margin-top:8px">Counts only — no tracking of individual non-ordering visitors.</p></div>
+    <div class="card"><h2 style="font-size:17px">Item sales (${rangeLabel})</h2>
+      ${topItems.length?topItems.map(([n,c])=>`<div class="switch-row"><span class="grow">${esc(n)}</span><strong class="num">${c}</strong><button class="chip-btn" data-goto-menu="${esc(n)}" type="button">Menu</button></div>`).join(""):'<p class="muted" style="margin-top:8px">No delivered orders in this range yet.</p>'}
+    </div>
   </div></div>`;
 }
 function bindMoney(){
   const lm=$("lockToManager");if(lm){lm.onclick=()=>{lockNow();selectLockRole("manager");};return;}
-  document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{S.moneyRange=b.dataset.range;render();toast(`Showing ${b.dataset.range} (sample numbers).`);});
+  document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{S.moneyRange=b.dataset.range;render();});
   document.querySelectorAll("[data-open-order]").forEach(b=>b.onclick=()=>{S.screen="order:"+b.dataset.openOrder;render();window.scrollTo(0,0);});
   document.querySelectorAll("[data-goto-menu]").forEach(b=>b.onclick=()=>{S.menuSearch=b.dataset.gotoMenu;S.screen="menu";render();});
-  const pb=$("payoutBtn");if(pb)pb.onclick=()=>openSheet(`<h2>Payout details</h2>
-    <div style="margin-top:10px"><div class="kv"><span>Gross</span><b>${money(318.90)}</b></div>
-    <div class="kv"><span>Card fees</span><b>−${money(9.55)}</b></div>
-    <div class="kv"><span>Refunds</span><b>−${money(3.99)}</b></div>
-    <div class="kv"><span>Delivery side</span><b>−${money(18.96)}</b></div>
-    <div class="kv total"><span>Net to bank</span><b>${money(286.40)}</b></div></div>
-    <p class="muted small" style="margin-top:10px">Matches the bank deposit. Tax/HST reporting by rate and accountant export live here in the connected build.</p>
-    <div class="actions"><button class="btn btn-secondary" id="exportBtn" type="button">Export for accountant (CSV)</button>
-    <button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
-  document.addEventListener("click",function h(e){if(e.target.id==="exportBtn"){closeSheet();toast("Accountant export is a preview seam — CSV connects with the backend.");document.removeEventListener("click",h);}});
 }
-
 /* ============ 9 · History ============ */
 function viewHistory(){
   const filters=[["all","All"],["pickup","Pickup"],["delivery","Delivery"],["refunded","Refunded"],["complaints","Complaints"],["low","Low rating"]];
@@ -1246,7 +1465,7 @@ function bindHistory(){
   $("historySearch").addEventListener("input",e=>{S.historySearch=e.target.value;const pos=e.target.selectionStart;render();const el=$("historySearch");el.focus();el.setSelectionRange(pos,pos);});
   document.querySelectorAll("[data-hfilter]").forEach(b=>b.onclick=()=>{S.historyFilter=b.dataset.hfilter;render();});
   const ch=$("clearHistory");if(ch)ch.onclick=()=>{S.historySearch="";S.historyFilter="all";render();};
-  const ex=$("exportAll");if(ex)ex.onclick=()=>toast("Menu/customers/orders CSV export is a preview seam — connects with the backend.");
+  const ex=$("exportAll");if(ex)ex.onclick=()=>notConnected("CSV export");
   bindOrderCards();
 }
 
@@ -1254,6 +1473,110 @@ function bindHistory(){
 function switchRow(label,sub,key){
   return `<div class="switch-row"><span class="grow"><strong>${label}</strong>${sub?`<br><span class="muted small">${sub}</span>`:""}</span>
   <button class="switch" role="switch" aria-checked="${!!S[key]}" data-switch="${key}" type="button" aria-label="${label}"></button></div>`;
+}
+
+async function refreshWhatsAppStatus(force){
+  if(!CD||S.whatsappLoading)return;
+  if(S.whatsappStatus&&!force&&
+     (S.role!=="owner"||S.whatsappStatus.can_edit))return;
+  S.whatsappLoading=true;
+  try{
+    S.whatsappStatus=await CD.whatsappStatus();
+    S.whatsappStatusError="";
+  }catch(e){
+    S.whatsappStatusError=CD.plainError(e&&e.message||e);
+  }finally{
+    S.whatsappLoading=false;
+    if(S.role&&S.screen==="settings")render();
+  }
+}
+function whatsappSettingsCard(){
+  const w=S.whatsappStatus;
+  const connected=!!(w&&w.connected);
+  const statusLabel=!w?"Checking…":connected?(w.status==="connected"?"Connected":"Ready — waiting for first Meta webhook"):w.status==="error"?"Needs attention":"Not connected";
+  const badgeClass=connected?"green":w&&w.status==="error"?"red":"amber";
+  let html=`<div class="card"><h2 style="font-size:17px">WhatsApp verification + updates</h2>
+    <p style="margin-top:10px"><span class="badge ${badgeClass}">${statusLabel}</span>
+    ${w&&w.display_phone_number?`<span class="badge">${esc(w.display_phone_number)}</span>`:""}</p>
+    <p class="muted small" style="margin-top:8px">For now, one CounterDoor WhatsApp Business number receives verification messages and sends essential updates, naming this restaurant in every message. Later, this restaurant can connect its own WhatsApp Business number and messages will use that number instead. Customers send first — no SMS code. Reply STOP opts out.</p>`;
+  if(S.whatsappStatusError)html+=`<div class="note note-error" style="margin-top:12px">WhatsApp status could not load: ${esc(S.whatsappStatusError)}</div>`;
+  if(w){
+    html+=`<div style="margin-top:10px">
+      <div class="kv"><span>WhatsApp number</span><b>${w.sender_scope==="restaurant"?"Restaurant own number":"CounterDoor platform number"}</b></div>
+      <div class="kv"><span>Verification</span><b>${w.verification_enabled?"On":"Off"}</b></div>
+      <div class="kv"><span>Customer updates</span><b>${w.updates_enabled?"On":"Off"}</b></div>
+      <div class="kv"><span>Queued / failed</span><b>${w.queued_count||0} queued · ${w.failed_count||0} failed</b></div>
+      <div class="kv"><span>Sent today</span><b>${w.sent_today_count||0}</b></div>
+      <div class="kv"><span>Last Meta webhook</span><b>${w.last_webhook_at?esc(new Date(w.last_webhook_at).toLocaleString("en-CA")):"Not received yet"}</b></div>
+    </div>`;
+    if(w.status_detail)html+=`<div class="note note-amber" style="margin-top:12px">${esc(w.status_detail)}</div>`;
+  }
+  html+=`<div class="controls" style="margin-bottom:0">
+      <button class="chip-btn" id="whatsappRefresh" type="button">Refresh WhatsApp status</button>
+      <button class="chip-btn" id="whatsappProcess" type="button">Send queued WhatsApp updates</button>
+    </div><div id="whatsappSettingsError" aria-live="polite"></div>`;
+  if(S.role==="owner"&&w){
+    html+=`<div style="border-top:1px solid var(--line);margin-top:18px;padding-top:14px">
+      <strong style="font-size:15px">Owner WhatsApp setup</strong>
+      <p class="muted small" style="margin-top:6px">Routing facts only. Meta access tokens and app secrets stay in server secrets — never type them here. Testing uses Meta's test sender with the owner's own mobile as a verified recipient; production should use a separate dedicated CounterDoor business number, not a personal daily number. The platform number cannot verify itself by messaging itself — use a separate owner/customer phone.</p>
+      <div class="field"><label for="waSenderScope">WhatsApp number source</label><select id="waSenderScope"><option value="platform" ${w.sender_scope!=="restaurant"?"selected":""}>CounterDoor platform number (for now)</option><option value="restaurant" ${w.sender_scope==="restaurant"?"selected":""}>Restaurant own WhatsApp number (later)</option></select></div>
+      <div class="field"><label for="waDisplay">WhatsApp display number (+1 format)</label><input id="waDisplay" type="tel" autocomplete="tel" maxlength="20" placeholder="+1 902 555 0100" value="${esc(w.display_phone_number||"")}"></div>
+      <div class="field"><label for="waPhoneId">Meta phone-number ID</label><input id="waPhoneId" type="text" autocomplete="off" maxlength="64" placeholder="From Meta WhatsApp API Setup" value="${esc(w.phone_number_id||"")}"></div>
+      <div class="field"><label for="waWabaId">WhatsApp Business Account ID</label><input id="waWabaId" type="text" autocomplete="off" maxlength="64" placeholder="From Meta WhatsApp API Setup" value="${esc(w.waba_id||"")}"></div>
+      <div class="field-row">
+        <div class="field"><label for="waLanguage">Template language</label><input id="waLanguage" type="text" autocomplete="off" maxlength="10" value="${esc(w.template_language||"en_CA")}"></div>
+        <div class="field"><label for="waOrderTemplate">Order-update template</label><input id="waOrderTemplate" type="text" autocomplete="off" maxlength="512" placeholder="counterdoor_order_update" value="${esc(w.order_update_template_name||"")}"></div>
+      </div>
+      <div class="field"><label for="waPaymentTemplate">Payment-link template</label><input id="waPaymentTemplate" type="text" autocomplete="off" maxlength="512" placeholder="counterdoor_payment_link" value="${esc(w.payment_link_template_name||"")}"></div>
+      <label class="switch-row" style="align-items:flex-start;cursor:pointer"><input id="waVerification" type="checkbox" ${w.verification_enabled?"checked":""} style="width:21px;height:21px;flex:none;margin-top:2px;accent-color:var(--green)"><span class="grow"><strong>WhatsApp verification on</strong><br><span class="muted small">Required before web customers can place an order.</span></span></label>
+      <label class="switch-row" style="align-items:flex-start;cursor:pointer"><input id="waUpdates" type="checkbox" ${w.updates_enabled?"checked":""} style="width:21px;height:21px;flex:none;margin-top:2px;accent-color:var(--green)"><span class="grow"><strong>WhatsApp customer updates on</strong><br><span class="muted small">Essential order updates and payment links only.</span></span></label>
+      <button class="btn btn-primary btn-small" id="whatsappSave" type="button" style="margin-top:14px">Save WhatsApp settings</button>
+    </div>`;
+  }else if(S.role!=="owner"){
+    html+=`<p class="muted small" style="margin-top:10px">Owner mode changes WhatsApp setup. Staff can refresh status and send queued updates.</p>`;
+  }
+  return html+`</div>`;
+}
+function bindWhatsAppSettings(){
+  refreshWhatsAppStatus(false);
+  const refresh=$("whatsappRefresh");
+  if(refresh)refresh.onclick=()=>refreshWhatsAppStatus(true);
+  const process=$("whatsappProcess");
+  if(process)process.onclick=async()=>{
+    const err=$("whatsappSettingsError");
+    process.disabled=true;process.textContent="Sending…";if(err)err.innerHTML="";
+    try{
+      const res=await CD.processWhatsAppUpdates();
+      toast(`WhatsApp queue checked: ${res.sent||0} sent, ${res.queued||0} queued, ${res.failed||0} failed.`);
+      await refreshWhatsAppStatus(true);
+    }catch(e){
+      if(err)err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+    }finally{process.disabled=false;process.textContent="Send queued WhatsApp updates";}
+  };
+  const save=$("whatsappSave");
+  if(save)save.onclick=async()=>{
+    const err=$("whatsappSettingsError");
+    save.disabled=true;save.textContent="Saving…";if(err)err.innerHTML="";
+    try{
+      S.whatsappStatus=await CD.setWhatsAppConfig({
+        display_phone_number:$("waDisplay").value.trim(),
+        phone_number_id:$("waPhoneId").value.trim(),
+        waba_id:$("waWabaId").value.trim(),
+        template_language:$("waLanguage").value.trim()||"en_CA",
+        order_update_template_name:$("waOrderTemplate").value.trim(),
+        payment_link_template_name:$("waPaymentTemplate").value.trim(),
+        sender_scope:$("waSenderScope").value,
+        verification_enabled:$("waVerification").checked,
+        updates_enabled:$("waUpdates").checked,
+      });
+      S.whatsappStatusError="";
+      toast("WhatsApp settings saved.");
+      render();
+    }catch(e){
+      if(err)err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+      save.disabled=false;save.textContent="Save WhatsApp settings";
+    }
+  };
 }
 function viewSettings(){
   const paused=S.pausedUntil>Date.now();
@@ -1264,16 +1587,14 @@ function viewSettings(){
     <span class="badge">${paused?"Orders paused":"Open · till "+esc(S.todayClose)}</span></p>
     <p class="muted small" id="syncStatusLine" style="margin-top:10px">${esc(syncLine())}</p>
     <div class="controls" style="margin-bottom:0">
-      ${cdStatus().mode==="remote"&&cdStatus().signedIn?`<button class="chip-btn" id="settingsSignOut" type="button">Sign out of restaurant account</button>`:""}
-      ${cdStatus().mode!=="remote"?`<button class="chip-btn" id="settingsExitDemo" type="button">Exit local demo mode — connect</button>`:""}
-      <button class="chip-btn" id="reconnectPrinter" type="button">Reconnect printer</button>
-      <button class="chip-btn" id="testPrint" type="button">Test print</button>
-      <button class="chip-btn" id="toggleOnline" type="button">${S.online?"Simulate internet down":"Reconnect internet"}</button>
+      ${cdStatus().signedIn?`<button class="chip-btn" id="settingsSignOut" type="button">Sign out of restaurant account</button>`:""}
+      <button class="chip-btn" id="retrySyncSettings" type="button">Try reconnecting</button>
+      <button class="chip-btn" id="checkPrinter" type="button">Check printer</button>
     </div></div>
   <div class="card"><h2 style="font-size:17px">Everyday (staff)</h2>
     <div class="field"><label for="volRange">Alert volume — ${S.volume}%</label>
       <input id="volRange" type="range" min="0" max="100" value="${S.volume}"></div>
-    <button class="btn btn-secondary btn-small" id="testSound" type="button">Test sound</button>
+    <button class="btn btn-secondary btn-small" id="testSound" type="button">Play alert sound</button>
     <div class="switch-row" style="margin-top:8px"><span class="grow"><strong>Current prep time</strong><br><span class="muted small">Customer promise, raised when busy</span></span>
       <span class="stepper"><button id="prepMinus" type="button">−</button><span>${S.prep} min</span><button id="prepPlus" type="button">+</button></span></div>
     <div class="controls">${paused?`<button class="chip-btn" id="resumeBtn" type="button">Resume orders</button>`:[15,30,60].map(m=>`<button class="chip-btn" data-pause="${m}" type="button">Pause ${m} min</button>`).join("")}</div>
@@ -1282,9 +1603,10 @@ function viewSettings(){
     <div class="field"><label for="todayClose">Today's closing time (today only)</label><input id="todayClose" type="text" value="${esc(S.todayClose)}"></div>
     <button class="btn btn-secondary btn-small" id="saveToday" type="button" style="margin-top:12px">Save today's hours</button>
     <div class="controls" style="margin-bottom:0">
-      <button class="chip-btn" id="testOrderBtn" type="button">Send test order (training)</button>
       <button class="chip-btn" id="helpBtn" type="button">Help / support</button>
     </div></div>`;
+  html+=whatsappSettingsCard();
+  html+=pinSettingsCard();
   if(S.role!=="owner"){
     html+=`<div class="empty"><strong>Owner business settings are locked.</strong><br>Hours, delivery zone and fee, tax, bank, subscription and manager access need the owner PIN.<br>
     <button class="btn btn-primary btn-small" id="lockToOwner" type="button" style="margin-top:14px">Lock and sign in as Owner</button></div>`;
@@ -1303,25 +1625,15 @@ function viewSettings(){
     <p class="muted small" id="feeExample" style="margin-top:8px"></p>
     <div class="field-row">
       <div class="field"><label for="taxRate">Tax rate (%)</label><input id="taxRate" type="number" min="0" step="0.5" value="${S.taxRate}"></div>
-      <div class="field"><label for="hstNum">Legal name / HST number (receipts)</label><input id="hstNum" type="text" placeholder="Sample Kitchen Inc. · HST 000000000"></div>
+      <div class="field"><label for="hstNum">Legal name / HST number (receipts)</label><input id="hstNum" type="text" placeholder="Legal name · HST number"></div>
     </div>
     ${switchRow("Pickup tip option","Default off. If on, nothing preselected; money goes to the restaurant as its own Money line.","pickupTip")}
     ${switchRow("Delivery connection","Owner on/off. Restaurant connects only to the delivery company, never directly to a driver. No connection until delivery-company software exists.","deliveryConnected")}
     <button class="btn btn-primary btn-small" id="saveOwner" type="button" style="margin-top:14px">Save business rules</button>
   </div>
-  <div class="card"><h2 style="font-size:17px">Manager access & codes</h2>
-    ${S.managers.map((m,i)=>`<div class="switch-row"><span class="grow"><strong>${esc(m.name)}</strong><br><span class="muted small">PIN ${esc(m.pin)} · refunds + daily summary</span></span>
-      <button class="chip-btn" data-remove-manager="${i}" type="button">Remove</button></div>`).join("")}
-    <div class="field"><label for="newManager">Give manager access to</label><input id="newManager" type="text" placeholder="Name (can be a staff member)"></div>
-    <div class="controls" style="margin-bottom:0">
-      <button class="chip-btn" id="addManager" type="button">Add manager + set PIN</button>
-      <button class="chip-btn" id="resetStaffCode" type="button">Reset staff code</button>
-      <button class="chip-btn" id="changeOwnerPin" type="button">Change owner PIN</button>
-    </div>
-    <p class="muted small" style="margin-top:8px">Codes are reset, never shown. Changing a code kills existing sessions. Enrolled devices only; revoke a lost tablet here in the connected build.</p></div>
   <div class="card"><h2 style="font-size:17px">Bank, subscription, setup</h2>
     <div style="margin-top:10px">
-      <div class="kv"><span>Payout bank</span><b>Not connected (demo)</b></div>
+      <div class="kv"><span>Payout bank</span><b>Not connected yet</b></div>
       <div class="kv"><span>Subscription</span><b>$149/mo working price · autopay on</b></div>
       <div class="kv"><span>Setup fee</span><b>$199, waived on 12-month commitment</b></div>
     </div>
@@ -1331,18 +1643,77 @@ function viewSettings(){
       <button class="chip-btn" id="setupBtn" type="button">Open setup wizard</button>
       <button class="chip-btn" id="cancelBtn" type="button">Cancel / exit</button>
     </div>
-    <p class="muted small" style="margin-top:8px">Demo go-live works without a bank and says so plainly; real paid orders need payout setup. Missed payment: 7-day grace, then new ordering pauses at next opening — never mid-service.</p></div>`;
+    <p class="muted small" style="margin-top:8px">Paid orders need payout setup connected first. Missed payment: 7-day grace, then new ordering pauses at next opening — never mid-service.</p></div>`;
   return html;
+}
+function pinSettingsCard(){
+  if(S.role==="staff")return `<div class="card"><h2 style="font-size:17px">PINs</h2>
+    <p class="muted small" style="margin-top:8px">Forgot the staff code? Ask a manager or the owner to reset it. Codes are reset, never shown.</p></div>`;
+  const roles=S.role==="owner"?["staff","manager","owner"]:["staff"];
+  return `<div class="card"><h2 style="font-size:17px">PINs</h2>
+    <p class="muted small" style="margin-top:8px">${S.role==="owner"?"Change or reset any PIN.":"Reset the staff PIN."} Changing a PIN locks other devices signed in with the old one. PINs are checked on the server and never shown.</p>
+    <div class="field"><label for="pinRole">Role</label><select id="pinRole">${roles.map(r=>`<option value="${r}">${ROLE_LABEL[r]} PIN</option>`).join("")}</select></div>
+    <div class="field"><label for="pinNew">New 6-digit PIN</label><input id="pinNew" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="6 digits"></div>
+    <div class="field"><label for="pinNew2">Type it again</label><input id="pinNew2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="6 digits again"></div>
+    <div id="pinChangeError" aria-live="polite"></div>
+    <button class="btn btn-primary btn-small" id="pinChangeBtn" type="button" style="margin-top:14px">Change PIN</button>
+    ${S.role==="owner"?`<div style="border-top:1px solid var(--line);margin-top:18px;padding-top:14px">
+      <strong style="font-size:15px">Owner recovery phone</strong>
+      <p class="muted small" style="margin-top:6px">If you forget the owner PIN, a text code goes to this number so you can reset it. Use your own mobile.</p>
+      <div class="field"><label for="ownerPhone">Owner mobile (+1 format)</label><input id="ownerPhone" type="tel" autocomplete="tel" maxlength="20" placeholder="+1 902 555 0100"></div>
+      <div id="ownerPhoneError" aria-live="polite"></div>
+      <button class="btn btn-secondary btn-small" id="ownerPhoneBtn" type="button" style="margin-top:12px">Save recovery phone</button></div>`:""}
+    </div>`;
+}
+function bindPinSettings(){
+  const opb=$("ownerPhoneBtn");
+  if(opb)opb.onclick=async()=>{
+    const err=$("ownerPhoneError");const raw=$("ownerPhone").value.trim();
+    const digits=raw.replace(/[^0-9]/g,"");
+    const phone=raw.startsWith("+")?"+"+digits:(digits.length===10?"+1"+digits:digits.length===11&&digits.startsWith("1")?"+"+digits:"");
+    if(!/^\+[0-9]{11,15}$/.test(phone)){err.innerHTML=`<div class="note note-error">Enter your mobile in +1 format, for example +1 902 555 0100.</div>`;return;}
+    opb.disabled=true;opb.textContent="Saving…";err.innerHTML="";
+    try{
+      const res=await CD.setOwnerPhone(phone);
+      err.innerHTML=`<div class="note note-ok">Recovery phone saved (ending ${esc(String(res.phone_last4||phone.slice(-4)))}).</div>`;
+      $("ownerPhone").value="";
+    }catch(e){err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;}
+    opb.disabled=false;opb.textContent="Save recovery phone";
+  };
+  const btn=$("pinChangeBtn");if(!btn)return;
+  btn.onclick=()=>{
+    const role=$("pinRole").value,a=$("pinNew").value.trim(),b=$("pinNew2").value.trim();
+    const err=$("pinChangeError");
+    const bad=trivialPin(a);
+    if(bad){err.innerHTML=`<div class="note note-error">${esc(bad)}</div>`;return;}
+    if(a!==b){err.innerHTML=`<div class="note note-error">PINs do not match. Type the same PIN twice.</div>`;return;}
+    confirmSheet("Change "+ROLE_LABEL[role]+" PIN?",
+      "The old "+ROLE_LABEL[role]+" PIN stops working right away and devices using it lock.",
+      "Change PIN",async()=>{
+        try{
+          const res=await CD.setPin(role,a);
+          $("pinNew").value="";$("pinNew2").value="";err.innerHTML="";
+          const st=await CD.pinStatus();S.pinStatus=st;
+          /* Own-initiated change: adopt the new code_version so this
+             device does not relock itself on the next poll. Other
+             devices still relock. Owner changing own PIN relocks below. */
+          S.pinCodeVersion=st.code_version;
+          try{sessionStorage.setItem("counterdoor-pin-version",String(st.code_version));}catch(e){}
+          toast(ROLE_LABEL[role]+" PIN changed.");
+          if(role===S.role&&S.role==="owner"){lockNow();pinMsg("ok","Owner PIN changed. Enter the new PIN.");}
+        }catch(e){err.innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;}
+      },true);
+  };
 }
 function feeExampleText(){return `Example: 4 km = ${money(feeForKm(4))} · 6 km = ${money(feeForKm(6))}. Exact fee shows in the customer total before payment.`;}
 function bindSettings(){
-  const so=$("settingsSignOut");if(so)so.onclick=()=>{CD.signOut();lockNow();buildLock();toast("Signed out of the restaurant account.");};
-  const ed=$("settingsExitDemo");if(ed)ed.onclick=()=>{CD.setDemoMode(false);location.reload();};
-  $("reconnectPrinter").onclick=()=>{S.printer=true;render();toast("Printer reconnected (preview).");};
-  $("testPrint").onclick=()=>toast(S.printer?"Test ticket printed (preview).":"Printer not connected — reconnect first. Accepting orders is never blocked.");
-  $("toggleOnline").onclick=()=>{S.online=!S.online;render();toast(S.online?"Back online — queued updates synced (preview).":"Internet down: customer ordering paused politely, accepted orders stay visible.");};
+  const so=$("settingsSignOut");if(so)so.onclick=()=>{CD.signOut();S.pinStatus=null;S.whatsappStatus=null;lockNow();toast("Signed out of the restaurant account.");};
+  bindWhatsAppSettings();
+  bindPinSettings();
+  $("retrySyncSettings").onclick=async()=>{try{await CD.syncNow();toast("Connected.");}catch(e){toast("Still can't connect: "+CD.plainError(e&&e.message||e));}render();};
+  $("checkPrinter").onclick=()=>{S.printerBanner=true;renderBanners();toast("Printer isn't connected yet. Accepting orders is never blocked.");};
   $("volRange").addEventListener("input",e=>{S.volume=+e.target.value;e.target.previousElementSibling;render();const r=$("volRange");r.focus();});
-  $("testSound").onclick=()=>{beep();toast(`Alert sound at ${S.volume}% (preview).`);};
+  $("testSound").onclick=()=>{beep();toast(`Alert sound at ${S.volume}%.`);};
   $("prepMinus").onclick=()=>{S.prep=Math.max(5,S.prep-5);pushConfig();render();};
   $("prepPlus").onclick=()=>{S.prep=Math.min(90,S.prep+5);pushConfig();render();};
   document.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{S.pausedUntil=Date.now()+ +b.dataset.pause*60000;pushConfig();render();toast(`Paused ${b.dataset.pause} min, auto-resume after.`);});
@@ -1350,14 +1721,10 @@ function bindSettings(){
   document.querySelectorAll("[data-switch]").forEach(b=>b.onclick=()=>{
     const k=b.dataset.switch;S[k]=!S[k];
     if(k==="largeText")document.body.classList.toggle("large-text",S.largeText);
-    pushConfig();render();toast(`${k==="autoSend"?"Auto-send":k==="largeText"?"Large text":k==="pickupTip"?"Pickup tip":"Delivery connection"} ${S[k]?"on":"off"} (preview).`);
+    pushConfig();render();toast(`${k==="autoSend"?"Auto-send":k==="largeText"?"Large text":k==="pickupTip"?"Pickup tip":"Delivery connection"} ${S[k]?"on":"off"}.`);
   });
   $("saveToday").onclick=()=>{S.todayClose=$("todayClose").value.trim()||S.todayClose;render();toast(`Today closes ${S.todayClose}. Permanent hours stay owner-only.`);};
-  $("testOrderBtn").onclick=()=>{
-    seq++;S.orders.unshift({id:"TEST"+seq,status:"test",type:"pickup",customer:"Training",phone:"—",items:[{name:"Butter Chicken",qty:1,price:18.99}],food:18.99,fee:0,tip:0,placed:"just now",driver:"",forwarded:false,messages:[],allergy:""});
-    S.screen="orders";S.orderTab="live";render();toast("TEST order in Live — never prints, forwards, or touches Money/History.");
-  };
-  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v0.5.0 preview · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
+  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v1.2.1 · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
     <p class="muted" style="margin-top:8px">Support contact and training videos connect here. For disputes, Noor helps clients and shows them how to handle them.</p>
     <div class="actions"><button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
   const lo=$("lockToOwner");if(lo){lo.onclick=()=>{lockNow();selectLockRole("owner");};return;}
@@ -1367,31 +1734,27 @@ function bindSettings(){
     S.feeBase=parseFloat($("feeBase").value)||0;S.feeBaseKm=parseFloat($("feeKm").value)||0;S.feePerKm=parseFloat($("feePerKm").value)||0;
     $("feeExample").textContent=feeExampleText();
   }));
-  $("saveOwner").onclick=()=>{S.minimum=parseFloat($("minimum").value)||0;S.taxRate=parseFloat($("taxRate").value)||0;render();toast("Business rules saved — customer page, checkout and money split follow immediately (preview).");};
+  $("saveOwner").onclick=()=>{S.minimum=parseFloat($("minimum").value)||0;S.taxRate=parseFloat($("taxRate").value)||0;render();toast("Business rules saved on this device. Server business-rule sync isn't connected yet.");};
   $("gotoPage").onclick=()=>{S.screen="yourpage";render();window.scrollTo(0,0);};
-  document.querySelectorAll("[data-remove-manager]").forEach(b=>b.onclick=()=>{const m=S.managers.splice(+b.dataset.removeManager,1)[0];render();toast(`Manager access removed for ${m.name}.`,"Undo",()=>{S.managers.push(m);render();});});
-  $("addManager").onclick=()=>{const n=$("newManager").value.trim();if(!n){toast("Type a name first.");return;}
-    S.managers.push({name:n+" (manager)",pin:"set by owner"});render();toast(`Manager access given to ${n}; owner sets their PIN. Every refund carries their name.`);};
-  $("resetStaffCode").onclick=()=>toast("Staff code reset flow opens here — new code kills old sessions (preview seam).");
-  $("changeOwnerPin").onclick=()=>toast("Owner PIN change needs the current PIN first (preview seam).");
-  $("bankBtn").onclick=()=>seam("Payout bank + Stripe KYC");
+  $("bankBtn").onclick=()=>notConnected("Payout bank + Stripe KYC");
   $("autopayBtn").onclick=()=>openSheet(`<h2>Subscription autopay</h2><p class="muted" style="margin-top:8px">Card on file, separate from the payout bank. Manual pay by card link if autopay is off. A free month shifts the due date. Per-branch billing. Cancelling autopay alerts Noor's admin panel, where payments are watched manually.</p>
     <div class="actions"><button class="btn btn-secondary" id="payLinkBtn" type="button">Send manual pay link</button>
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
-  document.addEventListener("click",function h(e){if(e.target.id==="payLinkBtn"){closeSheet();toast("Manual pay link ready (preview seam).");document.removeEventListener("click",h);}});
+  document.addEventListener("click",function h(e){if(e.target.id==="payLinkBtn"){closeSheet();notConnected("Manual pay link");document.removeEventListener("click",h);}});
   $("setupBtn").onclick=()=>{S.screen="setup";render();window.scrollTo(0,0);};
-  $("cancelBtn").onclick=()=>confirmSheet("Cancel / exit?","Data stays exportable 90 days; the ordering link shows a polite notice for 30 days. Live paid orders, refunds, disputes, Money and export keep working through any lockout.","See exit steps",()=>toast("Exit flow is a preview seam — agreement and data export connect with the backend."),true);
+  $("cancelBtn").onclick=()=>confirmSheet("Cancel / exit?","Data stays exportable 90 days; the ordering link shows a polite notice for 30 days. Live paid orders, refunds, disputes, Money and export keep working through any lockout.","See exit steps",()=>notConnected("Exit flow"),true);
 }
 
 /* ============ 12 · Setup wizard ============ */
 const SETUP_STEPS=[
-  ["Owner phone + PIN","Verified by phone code, then set the owner PIN. No password. Staff code and manager codes are set here too.","Send phone code"],
+  ["Owner account + PINs","Owner signs in by email, then sets Staff, Manager and Owner PINs. Daily use is the PIN tabs.","Open PIN settings"],
   ["Name, address, hours","The basics customers see, in the restaurant timezone.","Save basics"],
   ["Menu","Paste a link or upload photo/PDF/scan — or add items manually. You confirm every price once before live.","Import / add menu"],
   ["Delivery area + fee","Zone, minimum, and the delivery-company-set fee formula you enter here, with a plain example total.","Save delivery rules"],
-  ["Bank + printer","Skippable for demo; required for real paid orders, said plainly. Stripe verification status shows its fix step.","Connect / skip for demo"],
-  ["Your ordering link","Inside your website with its colours, or a Google-profile link. No website? We can build one.","Preview customer page"],
-  ["Test order + Go Live","See exactly what customers see, run a marked test order together, then go live.","Run test order"],
+  ["WhatsApp verification + updates","For now, connect one CounterDoor WhatsApp Business number in Meta, add routing facts in Settings, and approve the two utility templates. Customers message that CounterDoor number to verify and get essential updates naming this restaurant. A restaurant own number can replace it later by configuration.","Open WhatsApp settings"],
+  ["Bank + printer","Required before paid orders can run. Stripe verification status shows its fix step.","Connect bank"],
+  ["Your ordering link","Inside your website with its colours, or a Google-profile link. No website? We can build one.","View customer page"],
+  ["Go live","See exactly what customers see, then go live once WhatsApp, card payment and payouts are connected.","Check go-live"],
 ];
 function viewSetup(){
   const i=S.setupStep,[title,body,action]=SETUP_STEPS[i];
@@ -1401,11 +1764,11 @@ function viewSetup(){
   <p class="muted small">Step ${i+1} of ${SETUP_STEPS.length}</p>
   <div class="card" style="margin-top:12px"><h2 style="font-size:19px">${title}</h2>
     <p class="muted" style="margin-top:8px">${body}</p>
-    ${S.setupDone[i]?`<div class="note note-ok">Done (preview).</div>`:""}
+    ${S.setupDone[i]?`<div class="note note-ok">Marked done on this device.</div>`:""}
     <div style="display:grid;gap:10px;margin-top:16px">
       <button class="btn btn-primary" id="setupAction" type="button">${action}</button>
       ${i>0?`<button class="btn btn-secondary" id="setupPrev" type="button">Previous step</button>`:""}
-      ${i<SETUP_STEPS.length-1?`<button class="btn btn-secondary" id="setupNext" type="button">Next step</button>`:`<button class="btn btn-dark" id="setupLive" type="button">Go Live (preview)</button>`}
+      ${i<SETUP_STEPS.length-1?`<button class="btn btn-secondary" id="setupNext" type="button">Next step</button>`:`<button class="btn btn-dark" id="setupLive" type="button">Go Live</button>`}
     </div></div>
   <div class="card"><h2 style="font-size:17px">Checklist</h2>
     ${SETUP_STEPS.map((s,j)=>`<div class="switch-row"><span class="grow">${s[0]}</span><span class="badge ${S.setupDone[j]?"green":""}">${S.setupDone[j]?"Done":"To do"}</span></div>`).join("")}
@@ -1413,32 +1776,33 @@ function viewSetup(){
 }
 function bindSetup(){
   $("setupBack").onclick=()=>{if(S.role){S.screen="settings";render();}else{$("app").hidden=true;$("lockScreen").hidden=false;}};
-  $("setupAction").onclick=()=>{S.setupDone[S.setupStep]=true;render();toast(`Step done (preview): ${SETUP_STEPS[S.setupStep][0]}. Real setup writes to the database config.`);};
+  $("setupAction").onclick=()=>{
+    if(SETUP_STEPS[S.setupStep][0].startsWith("WhatsApp")||SETUP_STEPS[S.setupStep][0].startsWith("Owner account")){
+      S.screen="settings";render();window.scrollTo(0,0);return;
+    }
+    S.setupDone[S.setupStep]=true;render();toast(`Step marked done: ${SETUP_STEPS[S.setupStep][0]}.`);
+  };
   const prev=$("setupPrev");if(prev)prev.onclick=()=>{S.setupStep--;render();};
   const next=$("setupNext");if(next)next.onclick=()=>{S.setupStep++;render();};
-  const live=$("setupLive");if(live)live.onclick=()=>toast("Go Live is a preview seam — ordering link activates when backend, SMS and Stripe connect.");
+  const live=$("setupLive");if(live)live.onclick=()=>toast("Go Live needs WhatsApp, card payment and payouts connected first. Nothing was changed.");
 }
 
 /* ============ init ============ */
-$("simAlertLock").addEventListener("click",()=>{
-  if(!S.orders.find(o=>o.status==="new"))simulateNewOrderLocked();
-  renderBanners();toast("New-order alert breaks through the lock screen — no order details shown.");
-});
-function simulateNewOrderLocked(){
-  seq++;S.orders.unshift({id:"QFC"+seq,status:"new",type:"delivery",customer:"Sample Customer",phone:"902-555-0142",address:"22 Quinpool Rd",notes:"",
-    items:[{name:"Butter Chicken",qty:1,price:18.99,opt:"Medium spice"},{name:"Garlic Naan",qty:2,price:4.49}],
-    food:27.97,fee:6,tip:4.2,placed:"just now",driver:"",forwarded:false,messages:[],allergy:""});
+try{buildLock();}catch(e){
+  /* Last-resort lock render: tabs + sign-in must never be blank. */
+  try{
+    $("lockTabs").innerHTML=["staff","manager","owner"].map(r=>
+      `<button class="tab ${r==="staff"?"is-active":""}" data-role="${r}" type="button" disabled>${ROLE_LABEL[r]} login</button>`).join("");
+    const card=$("memberCard");card.hidden=false;
+    card.innerHTML=`<h2 style="font-size:17px">Restaurant sign-in</h2>
+      <p class="muted small" style="margin-top:8px">Something did not load. Check the internet, then reload this page.</p>
+      <button class="btn btn-primary btn-block" type="button" onclick="location.reload()" style="margin-top:16px">Reload</button>`;
+  }catch(e2){}
 }
-$("openSetupLock").addEventListener("click",()=>{
-  /* No PIN bypass: setup lives behind Owner login (audit P0). */
-  selectLockRole("owner");
-  pinMsg("amber","Enter the Owner PIN — setup opens after Owner login (Settings → Setup).");
-});
-$("resetSampleLock").addEventListener("click",()=>{
-  pinMsg("amber","Reset needs Owner mode: sign in on the Owner tab, then reset from Orders preview tools.");
-  selectLockRole("owner");
-});
-buildLock();renderBanners();
+renderBanners();
+if(cdStatus().signedIn)refreshPinStatus();
+window.addEventListener("online",()=>{renderBanners();if(CD)CD.syncNow().catch(()=>{});});
+window.addEventListener("offline",renderBanners);
 </script>
 </body>
 </html>

@@ -1,19 +1,15 @@
 "use strict";
 /* CounterDoor shared platform engine — customer page + restaurant app.
-   One data layer, same sync API for every caller.
-
-   Modes:
-   - LOCAL DEMO (localStorage counterdoor-demo-mode-v1=1, or
-     window.CounterDoorConfig.localOnly): same-browser localStorage +
-     BroadcastChannel preview sync, clearly labelled, never remote.
-   - REMOTE (default; anon key filled below): Supabase RPCs from
-     database/04-order-rpcs.sql. Server
-     recomputes all money; anon customers order/track by tracking token;
-     restaurant writes need a signed-in member session (Engine.signIn).
-     Polling every 5s merges shelf (stock/config) + orders into the same
-     cache shape, so screens never change. Mutations are optimistic with
-     visible syncError on failure — never silent.
-   No card data ever stored or sent: payments are test-mode records. */
+   One data layer, same sync API for every caller. Remote only: Supabase
+   RPCs + Edge Functions. Server recomputes all money; customers
+   order/track by tracking token; restaurant writes need a signed-in
+   member session (Engine.signIn) plus a server-verified role PIN.
+   Polling every 5s merges shelf (stock/config) + orders into the same
+   cache shape, so screens never change. Mutations are optimistic with
+   visible syncError on failure — never silent, never faked. If the
+   server cannot be reached the caller gets a plain error and a retry.
+   No card data ever stored or sent through this file: card payment is
+   Stripe-hosted (Payment Element) against a server-created intent. */
 (function (global) {
   const OVERRIDE = global.CounterDoorConfig || {};
   const CONFIG = {
@@ -22,14 +18,12 @@
     // live + verified). Safe in browser code ONLY because RLS + RPCs
     // guard every table. NEVER put a service_role/secret key here.
     anonKey: OVERRIDE.anonKey || "sb_publishable_XHR2eTewZrJ3ONryrGi00w_aO3GtTvi",
-    slug: OVERRIDE.slug || "punjabi-kitchen-sample",
+    slug: OVERRIDE.slug || "punjabi-kitchen",
+    // Stripe TEST publishable key (sandbox, filled Dec 17, 2026 night).
+    // Public by design. Swap for the live key only at real launch.
+    stripePublishableKey: Object.prototype.hasOwnProperty.call(OVERRIDE,"stripePublishableKey") ? OVERRIDE.stripePublishableKey : "pk_test_51UnWPCRqBLWIoGqXZYML4IhJFGQCoVPP9hqQVxHwNuyxdhTFkmmdHkWVlGuZ7EoNC457Q7vrk0AYq5a0DEOPNp4n003EV97i3b",
     pollMs: OVERRIDE.pollMs || 5000,
   };
-  const DEMO_KEY = "counterdoor-demo-mode-v1";
-  let demoMode = !!OVERRIDE.localOnly;
-  try { if (localStorage.getItem(DEMO_KEY) === "1") demoMode = true; } catch (e) {}
-  const REMOTE = !demoMode && CONFIG.anonKey.length > 20 &&
-                 !CONFIG.anonKey.startsWith("PASTE_");
   const KEY = "counterdoor-platform-v1";
   const SESSION_KEY = "counterdoor-session-v1";
   const listeners = new Set();
@@ -52,6 +46,10 @@
     if (/rate|too many/i.test(m)) return "Too many orders from this phone in the last hour. Wait a bit, or call the restaurant.";
     if (/phone/i.test(m)) return "Check the phone number and try again.";
     if (/invalid login|invalid.*credentials/i.test(m)) return "Email or password is wrong. Check both and try again.";
+    if (/not set up|not configured|isn't connected|is not connected/i.test(m)) return m;
+    if (/wrong pin|pin.*incorrect|incorrect.*pin/i.test(m)) return "That PIN is not right. Check it and try again.";
+    if (/whatsapp/i.test(m)) return m;
+    if (/code.*(expired|wrong|incorrect|invalid)|invalid.*code/i.test(m)) return "That code is not right, or it expired. Send a new code and try again.";
     if (/failed to fetch|network|abort/i.test(m)) return "No connection to the restaurant system. Check the internet and try again — nothing was sent.";
     return m || "Something went wrong. Nothing was sent — try again.";
   }
@@ -62,7 +60,9 @@
       restaurantId: CONFIG.slug,
       restaurantUuid: null,
       config: { pausedUntil: 0, prepMinutes: 25, autoSend: true, pickupTipEnabled: false,
-                deliveryEnabled: true, pickupEnabled: true, minimumCents: 2000 },
+                deliveryEnabled: true, pickupEnabled: true, minimumCents: 2000,
+                whatsapp: { verificationEnabled: false, updatesEnabled: false,
+                            displayPhoneNumber: null, senderScope: "platform" } },
       stock: {},          // client_key -> bool (false = out of stock)
       orders: [],         // full order records, newest last
       seq: 240,
@@ -188,7 +188,7 @@
       foodCents: r.food_cents, discountCents: r.discount_cents,
       feeCents: r.fee_cents, tipCents: r.tip_cents, taxCents: r.tax_cents,
       totalCents: r.total_cents,
-      payment: { mode: "test", status: status === "awaiting_payment" ? "awaiting_payment" : "test_paid" },
+      payment: { mode: "card", status: status === "awaiting_payment" ? "awaiting_payment" : "paid" },
       scheduledFor: r.scheduled_for || null,
       prepMinutes: r.prep_minutes || null, forwarded: false, driver: "",
       messages: (r.messages || []).map((m) => ({ from: m.from, text: m.text, at: m.at })),
@@ -212,7 +212,6 @@
   }
 
   async function refresh() {
-    if (!REMOTE) return load();
     const before = JSON.stringify(load());
     const shelf = await rpc("get_public_shelf", { p_slug: CONFIG.slug });
     let remoteOrders = [];
@@ -239,14 +238,20 @@
       prepMinutes: c.prep_default_min, autoSend: c.auto_send,
       pickupTipEnabled: c.pickup_tip_enabled,
       deliveryEnabled: c.delivery_enabled, pickupEnabled: c.pickup_enabled,
-      minimumCents: c.minimum_order_cents };
+      minimumCents: c.minimum_order_cents,
+      whatsapp: {
+        verificationEnabled: !!(shelf.whatsapp && shelf.whatsapp.verification_enabled),
+        updatesEnabled: !!(shelf.whatsapp && shelf.whatsapp.updates_enabled),
+        displayPhoneNumber: shelf.whatsapp ? shelf.whatsapp.display_phone_number : null,
+        senderScope: shelf.whatsapp && shelf.whatsapp.sender_scope === 'restaurant' ? 'restaurant' : 'platform',
+      } };
     for (const item of shelf.items) {
       if (item.client_key) s.stock[item.client_key] = !!item.in_stock;
     }
     mergeRemoteOrders(s, remoteOrders);
     lastError = ""; lastSyncAt = Date.now();
     if (getSession() && !membership) { try { await fetchMembership(); } catch (e) {} }
-    if (JSON.stringify(s) !== before) save(s); else save(s, true);
+    save(s);
     return load();
   }
   async function memberOrders(rows) {
@@ -295,12 +300,15 @@
         : null;
     return rpc("place_order", { p: {
       slug: CONFIG.slug, source: localOrder.source,
-      status: localOrder.status === "awaiting_payment" ? "awaiting_payment" : "new",
+      status: "awaiting_payment", // every order waits for confirmed payment
       fulfilment: localOrder.fulfilment, customer: localOrder.customer,
       phone: localOrder.phone, address: localOrder.address,
       notes: localOrder.notes, allergy: localOrder.allergy,
       scheduled_for: localOrder.scheduledFor, distance_km: distanceKm,
       tip_cents: localOrder.tipCents, discount_cents: 0,
+      whatsapp_challenge_id: input.whatsappChallengeId || null,
+      whatsapp_poll_token: input.whatsappPollToken || null,
+      whatsapp_consent: input.whatsappConsent === true,
       idempotency_key: localOrder.idem,
       items: localOrder.items.map((i) => ({ client_key: i.itemId, qty: i.qty, opt: i.opt })),
     }}).then((res) => {
@@ -311,7 +319,19 @@
         s.orders = s.orders.filter((o) => o.id !== localOrder.id);
         mergeRemoteOrders(s, [ro]);
       });
+      return ro;
     });
+  }
+  /* Edge Functions (WhatsApp verify/updates + create-payment-intent).
+     A 503 plain not-connected message is surfaced to the caller exactly
+     as written — never swallowed or faked. */
+  function edge(name, body) {
+    return request("/functions/v1/" + name,
+      { method: "POST", body: JSON.stringify(body || {}) });
+  }
+  function orderRef(id) {
+    const s = load(); const rid = resolveId(s, id);
+    return { rid, uuid: s.uuids[rid] || null, token: s.tokens[rid] || null };
   }
 
   async function fetchMembership() {
@@ -330,20 +350,11 @@
   const Engine = {
     KEY,
     config: CONFIG,
-    mode: REMOTE ? "remote" : "local-demo",
+    mode: "remote",
     plainError,
-    setDemoMode(on) {
-      try {
-        if (on) localStorage.setItem(DEMO_KEY, "1");
-        else localStorage.removeItem(DEMO_KEY);
-      } catch (e) {}
-    },
-    isDemoMode() { return demoMode; },
-    /* Highest PIN tab this device may open. Remote + signed in: the
-       membership role caps it. Remote + no session: null (sign in
-       first). Local demo: owner (demo PINs, labelled). */
+    /* Highest PIN tab this device may open: the membership role caps
+       it; no session means sign in first. */
     maxRole() {
-      if (!REMOTE) return "owner";
       if (!getSession()) return null;
       return (membership && membership.role) || null;
     },
@@ -356,7 +367,7 @@
        Resolves when the server accepted it; rejects with plain words. */
     whenSynced(orderId) {
       const p = pending.get(orderId);
-      if (!REMOTE || !p) return Promise.resolve(true);
+      if (!p) return Promise.resolve(true);
       return p.then(() => true, (e) => { throw new Error(plainError(e && e.message || e)); });
     },
     whenSettled() { return inflight.then(() => {
@@ -368,10 +379,8 @@
                email: (membership && membership.email) ||
                       (sess && sess.user && sess.user.email) || "",
                memberRole: membership && membership.role || null,
-               label: REMOTE
-                 ? (lastError ? "Connection problem"
-                    : sess ? "Connected — signed in" : "Connected")
-                 : "Local demo mode — same browser only, not connected" };
+               label: lastError ? "Connection problem"
+                 : sess ? "Connected — signed in" : "Connected" };
     },
     load,
     subscribe(fn) {
@@ -399,19 +408,23 @@
       await fetchMembership();
       if (!membership || !membership.role) {
         setSession(null); membership = null;
-        throw new Error("This account is not linked to the restaurant yet. The owner must add it first (see database/05-demo-member.sql).");
+        throw new Error("This account is not linked to the restaurant yet. The owner must add it first.");
       }
       await refresh();
       save(load());
       return data.user;
     },
-    signOut() { setSession(null); membership = null; save(load()); },
+    signOut() {
+      setSession(null); membership = null;
+      /* Orders/tokens leave the device with the session. */
+      mutate((s) => { s.orders = []; s.tokens = {}; s.uuids = {}; s.aliases = {}; });
+    },
     syncNow() { return track(refresh()); },
     _flush() { return inflight; },
     getConfig() { return load().config; },
     setConfig(patch) {
       const out = mutate((s) => { Object.assign(s.config, patch); return s.config; });
-      if (REMOTE) {
+      {
         const s = load();
         if (!s.restaurantUuid) track(refresh());
         const rpcPatch = {};
@@ -433,7 +446,7 @@
     getStock() { return load().stock; },
     setStock(itemId, on) {
       const out = mutate((s) => { s.stock[itemId] = !!on; return s.stock; });
-      if (REMOTE) track((async () => {
+      track((async () => {
         if (!load().restaurantUuid) await refresh();
         await rpc("member_set_stock", {
           p_restaurant_id: load().restaurantUuid,
@@ -443,20 +456,26 @@
     },
     listOrders() { return load().orders.slice(); },
     getOrder(id) { const s = load(); return clone(findOrder(s, id)); },
-    /* Place an order. Local: caller money (preview). Remote: optimistic
-       local copy, server recomputes and the real QFC id replaces the temp
-       id via alias, so getOrder(tempId) keeps working. No card fields. */
+    /* Place an order awaiting payment. Optimistic cache copy; the
+       server recomputes money and the real QFC id replaces the temp id
+       via alias, so getOrder(tempId) keeps working. The order only
+       becomes a kitchen order when payment confirms server-side.
+       No card fields ever pass through here. */
     placeOrder(input) {
       const order = mutate((s) => {
         s.seq += 1;
         const o = {
           id: "QFC" + s.seq,
-          idem: "cd-" + Date.now().toString(36) + "-" +
-                Math.random().toString(36).slice(2, 10),
+          /* Stable per checkout attempt: caller reuses the same key
+             on retry so a timed-out place cannot duplicate. */
+          idem: /^[A-Za-z0-9-]{8,80}$/.test(String(input.idem || ""))
+            ? String(input.idem)
+            : "cd-" + Date.now().toString(36) + "-" +
+              Math.random().toString(36).slice(2, 10),
           restaurantId: s.restaurantId,
           source: input.source || "web",
           fulfilment: input.fulfilment,
-          status: input.status || (input.scheduledFor ? "scheduled" : "new"),
+          status: "awaiting_payment",
           customer: String(input.customer || "").slice(0, 80),
           phone: String(input.phone || "").slice(0, 24),
           address: String(input.address || "").slice(0, 200),
@@ -474,18 +493,18 @@
           tipCents: Math.max(0, Math.round(input.tipCents || 0)),
           taxCents: Math.max(0, Math.round(input.taxCents || 0)),
           totalCents: Math.max(0, Math.round(input.totalCents || 0)),
-          payment: { mode: "test", status: input.paymentStatus || "test_paid" },
+          payment: { mode: "card", status: "awaiting_payment" },
           scheduledFor: input.scheduledFor || null,
           prepMinutes: null, forwarded: false, driver: "",
           messages: [], events: [], refund: null, rating: null,
           placedAt: nowIso(), updatedAt: nowIso(),
-          synced: !REMOTE,
+          synced: false,
         };
         event(o, o.status, o.source === "phone" ? "Phone order placed" : "Order placed", "customer");
         s.orders.push(o);
         return clone(o);
       });
-      if (REMOTE) track(remotePlace(order, input).catch((e) => {
+      track(remotePlace(order, input).catch((e) => {
         mutate((s) => { const o = findOrder(s, order.id);
           if (o) o.status = "sync_failed"; });
         throw e;
@@ -500,7 +519,7 @@
         event(o, status, note, by);
         return clone(o);
       });
-      if (REMOTE && out) {
+      if (out) {
         const s = load(); const rid = resolveId(s, id);
         track((async () => {
           if (getSession() && s.uuids[rid]) {
@@ -528,7 +547,7 @@
         o.updatedAt = nowIso();
         return clone(o);
       });
-      if (REMOTE && out) {
+      if (out) {
         const s = load(); const rid = resolveId(s, id);
         track((async () => {
           let ro;
@@ -555,7 +574,7 @@
         event(o, o.status, "Refund issued", byName || "manager");
         return clone(o);
       });
-      if (REMOTE && out && byName !== "system") {
+      if (out && byName !== "system") {
         const s = load(); const rid = resolveId(s, id);
         track((async () => {
           if (!getSession() || !s.uuids[rid])
@@ -576,7 +595,7 @@
         o.ratingComment = String(comment || "").slice(0, 300);
         return clone(o);
       });
-      if (REMOTE && out) {
+      if (out) {
         const s = load(); const rid = resolveId(s, id);
         track((async () => {
           if (!s.tokens[rid]) throw new Error("Tracking token missing on this device");
@@ -588,16 +607,102 @@
       }
       return out;
     },
-    /* Local cache reset only. Remote server data is NEVER deleted here. */
-    reset() { try { localStorage.removeItem(KEY); } catch (e) {}
+    /* Device cache only. Server data is NEVER deleted here. */
+    clearCache() { try { localStorage.removeItem(KEY); } catch (e) {}
               if (channel) { try { channel.postMessage({ type: "change" }); } catch (e) {} } },
+
+    /* ---- role PINs (server-checked; no PIN is stored on the device) ---- */
+    pinStatus() { return rpc("member_pin_status", {}); },
+    setPin(role, pin) {
+      return rpc("member_set_pin", { p_role: role, p_pin: pin });
+    },
+    verifyPin(role, pin) {
+      return rpc("member_verify_pin", { p_role: role, p_pin: pin });
+    },
+    /* Owner forgot the owner PIN: text code to the owner phone on
+       file (server-side), then reset. Requires owner sign-in. */
+    ownerRecoveryStart() {
+      return edge("owner-recovery", { action: "start" });
+    },
+    ownerRecoveryReset(code, newPin) {
+      return edge("owner-recovery",
+        { action: "reset", code, new_pin: newPin });
+    },
+    setOwnerPhone(phone) {
+      return rpc("member_set_owner_phone", { p_phone: phone });
+    },
+
+    /* ---- WhatsApp reverse verification ----
+       Start returns a wa.me link with a one-time code prefilled. The
+       customer taps Send in WhatsApp; checkout polls with the private
+       poll token. placeOrder passes challenge + poll token to the
+       server, which consumes the proof inside place_order. */
+    startWhatsAppVerification(phone, consent) {
+      return edge("whatsapp-verify", {
+        action: "start", slug: CONFIG.slug, phone, consent: consent === true,
+      });
+    },
+    pollWhatsAppVerification(challengeId, pollToken) {
+      return edge("whatsapp-verify", {
+        action: "status", challenge_id: challengeId, poll_token: pollToken,
+      });
+    },
+    whatsappStatus() { return rpc("member_whatsapp_status", {}); },
+    setWhatsAppConfig(patch) {
+      return rpc("member_set_whatsapp_config", { p_patch: patch || {} });
+    },
+    processWhatsAppUpdates() {
+      return edge("whatsapp-updates", { action: "process" });
+    },
+
+    /* ---- card payment (Stripe intent created server-side) ---- */
+    async createPaymentIntent(orderId) {
+      const ref = orderRef(orderId);
+      const data = await edge("create-payment-intent",
+        { order_id: ref.uuid || ref.rid, tracking_token: ref.token });
+      if (!data || !data.client_secret)
+        throw new Error("Card payment isn't connected yet — the restaurant can't take online orders yet.");
+      return data.client_secret;
+    },
+    /* Customer opened a payment link: adopt its tracking token so the
+       order loads and payment can be confirmed on this device. */
+    adoptTrackingToken(orderId, token) {
+      mutate((s) => { s.tokens[orderId] = token; });
+    },
+    paymentLinkUrl(orderId, baseUrl) {
+      const ref = orderRef(orderId);
+      const base = baseUrl || (global.location ? global.location.href.split("?")[0] : "");
+      return base + "?pay=" + encodeURIComponent(ref.rid) +
+             "&token=" + encodeURIComponent(ref.token || "");
+    },
+
+    /* ---- essential customer WhatsApp updates ----
+       Durable server outbox: queued/sent/failed is returned plainly.
+       Ready/delivered are also enqueued by a database trigger; this
+       call flushes the worker so they go out immediately. */
+    sendWhatsAppOrderUpdate(orderId, kind) {
+      const ref = orderRef(orderId);
+      return edge("whatsapp-updates", {
+        action: "enqueue_order_update",
+        order_id: ref.uuid || ref.rid,
+        kind,
+        tracking_token: ref.token || undefined,
+      });
+    },
+    sendWhatsAppPaymentLink(orderId, url, consent) {
+      const ref = orderRef(orderId);
+      return edge("whatsapp-updates", {
+        action: "payment_link",
+        order_id: ref.uuid || ref.rid,
+        url,
+        consent: consent === true,
+      });
+    },
   };
 
-  if (REMOTE) {
-    track(refresh());
-    setInterval(() => { track(refresh()); }, CONFIG.pollMs);
-    if (global.addEventListener)
-      global.addEventListener("online", () => track(refresh()));
-  }
+  track(refresh()).catch(() => {});
+  setInterval(() => { track(refresh()).catch(() => {}); }, CONFIG.pollMs);
+  if (global.addEventListener)
+    global.addEventListener("online", () => track(refresh()).catch(() => {}));
   global.CounterDoorEngine = Engine;
 })(window);
