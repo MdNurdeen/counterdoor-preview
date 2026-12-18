@@ -138,7 +138,7 @@
       <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
     </div>
     <p class="powered">Ordering powered by CounterDoor.</p>
-    <p class="app-version">CounterDoor ordering &middot; v1.18.0</p>
+    <p class="app-version">CounterDoor ordering &middot; v1.18.1</p>
   </section>
 </main>
 
@@ -170,7 +170,7 @@
     <div class="totals" id="cartTotals" hidden>
       <div class="total-row"><span>Subtotal</span><span id="subtotalValue">$0.00</span></div>
       <div class="total-row" id="deliveryFeeRow"><span id="deliveryFeeLabel">Delivery fee</span><span id="deliveryFeeValue">$0.00</span></div>
-      <div class="total-row" id="tipRow"><span>Driver tip</span><span id="tipValue">$0.00</span></div>
+      <div class="total-row" id="tipRow"><span id="cartTipLabel">Driver tip</span><span id="tipValue">$0.00</span></div>
       <div class="total-row total-grand"><span id="grandTotalLabel">Items total</span><span id="grandTotalValue">$0.00</span></div>
       <div class="minimum-progress" id="minimumProgress" hidden>
         <div class="minimum-progress-track"><div class="minimum-progress-fill" id="minimumProgressFill"></div></div>
@@ -311,7 +311,7 @@
             <button type="button" class="tip-btn" data-tip="20" aria-pressed="false">20%</button>
             <label class="tip-custom"><input type="number" id="customTipInput" min="0" max="100" inputmode="numeric" placeholder="Custom %" aria-label="Custom tip percent"></label>
           </div>
-          <p class="field-note">100% of your tip goes to your driver.</p>
+          <p class="field-note" id="tipNote">100% of your tip goes to your driver.</p>
         </div>
         <div class="total-row total-grand"><span>Total</span><span id="sumTotal">$0.00</span></div>
       </div>
@@ -324,7 +324,7 @@
       <div id="paymentElementBox">
         <p class="field-note" id="paymentSetupNote" role="status"></p>
         <div id="paymentElement"></div>
-        <p class="field-note">Pay by card, Apple Pay, or Google Pay. Payment is handled by Stripe &mdash; card details never touch our servers.</p>
+        <p class="field-note" id="paymentStripeNote">Pay by card, Apple Pay, or Google Pay. Payment is handled by Stripe &mdash; card details never touch our servers.</p>
       </div>
       <p class="field-note" id="paymentNote" role="status" hidden></p>
       <div class="place-order-block">

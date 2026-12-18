@@ -1,8 +1,9 @@
-# CounterDoor customer ordering — Punjabi Kitchen
+# CounterDoor customer ordering — Restaurant
 
-Real ordering page **v1.17.1**, local build. It is not published yet:
-publishing waits until the database, WhatsApp, and Stripe switch-on
-steps are deployed and live-verified together with restaurant v1.2.1.
+Real ordering page **v1.18.1**, local build. It is not published yet:
+the parent agent publishes through the browser route and live-verifies
+the footer version after. WhatsApp not-connected and Stripe test-mode
+states are labelled upfront in checkout.
 
 - `index.html` + `app.js` + `styles.css` — menu, cart, guided 3-step
   checkout, tracking.

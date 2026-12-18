@@ -152,7 +152,19 @@ const money = (cents) => "$" + (cents / 100).toFixed(2);
    A note like <img onerror=...> must show as text, never run. */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
-const allItems = () => MENU.flatMap((s) => s.items.map((i) => ({ ...i, section: s.id })));
+/* Display formatting: raw database values never reach the customer
+   unformatted (+19025550142 -> (902) 555-0142, halal-option -> Halal option). */
+function formatPhoneDisplay(phone) {
+  const digits = String(phone || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+  return digits.length === 10
+    ? `(${digits.slice(0,3)}) ${digits.slice(3,6)}-${digits.slice(6)}`
+    : String(phone || "");
+}
+function formatTag(tag) {
+  const text = String(tag || "").replace(/[-_]+/g, " ").trim();
+  return text ? text[0].toUpperCase() + text.slice(1) : "";
+}
+const allItems = () => MENU.flatMap((s) => s.items.map((i) => ({ ...i, section: s.id, sectionTitle: s.title, sectionLayout: s.layout })));
 const findItem = (id) => allItems().find((i) => i.id === id);
 /* Shared platform engine (counterdoor-engine.js): orders/stock/pause
    sync with the restaurant app through the database. */
@@ -340,7 +352,7 @@ function updateWhenUI() {
   const note = $("whenNote");
   if (note) note.textContent = problem
     ? (open ? `${problem} Scheduled orders are paid now.`
-      : `${closedStatusText()} — as soon as possible is unavailable while we are closed — schedule for later instead. Scheduled orders are paid now.`)
+      : `${closedStatusText().replace(/\.$/, "")} — as soon as possible is unavailable while we are closed — schedule for later instead. Scheduled orders are paid now.`)
     : (state.when === "scheduled" ? "Scheduled orders are paid now."
       : `Order by ${lastOrderLabel()} for ${state.fulfilment} tonight.`);
   buildScheduleOptions();
@@ -366,7 +378,7 @@ function refreshOpenState() {
   if (cartNote) {
     cartNote.hidden = open;
     if (!open) cartNote.textContent =
-      `${closedStatusText()}. Your cart is saved — checkout will schedule this order for when we open.`;
+      `${closedStatusText().replace(/\.$/, "")}. Your cart is saved — checkout will schedule this order for when we open.`;
   }
   document.querySelectorAll("[data-fulfilment-time]").forEach((el) => {
     el.textContent = open
@@ -468,13 +480,15 @@ function renderAddControls() {
     if (item) wrap.innerHTML = addControl(item);
   });
 }
-function itemCard(item, eager) {
-  const badgeText = item.dealLabel || item.badge;
-  const badge = item.soldOut || !badgeText || item.dealLabel ? "" /* deal label carries the offer; no duplicate badge */
-    : `<span class="badge${item.dealLabel || item.badge === "Deal" ? " badge-deal" : ""}">${esc(badgeText)}</span>`;
+function itemCard(item, isDeal) {
+  const eager = !!isDeal;
+  const offerLabel = item.dealLabel || (item.isOffer ? (item.badge || "Deal") : "");
+  const badgeText = offerLabel || item.badge;
+  const badge = item.soldOut || !badgeText || offerLabel ? "" /* deal label carries the offer; no duplicate badge */
+    : `<span class="badge${item.badge === "Deal" ? " badge-deal" : ""}">${esc(badgeText)}</span>`;
   const tagHtml = (item.tags || []).map((t) =>
-    `<span class="tag${t === "Vegan" || t === "Vegetarian" ? " tag-veg" : ""}">${esc(t)}</span>`).join("");
-  return `<article class="menu-item${item.soldOut ? " sold-out" : ""}" data-item="${esc(item.id)}" tabindex="0" aria-label="${esc(item.name)}, ${money(item.priceCents)}${item.soldOut ? ", sold out" : ""}. Activate for options.">
+    `<span class="tag${/^(vegan|vegetarian)$/i.test(t) ? " tag-veg" : ""}">${esc(formatTag(t))}</span>`).join("");
+  return `<article class="menu-item${item.soldOut ? " sold-out" : ""}${isDeal ? " deal-card" : ""}${isDeal && !item.image ? " no-photo" : ""}" data-item="${esc(item.id)}" tabindex="0" aria-label="${esc(item.name)}, ${money(item.priceCents)}${item.soldOut ? ", sold out" : ""}. Activate for ${item.isOffer ? "deal details" : "options"}.">
     <div class="item-body">
       <h3 class="item-name">${highlight(item.name)} ${badge}</h3>
       <p class="item-desc">${highlight(item.desc)}</p>
@@ -483,7 +497,7 @@ function itemCard(item, eager) {
       <span class="item-price">${money(item.priceCents)}</span>
     </div>
     <div class="item-side">
-      ${item.dealLabel && !item.soldOut ? `<span class="deal-label">${esc(item.lunchWindow && lunchAvailable() ? lunchCountdownLabel() : item.dealLabel)}</span>` : ""}
+      ${offerLabel && !item.soldOut ? `<span class="deal-label">${esc(item.lunchWindow && lunchAvailable() ? lunchCountdownLabel() : offerLabel)}</span>` : ""}
       ${item.image ? `<div class="item-photo"><img src="${esc(eager ? item.image : item.image.replace(/\.jpg$/, "-320.jpg"))}" srcset="${esc(item.image.replace(/\.jpg$/, "-320.jpg"))} 320w, ${esc(item.image)} 480w" sizes="${eager ? "(max-width:480px) 74vw, 264px" : "112px"}" alt="${esc(item.name)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="480" height="360"></div>` : ""}
       <div class="add-wrap" data-add-wrap="${esc(item.id)}">${addControl(item)}</div>
     </div>
@@ -491,6 +505,19 @@ function itemCard(item, eager) {
 }
 const searchNorm = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 function renderMenu() {
+  /* The time-promise + diet/large-text row lives OUTSIDE #menuSections
+     between renders: rescue it before any innerHTML wipe, or the first
+     filter/search destroys the only way back to Everything. */
+  const dietRow = $("dietFilterRow"), timeRow = $("timePromise"), nav = $("categoryNav");
+  /* Remember which section the row sat before, so filtering does not
+     make the row jump away from the customer's thumb. */
+  const anchorId = (() => {
+    let el = timeRow && timeRow.nextElementSibling;
+    while (el && !el.classList.contains("menu-section")) el = el.nextElementSibling;
+    return el ? el.id : "";
+  })();
+  if (nav && dietRow && $("menuSections").contains(dietRow)) nav.before(dietRow);
+  if (nav && timeRow && $("menuSections").contains(timeRow)) nav.before(timeRow);
   if (!contentLoaded) {
     $("menuSections").innerHTML = `<div class="empty-state empty-panel"><p><strong>Menu unavailable right now.</strong></p><p class="muted">We could not load this restaurant from the ordering system. Check your connection and try again.</p></div>`;
     $("menuSections").removeAttribute("aria-busy");
@@ -522,9 +549,14 @@ function renderMenu() {
     });
     visible += dietItems.length;
     if (!dietItems.length) return "";
+    /* Deal cards key off the group layout / item is_offer flag from the
+       database — never hard-coded section ids, which DB group UUIDs
+       never match. */
+    const sectionIsDeals = /deal|offer/i.test(section.layout || "") ||
+      (section.items.length > 0 && section.items.every((i) => i.isOffer));
     return `<section class="menu-section" id="section-${esc(section.id)}">
       <h2>${esc(section.title)}</h2>
-      <div class="menu-grid${section.id === "deals" && !q ? " deals-row" : ""}">${dietItems.map((i) => itemCard(i, section.id === "deals" && !q)).join("")}</div>
+      <div class="menu-grid${sectionIsDeals && !q ? " deals-row" : ""}">${dietItems.map((i) => itemCard(i, sectionIsDeals || i.isOffer)).join("")}</div>
     </section>`;
   }).join("");
   if (!q && state.diet === "all" && RESTAURANT.story && RESTAURANT.toggles.chef !== false) {
@@ -532,10 +564,15 @@ function renderMenu() {
     if (anchor) anchor.insertAdjacentHTML("afterend",
       `<section class="story-card"><h2>${esc(RESTAURANT.story.title || "")}</h2><p>${esc(RESTAURANT.story.body || "")}</p></section>`);
   }
-  /* Time strip + diet filter sit after Deals: first screen keeps a
-     price and Add in view (density rule), filter still precedes dishes. */
-  const rec = MENU[1] ? $("section-" + MENU[1].id) : null;
-  if (rec && $("timePromise")) { rec.before($("dietFilterRow")); rec.before($("timePromise")); }
+  /* Time strip + diet filter sit after the first section (Deals):
+     first screen keeps a price and Add in view (density rule), filter
+     still precedes the main dishes. With no sections rendered (empty
+     search) the row stays at its home above the category nav, so the
+     customer can always unfilter. */
+  const rendered = document.querySelectorAll("#menuSections .menu-section");
+  const rec = (anchorId && document.getElementById(anchorId)) ||
+    (state.diet !== "all" || q ? rendered[0] : rendered[1]) || null;
+  if (rec && dietRow && timeRow) { rec.before(dietRow); rec.before(timeRow); }
   $("searchEmpty").hidden = visible > 0;
   $("searchClear").hidden = !q;
   const status = $("searchStatus");
@@ -666,6 +703,8 @@ function renderCart() {
     ? `Delivery fee is based on distance (${money(RESTAURANT.deliveryBaseFeeCents)} for the first ${RESTAURANT.deliveryIncludedKm} km, then ${money(RESTAURANT.deliveryPerKmCents)}/km) and is added once you enter your address at checkout. Tax is calculated at checkout, after your address.`
     : "";
   $("tipRow").hidden = t.tip === 0;
+  const cartTipLabel = $("cartTipLabel");
+  if (cartTipLabel) cartTipLabel.textContent = state.fulfilment === "delivery" ? "Driver tip" : "Restaurant tip";
   $("tipValue").textContent = money(t.tip);
   $("grandTotalValue").textContent = money(t.subtotal);
   const gtl = $("grandTotalLabel"); if (gtl) gtl.textContent = "Items total";
@@ -722,6 +761,10 @@ function renderCart() {
   if (stickyLabel) stickyLabel.textContent = taxReady ? "Total" : "Before tax";
   $("tipBlock").hidden = !(state.fulfilment === "delivery" || (CD && CD.getConfig().pickupTipEnabled));
   const tipLabel = $("tipLabel"); if (tipLabel) tipLabel.textContent = state.fulfilment === "delivery" ? "Tip for your driver" : "Tip for the restaurant (optional)";
+  const tipNote = $("tipNote");
+  if (tipNote) tipNote.textContent = state.fulfilment === "delivery"
+    ? "100% of your tip goes to your driver."
+    : "100% of your tip goes to the restaurant team.";
   $("sumTip").textContent = money(t.tip);
   updatePlaceOrderButton();
   updateLunchWarning();
@@ -762,14 +805,17 @@ function closeItemModal() {
 function openItem(item) {
   const un = itemUnavailable(item);
   if (un === "soldout") { showToast(`${item.name} is sold out today — the rest of the menu is available.`); announce(`${item.name} is sold out today.`); return; }
-  if (!item.options || item.options.length === 0) { addLine(item, 1, "", item.priceCents); return; }
+  /* Tapping a deal opens its detail (contents, offer, quantity) — it
+     never silently quick-adds a bundle. Only the Add button quick-adds. */
+  if ((!item.options || item.options.length === 0) && !item.isOffer) { addLine(item, 1, "", item.priceCents); return; }
   modalItem = item; modalQty = 1;
   modalReturnToCart = state.view === "cart";
   $("itemModalTitle").textContent = item.name;
   $("qtyValue").textContent = "1";
-  const pairs = allItems().filter((x) => x.id !== item.id && ["drinks","breads"].includes(x.section) && !x.soldOut).slice(0, 3);
+  const pairs = allItems().filter((x) => x.id !== item.id && x.upsell && !x.soldOut).slice(0, 3);
+  const modalTags = (item.tags || []).map((t) => `<span class="tag">${esc(formatTag(t))}</span>`).join("");
   $("itemModalBody").innerHTML =
-    `<img class="modal-photo" src="${esc(item.image)}" alt="${esc(item.name)}" width="480" height="360"><p class="muted" id="itemModalDesc">${esc(item.desc)}</p>${item.dealLabel ? `<p class="modal-deal-line">${esc(item.dealLabel)}${item.meta ? " \u00b7 " + esc(item.meta) : ""}</p>` : ""}` + item.options.map((group) => `
+    `${item.image ? `<img class="modal-photo" src="${esc(item.image)}" alt="${esc(item.name)}" width="480" height="360">` : ""}<p class="muted" id="itemModalDesc">${esc(item.desc)}</p>${item.dealLabel || item.meta ? `<p class="modal-deal-line">${esc([item.dealLabel, item.meta].filter(Boolean).join(" \u00b7 "))}</p>` : ""}${modalTags ? `<p class="item-tags">${modalTags}</p>` : ""}` + (item.options || []).map((group) => `
     <fieldset class="option-group" data-group="${esc(group.id)}">
       <legend>${esc(group.label)}${group.required ? "" : " (optional)"}</legend>
       ${group.choices.map((c, idx) => `
@@ -777,7 +823,7 @@ function openItem(item) {
           <span class="option-left">
             <input type="${group.type === "single" ? "radio" : "checkbox"}"
               name="opt-${esc(group.id)}" value="${esc(c.id)}" data-price="${c.priceCents}" data-label="${esc(c.label)}"
-              ${group.type === "single" && idx === (group.id === "spice" ? 1 : 0) ? "checked" : ""}>
+              ${group.type === "single" && (group.defaultChoiceId != null ? c.id === group.defaultChoiceId : idx === 0) ? "checked" : ""}>
             ${esc(c.label)}
           </span>
           <span class="muted">${c.priceCents ? "+" + money(c.priceCents) : ""}</span>
@@ -888,7 +934,48 @@ const phoneDigits = () => $("phoneInput").value.replace(/\D/g, "").replace(/^1(?
 let whatsappStarting = false;
 let whatsappPollTimer = null;
 
+/* WhatsApp state comes from the shelf/config the restaurant controls.
+   Not enabled = plain upfront not-connected state: no enabled-looking
+   Verify button, no consent promise, no dead end after tapping. */
+function whatsappConnected() {
+  const w = CD && CD.getConfig && CD.getConfig().whatsapp;
+  return !!(w && w.verificationEnabled);
+}
+function whatsappNotConnectedMessage() {
+  const phone = formatPhoneDisplay(RESTAURANT.phoneDisplay);
+  return `WhatsApp verification is not connected yet, so online ordering is paused. Please call the restaurant to order${phone ? " at " + phone : ""}.`;
+}
+function updateWhatsAppAvailability() {
+  if (!contentLoaded) return;
+  const connected = whatsappConnected();
+  const btn = $("whatsappVerifyButton"), consent = $("whatsappConsent");
+  if (!connected && !state.phoneVerified) {
+    if (btn) { btn.disabled = true; btn.textContent = "WhatsApp not connected"; btn.hidden = false; }
+    if (consent) consent.disabled = true;
+    const consentText = $("whatsappConsentText");
+    if (consentText) consentText.textContent = "WhatsApp updates are not connected yet.";
+    const note = $("whatsappSenderNote");
+    if (note) note.textContent = whatsappNotConnectedMessage();
+    setWhatsAppStatus("WhatsApp is not connected yet — phone verification is unavailable right now.", "error");
+    $("whatsappStatus").dataset.notConnected = "1";
+  } else {
+    if (consent) consent.disabled = false;
+    if (btn && !state.phoneVerified && !state.whatsappChallengeId) {
+      btn.disabled = false; btn.textContent = "Verify on WhatsApp";
+    }
+    if ($("whatsappStatus").dataset.notConnected) {
+      delete $("whatsappStatus").dataset.notConnected;
+      if (!state.phoneVerified) setWhatsAppStatus("");
+      updateWhatsAppSenderNote(CD && CD.getConfig().whatsapp && CD.getConfig().whatsapp.senderScope);
+    }
+  }
+}
 function updateWhatsAppSenderNote(scope) {
+  if (contentLoaded && !whatsappConnected() && !state.phoneVerified) {
+    const note = $("whatsappSenderNote");
+    if (note) note.textContent = whatsappNotConnectedMessage();
+    return;
+  }
   const restaurantScope = scope === "restaurant";
   const consent = $("whatsappConsentText");
   const note = $("whatsappSenderNote");
@@ -928,6 +1015,7 @@ function clearVerifiedUI(message) {
   btn.textContent = "Verify on WhatsApp";
   btn.disabled = false;
   btn.hidden = false;
+  updateWhatsAppAvailability();
   const link = $("whatsappOpenLink");
   link.hidden = true;
   link.removeAttribute("href");
@@ -974,6 +1062,11 @@ async function pollWhatsAppVerification() {
 }
 async function startWhatsAppVerification() {
   if (state.phoneVerified || whatsappStarting) return;
+  if (contentLoaded && !whatsappConnected()) {
+    updateWhatsAppAvailability();
+    setPlaceNote(whatsappNotConnectedMessage(), "warning");
+    return;
+  }
   if (phoneDigits().length !== 10 || /[a-z]/i.test($("phoneInput").value)) {
     setFieldError($("phoneInput"), $("phoneError"), "Enter a valid 10-digit mobile number first.");
     $("phoneInput").focus();
@@ -1017,6 +1110,7 @@ async function startWhatsAppVerification() {
   } finally {
     whatsappStarting = false;
     btn.disabled = false;
+    updateWhatsAppAvailability();
   }
 }
 function focusAfterVerify() {
@@ -1042,8 +1136,10 @@ function updatePlaceOrderButton() {
   const belowMin = state.fulfilment === "delivery" && t.subtotal > 0 &&
     t.subtotal < RESTAURANT.minimumDeliveryCents;
   btn.disabled = false; /* never a dead button: click explains what is missing */
+  const waDown = contentLoaded && !whatsappConnected() && !state.phoneVerified && !pendingPaymentOrderId;
   btn.classList.toggle("is-blocked", !state.phoneVerified || t.count === 0 || belowMin);
   btn.textContent = pendingPaymentOrderId ? `Pay ${money(pendingPaymentTotalCents || t.total)}`
+    : waDown ? "WhatsApp not connected"
     : !state.phoneVerified ? "Verify on WhatsApp"
     : belowMin ? `Add ${money(RESTAURANT.minimumDeliveryCents - t.subtotal)} more for delivery`
     : `Place order \u00b7 ${money(t.total)}`;
@@ -1052,10 +1148,13 @@ function updatePlaceOrderButton() {
   if (!$("placeOrderNote").dataset.error)
     setPlaceNote(pendingPaymentOrderId
       ? "Your order is created and waiting for payment. Pay above to send it to the kitchen."
+      : waDown ? whatsappNotConnectedMessage()
       : !paymentConfigured()
         ? "Card payment isn't connected yet — the restaurant can't take online orders yet."
         : state.phoneVerified
-          ? "Place the order, then pay by card, Apple Pay, or Google Pay. The kitchen starts once payment is confirmed."
+          ? (paymentIsTest()
+            ? "Test payment mode — place the order, then pay with a Stripe test card. No real money is charged."
+            : "Place the order, then pay by card, Apple Pay, or Google Pay. The kitchen starts once payment is confirmed.")
           : "Verify your phone on WhatsApp, then place the order and pay.");
 }
 
@@ -1248,7 +1347,13 @@ document.addEventListener("click", (e) => {
   const diet = e.target.closest("[data-diet]");
   if (diet) { state.diet = diet.dataset.diet;
     document.querySelectorAll("[data-diet]").forEach((b) => { b.classList.toggle("is-active", b === diet); b.setAttribute("aria-pressed", String(b === diet)); });
-    renderMenu(); return; }
+    renderMenu();
+    /* Filtering can collapse sections above the row and leave it
+       scrolled out of view — bring it back under the sticky bars. */
+    const row = $("dietFilterRow"), r = row && row.getBoundingClientRect();
+    if (r && (r.top < 120 || r.bottom > innerHeight))
+      row.scrollIntoView({ block: "start", behavior: "instant" });
+    return; }
   if (e.target.closest("#largeTextToggle")) {
     const on = document.documentElement.classList.toggle("large-text");
     $("largeTextToggle").setAttribute("aria-pressed", String(on));
@@ -1442,7 +1547,7 @@ function validateCheckout() {
       check($("postalInput"), $("postalError"), "Add your postal code so we can check the delivery area.");
     else if (!/^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/.test(postal))
       check($("postalInput"), $("postalError"), "That postal code does not look right. Example: B3K 1A1.");
-    else if (!postal.startsWith("B") || !(postal.replace(/[^A-Z0-9]/g, "").slice(0, 3) in POSTAL_KM) &&
+    else if (!(postal.replace(/[^A-Z0-9]/g, "").slice(0, 3) in POSTAL_KM) &&
         !(state.deliveryDistanceKm != null && !state.deliveryDistanceEstimated &&
           state.deliveryDistanceKm <= RESTAURANT.deliveryZone.maxKm))
       check($("postalInput"), $("postalError"), "That postal code is outside our delivery area. Choose pickup, or call us and we will see what we can do.");
@@ -1493,6 +1598,12 @@ $("placeOrderButton").addEventListener("click", async () => {
   if (state.fulfilment === "delivery" && cartTotals().subtotal < RESTAURANT.minimumDeliveryCents) {
     setPlaceNote(`Delivery minimum is ${money(RESTAURANT.minimumDeliveryCents)} — add ${money(RESTAURANT.minimumDeliveryCents - cartTotals().subtotal)} more, or switch to pickup.`, "warning");
     openCart(); return;
+  }
+  if (!state.phoneVerified && contentLoaded && !whatsappConnected()) {
+    setPlaceNote(whatsappNotConnectedMessage(), "warning");
+    updateWhatsAppAvailability();
+    $("whatsappStatus").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+    return;
   }
   if (!state.phoneVerified) {
     setPlaceNote("One quick step: verify this phone on WhatsApp, then place the order.");
@@ -1753,12 +1864,23 @@ function closeSuggestions() {
   $("addressInput").removeAttribute("aria-activedescendant");
   addressActive = -1;
 }
+function typedCivicNumber() {
+  const m = ($("addressInput").value || "").trim().match(/^(\d+[A-Za-z]?)\b/);
+  return m ? m[1] : "";
+}
+function suggestionLabel(p) {
+  const civic = typedCivicNumber();
+  const label = addressLabel(p);
+  /* Suggestions often name only the street. The house number the
+     customer typed must survive — in the list and in the field. */
+  return civic && !p.housenumber && !label.startsWith(civic) ? `${civic} ${label}` : label;
+}
 function showSuggestions(features) {
   addressResults = features;
   const list = $("addressSuggestions");
   if (!features.length) { closeSuggestions(); return; }
   list.innerHTML = features.map((f, i) =>
-    `<li role="option" id="addr-opt-${i}" data-addr="${i}" aria-selected="false">${esc(addressLabel(f.properties))}</li>`).join("");
+    `<li role="option" id="addr-opt-${i}" data-addr="${i}" aria-selected="false">${esc(suggestionLabel(f.properties))}</li>`).join("");
   list.hidden = false;
   $("addressInput").setAttribute("aria-expanded", "true");
   addressActive = -1;
@@ -1766,7 +1888,10 @@ function showSuggestions(features) {
 function pickSuggestion(i) {
   const f = addressResults[i]; if (!f) return;
   const p = f.properties;
-  $("addressInput").value = [p.housenumber, p.street || p.name].filter(Boolean).join(" ") || addressLabel(p);
+  const civic = p.housenumber || typedCivicNumber();
+  const street = p.street || p.name || "";
+  $("addressInput").value = [civic && !street.startsWith(civic) ? civic : "", street]
+    .filter(Boolean).join(" ") || suggestionLabel(p);
   if (p.postcode) $("postalInput").value = p.postcode;
   $("addressInput").removeAttribute("aria-invalid");
   $("addressStatus").textContent = p.city ? `${p.city}${p.postcode ? " · " + p.postcode : ""}` : "";
@@ -1891,6 +2016,21 @@ let stripePromise = null, stripeClient = null, stripeElements = null;
 let stripeClientSecret = "", stripeElementFor = "", trackingElementFor = "";
 function paymentConfigured() {
   return !!(CD && CD.config && CD.config.stripePublishableKey);
+}
+function paymentIsTest() {
+  return !!(CD && CD.config && /^pk_test/.test(CD.config.stripePublishableKey || ""));
+}
+function updatePaymentLabels() {
+  const setupNote = $("paymentSetupNote");
+  if (setupNote) setupNote.textContent = !paymentConfigured()
+    ? "Card payment isn't connected yet — the restaurant can't take online orders yet."
+    : paymentIsTest()
+      ? "Test payment mode — you pay after placing the order with a Stripe test card. No real money is charged."
+      : "You pay after placing the order — card, Apple Pay, or Google Pay.";
+  const stripeNote = $("paymentStripeNote");
+  if (stripeNote) stripeNote.textContent = paymentIsTest()
+    ? "Test mode: pay by card, Apple Pay, or Google Pay with Stripe test details — no real charge. Card details never touch our servers."
+    : "Pay by card, Apple Pay, or Google Pay. Payment is handled by Stripe — card details never touch our servers.";
 }
 function loadStripe() {
   if (!paymentConfigured())
@@ -2086,7 +2226,7 @@ function fillRestaurantInfo() {
   const oc = openCloseHours();
   set("infoHours", oc ? `Open today ${oc.openLabel} – ${oc.closeLabel}` : "Closed today");
   set("infoArea", RESTAURANT.deliveryZone.label
-    ? `Delivery: ${RESTAURANT.deliveryZone.label}. Area is checked before payment.` : "");
+    ? `Delivery: ${RESTAURANT.deliveryZone.label}${RESTAURANT.minimumDeliveryCents ? ` \u00b7 ${money(RESTAURANT.minimumDeliveryCents)} minimum` : ""}. Area is checked before payment.` : "");
   $("restaurantName").textContent = RESTAURANT.name;
   $("restaurantTitle").textContent = RESTAURANT.name;
   $("restaurantMeta").textContent = [RESTAURANT.cuisine, RESTAURANT.city].filter(Boolean).join(" · ");
@@ -2094,7 +2234,16 @@ function fillRestaurantInfo() {
   const hero = $("heroImage");
   if (hero) { hero.hidden = !RESTAURANT.heroUrl; if (RESTAURANT.heroUrl) { hero.src = RESTAURANT.heroUrl; hero.alt = RESTAURANT.heroAlt || RESTAURANT.name; } }
   const logo = $("brandLogo");
-  if (logo) { logo.hidden = !RESTAURANT.logoUrl; if (RESTAURANT.logoUrl) logo.src = RESTAURANT.logoUrl; }
+  if (logo) {
+    /* A broken logo URL must never show a broken-image icon beside the
+       name: hide until it actually loads, hide again on any error. */
+    logo.onload = () => { logo.hidden = false; };
+    logo.onerror = () => { logo.hidden = true; logo.removeAttribute("src"); };
+    if (RESTAURANT.logoUrl) {
+      if (logo.getAttribute("src") !== RESTAURANT.logoUrl) { logo.hidden = true; logo.src = RESTAURANT.logoUrl; }
+      else if (logo.complete && logo.naturalWidth > 0) logo.hidden = false;
+    } else { logo.hidden = true; logo.removeAttribute("src"); }
+  }
   if (RESTAURANT.colourTheme && RESTAURANT.colourTheme.primary)
     document.documentElement.style.setProperty("--green", RESTAURANT.colourTheme.primary);
   if (RESTAURANT.font && RESTAURANT.font !== "system")
@@ -2106,12 +2255,14 @@ function fillRestaurantInfo() {
   if (sugg) sugg.innerHTML = allItems().slice(0,4).map((i) =>
     `<button type="button" class="chip-btn" data-suggest="${esc(i.name)}">${esc(i.name)}</button>`).join("");
   const call = $("callRestaurantLink");
-  if (call) { call.href = RESTAURANT.phoneHref; call.setAttribute("aria-label", `Call ${RESTAURANT.name} at ${RESTAURANT.phoneDisplay}`); }
+  if (call) { call.href = RESTAURANT.phoneHref; call.setAttribute("aria-label", `Call ${RESTAURANT.name} at ${formatPhoneDisplay(RESTAURANT.phoneDisplay)}`); }
   const callText = $("callRestaurantText");
-  if (callText) callText.textContent = `Call ${RESTAURANT.phoneDisplay}`;
+  if (callText) callText.textContent = `Call ${formatPhoneDisplay(RESTAURANT.phoneDisplay)}`;
   const dir = $("directionsLink");
   if (dir) dir.href = "https://www.google.com/maps/search/?api=1&query=" +
     encodeURIComponent(RESTAURANT.name + " " + RESTAURANT.address);
+  updateWhatsAppAvailability();
+  updatePaymentLabels();
   refreshOpenState();
 }
 
@@ -2130,10 +2281,8 @@ function init() {
       $("addressInput").value = d.address || ""; $("unitInput").value = d.unit || "";
       $("postalInput").value = d.postal || ""; }
   } catch (e) { /* saved details are optional */ }
-  const setupNote = $("paymentSetupNote");
-  if (setupNote) setupNote.textContent = paymentConfigured()
-    ? "You pay after placing the order — card, Apple Pay, or Google Pay."
-    : "Card payment isn't connected yet — the restaurant can't take online orders yet.";
+  updatePaymentLabels();
+  updateWhatsAppAvailability();
   renderTracking(0);
   renderStars(0);
   syncFloatLabels();
@@ -2164,6 +2313,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http"))
 /* Image retry (delegated; no inline handlers, CSP-safe). */
 document.addEventListener("error", (e) => {
   const t = e.target;
+  if (t && t.id === "brandLogo") { t.hidden = true; t.removeAttribute("src"); return; }
   if (t && t.tagName === "IMG" && !t.dataset.retried && t.src.includes("/images/")) {
     t.dataset.retried = "1";
     t.src = t.src.split("?")[0] + "?retry=1";
@@ -2281,9 +2431,21 @@ $("backToMenuButton").addEventListener("click", () => { menuScrollY = 0; showVie
       setFieldError($("scheduleInput"),$("scheduleError"),msg); if(msg) return false; }
     if(i===0 && state.fulfilment==="delivery"){
       let ok=true;
+      estimateFromPostal(); /* manual postal + typed address sets the fee */
       const ap=addressProblem(); if(ap){ setFieldError($("addressInput"),$("addressError"),ap); ok=false; }
       const postal=$("postalInput").value.trim().toUpperCase(); $("postalInput").value=postal;
       if(!/^[A-Z]\d[A-Z][ -]?\d[A-Z]\d$/.test(postal)){ setFieldError($("postalInput"),$("postalError"),"Add your postal code so we can check the delivery area. Example: B3K 1A1."); ok=false; }
+      else if(!(postal.replace(/[^A-Z0-9]/g,"").slice(0,3) in POSTAL_KM) &&
+          !(state.deliveryDistanceKm!=null && !state.deliveryDistanceEstimated &&
+            state.deliveryDistanceKm<=RESTAURANT.deliveryZone.maxKm)){
+        /* Outside area blocks HERE: no green check, no advancing with
+           the problem hidden in a collapsed summary. */
+        setFieldError($("postalInput"),$("postalError"),"That postal code is outside our delivery area. Choose pickup, or call us and we will see what we can do."); ok=false;
+      }
+      else if(state.deliveryDistanceKm!=null && state.deliveryDistanceKm>RESTAURANT.deliveryZone.maxKm){
+        setFieldError($("addressInput"),$("addressError"),`That address is about ${state.deliveryDistanceKm.toFixed(1)} km away, outside our delivery area. Choose pickup, or call us and we will see what we can do.`); ok=false;
+      }
+      else setFieldError($("postalInput"),$("postalError"),"");
       return ok;
     }
     if(i===1){
