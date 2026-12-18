@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Punjabi Kitchen — Restaurant app</title>
+<title>Restaurant app</title>
 <style>
 /* All tokens from design-bible.md. No invented colours. */
 :root{
@@ -237,7 +237,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
 </style>
 </head>
 <body>
-<div class="ribbon" id="modeRibbon">Punjabi Kitchen — restaurant app</div>
+<div class="ribbon" id="modeRibbon">Restaurant app</div>
 <button class="banner banner-alert" id="alertBanner" type="button"></button>
 <div class="banner banner-offline" id="offlineBanner" role="alert"></div>
 <button class="banner banner-printer" id="printerBanner" type="button"></button>
@@ -247,7 +247,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
   <div class="lock-wrap">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></div>
-      <h1>Punjabi Kitchen</h1>
+      <h1 id="lockRestaurantName">Restaurant</h1>
       <p class="muted small" id="lockStatus"></p>
     </div>
     <div class="card" id="pinSetupCard" style="margin-top:24px;padding:20px" hidden></div>
@@ -264,7 +264,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
         <div id="recoveryCard" style="text-align:left"></div>
       </div>
     </div>
-    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app</div><div class="version">v1.2.1</div></footer>
+    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app</div><div class="version">v1.3.0</div></footer>
   </div>
 </section>
 
@@ -272,7 +272,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
 <div id="app" hidden>
   <header class="topbar"><div class="wrap topbar-in">
     <div class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></div>
-    <span class="brand-name">Punjabi Kitchen</span>
+    <span class="brand-name" id="appRestaurantName">Restaurant</span>
     <span class="open-badge" id="openBadge"></span>
     <div class="top-actions">
       <span class="mode-badge staff" id="modeBadge">Staff mode</span>
@@ -280,7 +280,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
     </div>
   </div></header>
   <main class="wrap" id="main"></main>
-  <footer><div>CounterDoor restaurant app</div><div class="version">v1.2.1</div></footer>
+  <footer><div>CounterDoor restaurant app</div><div class="version">v1.3.0</div></footer>
   <nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in" id="bottomNav"></div></nav>
 </div>
 
@@ -306,29 +306,12 @@ const S={
   screen:"orders", orderTab:"live", historyFilter:"all", historySearch:"",
   prep:25, pausedUntil:0, autoSend:true, deliveryConnected:true,
   online:navigator.onLine, printer:false, printerBanner:false,
-  volume:80, largeText:false, pickupTip:false, feeBase:5, feeBaseKm:3, feePerKm:1, minimum:20, taxRate:15,
-  todayClose:"10:00 PM",
+  volume:80, largeText:false, pickupTip:false, feeBase:0, feeBaseKm:0, feePerKm:0, minimum:0, taxRate:0,
+  todayClose:"", restaurantName:"Restaurant", restaurantAddress:"", restaurantPhone:"", hours:{}, groups:[], contentLoaded:false,
   setupStep:0, setupDone:{}, moneyRange:"today", menuSearch:"",
-  pageBlocks:["Header / hero","Delivery–pickup choice","Deals","Recommended","Mains","Breads and Rice","Drinks and Extras"],
-  pageColour:"#166534", pageLayout:"Signature", pageToggles:{strip:true,pairs:true,chips:true,chef:false,countdown:false},
+  pageBlocks:[], pageColour:"#166534", pageLayout:"Signature", pageToggles:{strip:true,pairs:true,chips:true,chef:false,countdown:false}, logoUrl:"", heroUrl:"", font:"", cuisine:"", city:"",
   orders:[],
-  menu:[
-    {group:"Deals",cid:"family",name:"Family Dinner for Four",desc:"Butter chicken, chana masala, four naan, basmati rice, and four drinks.",price:54.99,stock:true,deal:true,initials:"FD"},
-    {group:"Deals",cid:"lunch",name:"Lunch Special",desc:"Any curry, rice, and naan. Weekdays until 3 p.m.",price:12.99,stock:true,deal:true,initials:"LS"},
-    {group:"Recommended",cid:"butter-chicken",name:"Butter Chicken",desc:"Tandoor-roasted chicken simmered in tomato and butter sauce.",price:18.99,stock:true,initials:"BC"},
-    {group:"Recommended",cid:"garlic-naan",name:"Garlic Naan",desc:"Fresh from the tandoor, brushed with garlic butter.",price:4.49,stock:true,initials:"GN",tags:"Vegetarian"},
-    {group:"Recommended",cid:"biryani",name:"Chicken Biryani",desc:"Layered basmati rice, saffron, crispy onions, raita on the side.",price:17.49,stock:true,initials:"CB"},
-    {group:"Mains",cid:"tikka",name:"Chicken Tikka Masala",desc:"Charred chicken in a spiced tomato-cream sauce.",price:18.49,stock:true,initials:"TM"},
-    {group:"Mains",cid:"palak",name:"Palak Paneer",desc:"Spinach curry with house-made paneer. Vegetarian.",price:16.49,stock:true,initials:"PP",tags:"Vegetarian"},
-    {group:"Mains",cid:"chana",name:"Chana Masala",desc:"Chickpeas in a tangy tomato and onion masala. Vegan.",price:15.49,stock:true,initials:"CM",tags:"Vegan"},
-    {group:"Mains",cid:"lamb",name:"Lamb Rogan Josh",desc:"Slow-cooked lamb in a rich Kashmiri chilli sauce.",price:21.49,stock:false,initials:"LR",overnight:true},
-    {group:"Breads and Rice",cid:"plain-naan",name:"Plain Naan",desc:"Soft tandoor flatbread.",price:3.49,stock:true,initials:"PN",tags:"Vegan"},
-    {group:"Breads and Rice",cid:"rice",name:"Basmati Rice",desc:"Steamed long-grain basmati.",price:4.49,stock:true,initials:"BR",tags:"Vegan"},
-    {group:"Breads and Rice",cid:"raita",name:"Raita",desc:"Cooling yogurt with cucumber and mint.",price:2.99,stock:true,initials:"RA",tags:"Vegetarian"},
-    {group:"Drinks and Extras",cid:"mango-lassi",name:"Mango Lassi",desc:"Mango and yogurt, lightly sweetened.",price:5.49,stock:true,initials:"ML",tags:"Vegetarian"},
-    {group:"Drinks and Extras",cid:"pop",name:"Canned Pop",desc:"Coke, Diet Coke, Sprite, or ginger ale.",price:1.99,stock:true,initials:"CP"},
-    {group:"Drinks and Extras",cid:"papad",name:"Papadum (2)",desc:"Crisp lentil wafers with tamarind chutney.",price:3.49,stock:true,initials:"PA",tags:"Vegan"},
-  ],
+  menu:[],
 };
 const STATUS_LABEL={awaiting_payment:"Awaiting payment",new:"New order",preparing:"Being Prepared",ready:"Ready",delivery:"Being Delivered",scheduled:"Upcoming",delivered:"Delivered",rejected:"Rejected",cancelled:"Cancelled",noshow:"No-show",expired:"Expired unpaid"};
 function orderTotals(o){const tax=(o.food+o.fee)*S.taxRate/100;return{tax,total:o.food+tax+o.fee+o.tip,cardFee:(o.food+tax+o.fee+o.tip)*0.029+0.30};}
@@ -358,7 +341,7 @@ function confirmSheet(title,body,confirmLabel,fn,danger){
    never persists — reload returns to the lock screen. */
 const Store={
   KEY:"counterdoor-restaurant-v1",
-  PERSIST:["menu","prep","pausedUntil","autoSend","deliveryConnected","volume","largeText","pickupTip","feeBase","feeBaseKm","feePerKm","minimum","taxRate","todayClose","setupDone","pageBlocks","pageColour","pageLayout","pageToggles"],
+  PERSIST:["volume","largeText","setupDone"],
   load(){
     try{const raw=localStorage.getItem(this.KEY);if(!raw)return false;
       const data=JSON.parse(raw);this.PERSIST.forEach(k=>{if(k in data)S[k]=data[k];});
@@ -402,7 +385,34 @@ function syncFromEngine(announce){
   S.autoSend=st.config.autoSend!==false;
   S.pickupTip=!!st.config.pickupTipEnabled;
   if(st.config.prepMinutes)S.prep=st.config.prepMinutes;
-  S.menu.forEach(i=>{if(i.cid&&i.cid in st.stock)i.stock=!!st.stock[i.cid];});
+  const shelf=CD.getShelf?CD.getShelf():null;
+  if(shelf&&shelf.restaurant&&shelf.config){
+    const r=shelf.restaurant,c=shelf.config,sh=c.shelf||{};
+    S.contentLoaded=true;S.restaurantName=r.name||"Restaurant";
+    S.restaurantAddress=r.address||"";S.restaurantPhone=r.phone||"";
+    S.hours=c.hours||{};S.groups=shelf.groups||[];
+    const dayKeys=["sun","mon","tue","wed","thu","fri","sat"];
+    const today=S.hours[dayKeys[new Date().getDay()]];
+    S.todayClose=today&&today.close?today.close:"";
+    S.feeBase=(c.fee_base_cents||0)/100;S.feeBaseKm=Number(c.fee_base_km)||0;
+    S.feePerKm=(c.fee_per_km_cents||0)/100;S.minimum=(c.minimum_order_cents||0)/100;
+    S.taxRate=(c.tax_rate_bp||0)/100;S.deliveryConnected=!!c.delivery_connection_on;
+    S.pageBlocks=Array.isArray(sh.blocks)?sh.blocks:[];
+    S.pageColour=(c.colour_theme&&c.colour_theme.primary)||S.pageColour;
+    S.pageLayout=sh.layout||S.pageLayout;S.pageToggles=sh.toggles||S.pageToggles;
+    S.logoUrl=c.logo_url||"";S.heroUrl=sh.hero_url||"";S.font=c.font||"";
+    S.cuisine=sh.cuisine||"";S.city=sh.city||"";
+    const groupName={};S.groups.forEach(g=>groupName[g.id]=g.name);
+    const opts={};(shelf.options||[]).forEach(o=>{(opts[o.item_id]=opts[o.item_id]||[]).push(o);});
+    S.menu=(shelf.items||[]).map(i=>({id:i.id,groupId:i.group_id,group:groupName[i.group_id]||"Menu",
+      cid:i.client_key||i.id,name:i.name,desc:i.description||"",price:i.price_cents/100,
+      stock:!!i.in_stock,overnight:!i.in_stock,deal:!!i.is_offer,offer:i.offer||{},photo:i.photo_url||"",
+      tags:(i.tags||[]).join(", "),tagList:i.tags||[],allergenTags:i.allergen_tags||[],
+      options:opts[i.id]||[],initials:i.name.split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase()}));
+    document.title=S.restaurantName+" — Restaurant app";
+    const ln=$("lockRestaurantName");if(ln)ln.textContent=S.restaurantName;
+    const an=$("appRestaurantName");if(an)an.textContent=S.restaurantName;
+  }
   const engineOrders=st.orders.map(mapEngineOrder);
   S.orders=[...engineOrders.reverse()];
   seq=Math.max(seq,...S.orders.map(o=>parseInt(String(o.id).replace(/\D/g,""))||0));
@@ -557,10 +567,10 @@ function renderMemberCard(){
   memberCardState=stateKey;
   const ribbon=$("modeRibbon");
   if(ribbon)ribbon.innerHTML=st.lastError
-    ? "Punjabi Kitchen — restaurant app <span>· connection problem</span>"
+    ? esc(S.restaurantName)+" — restaurant app <span>· connection problem</span>"
     : st.signedIn
-      ? "Punjabi Kitchen — restaurant app <span>· connected</span>"
-      : "Punjabi Kitchen — restaurant app <span>· sign in to connect</span>";
+      ? esc(S.restaurantName)+" — restaurant app <span>· connected</span>"
+      : esc(S.restaurantName)+" — restaurant app <span>· sign in to connect</span>";
   card.hidden=false;
   if(st.signedIn){
     card.innerHTML=`<h2 style="font-size:17px">Restaurant sign-in</h2>
@@ -1130,6 +1140,7 @@ function bindFullOrder(id){
 
 /* ============ 5 · Menu + offers ============ */
 function viewMenu(){
+  if(!S.contentLoaded)return `<h1>Menu</h1><div class="empty"><strong>Menu unavailable right now.</strong><br>We could not load this restaurant from the ordering system. Check the connection and try again.</div>`;
   const overnight=S.menu.filter(i=>i.overnight&&!i.stock);
   const groups=[...new Set(S.menu.map(i=>i.group))];
   const q=S.menuSearch.toLowerCase();
@@ -1175,26 +1186,44 @@ function bindMenu(){
   const gp=$("gotoPage");if(gp)gp.onclick=()=>{S.screen="yourpage";render();window.scrollTo(0,0);};
 }
 function editItem(name){
-  const item=name?S.menu.find(i=>i.name===name):{group:"Mains",name:"",desc:"",price:0,stock:true,initials:"NEW"};
+  const item=name?S.menu.find(i=>i.name===name):{group:(S.groups[0]||{}).name||"Menu",groupId:(S.groups[0]||{}).id||"",name:"",desc:"",price:0,stock:true,photo:"",tags:"",deal:false};
+  const groupOptions=S.groups.length?S.groups:[{id:"",name:item.group}];
   openSheet(`<h2>${name?"Edit item":"Add item"}</h2>
     <div class="field"><label for="eiName">Name</label><input id="eiName" type="text" value="${esc(item.name)}" placeholder="Dish name"></div>
     <div class="field"><label for="eiDesc">Description</label><input id="eiDesc" type="text" value="${esc(item.desc)}" placeholder="Short, plain description"></div>
     <div class="field-row">
       <div class="field"><label for="eiPrice">Price ($)</label><input id="eiPrice" type="number" min="0" step="0.01" value="${item.price}"></div>
-      <div class="field"><label for="eiGroup">Group</label><select id="eiGroup">${["Deals","Recommended","Mains","Breads and Rice","Drinks and Extras"].map(g=>`<option ${g===item.group?"selected":""}>${g}</option>`).join("")}</select></div>
+      <div class="field"><label for="eiGroup">Group</label><select id="eiGroup">${groupOptions.map(g=>`<option value="${esc(g.id)}" ${g.id===item.groupId?"selected":""}>${esc(g.name)}</option>`).join("")}</select></div>
     </div>
-    <div class="note note-info">Photo crop/zoom/fit, options/extras/spice, tags and owner-confirmed allergen tags are edited in Your Page setup. Cart price is honoured if you raise a price mid-cart.</div>
+    <div class="field"><label for="eiPhoto">Photo URL</label><input id="eiPhoto" type="text" value="${esc(item.photo||"")}" placeholder="images/dish.jpg or https://…"></div>
+    <div class="field"><label for="eiTags">Tags (comma separated)</label><input id="eiTags" type="text" value="${esc(item.tags||"")}" placeholder="Vegetarian, Spicy option"></div>
+    <div class="switch-row"><span class="grow"><strong>Offer / deal item</strong><br><span class="muted small">Out of stock removes it from the customer page entirely.</span></span>
+      <button class="switch" id="eiDeal" role="switch" aria-checked="${!!item.deal}" type="button" aria-label="Offer item"></button></div>
+    <div class="note note-info">Save writes to the live database record and goes live on the customer page immediately. Options/extras already on this item are kept.</div>
+    <div id="eiError" aria-live="polite"></div>
     <div class="actions"><button class="btn btn-primary" id="eiSave" type="button">Save — goes live immediately</button>
     ${name?`<button class="btn btn-secondary" id="eiArchive" type="button">Archive item</button>`:""}
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
-  $("eiSave").onclick=()=>{
-    const n=$("eiName").value.trim(),p=parseFloat($("eiPrice").value);
-    if(!n||!(p>=0)){toast("Name and a valid price are required.");return;}
-    if(name){Object.assign(item,{name:n,desc:$("eiDesc").value,price:p,group:$("eiGroup").value});}
-    else S.menu.push({group:$("eiGroup").value,name:n,desc:$("eiDesc").value,price:p,stock:true,initials:n.slice(0,2).toUpperCase()});
-    closeSheet();render();toast(`“${n}” saved on this device. Menu publishing to the customer shelf isn't connected yet.`);
+  let deal=!!item.deal;
+  $("eiDeal").onclick=()=>{deal=!deal;$("eiDeal").setAttribute("aria-checked",String(deal));};
+  $("eiSave").onclick=async()=>{
+    const n=$("eiName").value.trim(),price=parseFloat($("eiPrice").value);
+    if(!n||!(price>=0)){toast("Name and a valid price are required.");return;}
+    $("eiSave").disabled=true;$("eiSave").textContent="Saving…";
+    try{
+      await CD.upsertMenuItem({id:item.id||null,client_key:item.cid||null,
+        group_id:$("eiGroup").value||null,name:n,description:$("eiDesc").value.trim(),
+        price_cents:Math.round(price*100),photo_url:$("eiPhoto").value.trim(),
+        is_offer:deal,offer:item.offer||{},tags:$("eiTags").value.split(",").map(x=>x.trim()).filter(Boolean),
+        allergen_tags:item.allergenTags||[],in_stock:item.stock!==false});
+      syncFromEngine(false);closeSheet();render();toast(`“${n}” saved to the live menu.`);
+    }catch(e){$("eiError").innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
+      $("eiSave").disabled=false;$("eiSave").textContent="Save — goes live immediately";}
   };
-  const ar=$("eiArchive");if(ar)ar.onclick=()=>{S.menu=S.menu.filter(i=>i.name!==name);closeSheet();render();toast("Item archived (not deleted) — price history kept.","Undo",()=>{S.menu.push(item);render();});};
+  const ar=$("eiArchive");if(ar)ar.onclick=async()=>{
+    try{await CD.archiveMenuItem(item.id);syncFromEngine(false);closeSheet();render();toast("Item archived from the live menu.");}
+    catch(e){toast(CD.plainError(e&&e.message||e));}
+  };
 }
 
 /* ============ 6 · Phone delivery order ============ */
@@ -1359,15 +1388,23 @@ function viewYourPage(){
       ${[["strip","Kitchen time strip"],["pairs","Pairs-well suggestions"],["chips","Popular-search chips"],["chef","Chef / story card (default off)"],["countdown","Lunch countdown (default off)"]].map(([k,label])=>`
       <div class="switch-row"><span class="grow">${label}</span><button class="switch" role="switch" aria-checked="${S.pageToggles[k]}" data-page-toggle="${k}" type="button" aria-label="${label}"></button></div>`).join("")}
     </div>
+    <div class="card"><h2 style="font-size:17px">Logo, hero and font</h2>
+      <div class="field"><label for="pageLogo">Logo URL</label><input id="pageLogo" type="text" value="${esc(S.logoUrl||"")}" placeholder="images/logo.svg"></div>
+      <div class="field"><label for="pageHero">Hero image URL</label><input id="pageHero" type="text" value="${esc(S.heroUrl||"")}" placeholder="images/hero.jpg"></div>
+      <div class="field"><label for="pageFont">Font</label><input id="pageFont" type="text" value="${esc(S.font||"")}" placeholder="system"></div>
+      <div class="field-row">
+        <div class="field"><label for="pageCuisine">Cuisine</label><input id="pageCuisine" type="text" value="${esc(S.cuisine||"")}"></div>
+        <div class="field"><label for="pageCity">City</label><input id="pageCity" type="text" value="${esc(S.city||"")}"></div>
+      </div></div>
     <button class="btn btn-primary btn-block" id="pageSave" type="button" style="margin-top:16px">Save arrangement</button>
   </div>
   <div><div class="card"><h2 style="font-size:17px">Live phone view</h2>
     <div class="mini-view" style="margin-top:12px">
-      <div class="mini-head" style="background:${/^#[0-9a-fA-F]{6}$/.test(S.pageColour)?S.pageColour:"#166534"}">Punjabi Kitchen</div>
+      <div class="mini-head" style="background:${/^#[0-9a-fA-F]{6}$/.test(S.pageColour)?S.pageColour:"#166534"}">${esc(S.restaurantName)}</div>
       <div class="mini-body">${S.pageBlocks.map(b=>`<div class="mini-block"><span>${esc(b)}</span><span class="badge">${esc(S.pageLayout)}</span></div>`).join("")}
       ${S.pageToggles.strip?`<div class="mini-block"><span>Kitchen time strip</span><span class="badge green">${S.prep} min</span></div>`:""}
       </div></div>
-    <p class="muted small" style="margin-top:10px">Logo, colours and font are edited only here; owner Settings links here. Full drag-and-drop arrangement is edited in the builder; publishing from here isn't connected yet.</p>
+    <p class="muted small" style="margin-top:10px">Logo, colours and font are edited only here; owner Settings links here. Full drag-and-drop arrangement is edited in the builder; Save writes these to the live database record.</p>
   </div></div></div>`;
 }
 function bindYourPage(){
@@ -1378,7 +1415,16 @@ function bindYourPage(){
   document.querySelectorAll("[data-colour]").forEach(b=>b.onclick=()=>{S.pageColour=b.dataset.colour;render();});
   $("layoutSel").onchange=e=>{S.pageLayout=e.target.value;render();};
   document.querySelectorAll("[data-page-toggle]").forEach(b=>b.onclick=()=>{S.pageToggles[b.dataset.pageToggle]=!S.pageToggles[b.dataset.pageToggle];render();});
-  $("pageSave").onclick=()=>toast("Your Page arrangement saved on this device. Publishing to the customer shelf isn't connected yet.");
+  $("pageSave").onclick=async()=>{
+    $("pageSave").disabled=true;$("pageSave").textContent="Saving…";
+    try{
+      await CD.updateRestaurantContent({logo_url:$("pageLogo").value.trim(),font:$("pageFont").value.trim(),
+        colour_theme:{primary:S.pageColour},
+        shelf:{blocks:S.pageBlocks,layout:S.pageLayout,toggles:S.pageToggles,
+               hero_url:$("pageHero").value.trim(),cuisine:$("pageCuisine").value.trim(),city:$("pageCity").value.trim()}});
+      syncFromEngine(false);render();toast("Your Page saved to the live customer shelf.");
+    }catch(e){toast(CD.plainError(e&&e.message||e));$("pageSave").disabled=false;$("pageSave").textContent="Save arrangement";}
+  };
 }
 
 /* ============ 8 · Money ============ */
@@ -1613,6 +1659,13 @@ function viewSettings(){
     return html;
   }
   html+=`<div class="card"><h2 style="font-size:17px">Owner business</h2>
+    <div class="field"><label for="restName">Restaurant name</label><input id="restName" type="text" value="${esc(S.restaurantName||"")}"></div>
+    <div class="field"><label for="restAddress">Address customers see</label><input id="restAddress" type="text" value="${esc(S.restaurantAddress||"")}"></div>
+    <div class="field"><label for="restPhone">Phone customers call</label><input id="restPhone" type="tel" value="${esc(S.restaurantPhone||"")}"></div>
+    <div class="field-row">
+      <div class="field"><label for="openTime">Opens (today)</label><input id="openTime" type="time" value="${esc(((S.hours||{})[["sun","mon","tue","wed","thu","fri","sat"][new Date().getDay()]]||{}).open||"")}"></div>
+      <div class="field"><label for="closeTime">Closes (today)</label><input id="closeTime" type="time" value="${esc(S.todayClose||"")}"></div>
+    </div>
     <div class="note note-info" style="margin-top:10px">Your Page holds logo, colours and font. <button class="text-button" id="gotoPage" type="button" style="min-height:0;padding:2px 4px">Open Your Page →</button></div>
     <div class="field-row">
       <div class="field"><label for="feeBase">Delivery fee base ($) — set by delivery company</label><input id="feeBase" type="number" min="0" step="0.5" value="${S.feeBase}"></div>
@@ -1723,8 +1776,8 @@ function bindSettings(){
     if(k==="largeText")document.body.classList.toggle("large-text",S.largeText);
     pushConfig();render();toast(`${k==="autoSend"?"Auto-send":k==="largeText"?"Large text":k==="pickupTip"?"Pickup tip":"Delivery connection"} ${S[k]?"on":"off"}.`);
   });
-  $("saveToday").onclick=()=>{S.todayClose=$("todayClose").value.trim()||S.todayClose;render();toast(`Today closes ${S.todayClose}. Permanent hours stay owner-only.`);};
-  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v1.2.1 · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
+  $("saveToday").onclick=()=>{S.todayClose=$("todayClose").value.trim()||S.todayClose;render();toast(`Today closes ${S.todayClose} on this device. Owner hours in business settings change the customer page.`);};
+  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v1.3.0 · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
     <p class="muted" style="margin-top:8px">Support contact and training videos connect here. For disputes, Noor helps clients and shows them how to handle them.</p>
     <div class="actions"><button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
   const lo=$("lockToOwner");if(lo){lo.onclick=()=>{lockNow();selectLockRole("owner");};return;}
@@ -1734,7 +1787,24 @@ function bindSettings(){
     S.feeBase=parseFloat($("feeBase").value)||0;S.feeBaseKm=parseFloat($("feeKm").value)||0;S.feePerKm=parseFloat($("feePerKm").value)||0;
     $("feeExample").textContent=feeExampleText();
   }));
-  $("saveOwner").onclick=()=>{S.minimum=parseFloat($("minimum").value)||0;S.taxRate=parseFloat($("taxRate").value)||0;render();toast("Business rules saved on this device. Server business-rule sync isn't connected yet.");};
+  $("saveOwner").onclick=async()=>{
+    const dayKeys=["sun","mon","tue","wed","thu","fri","sat"];
+    const hours={...(S.hours||{})};
+    hours[dayKeys[new Date().getDay()]]={...(hours[dayKeys[new Date().getDay()]]||{}),
+      open:$("openTime").value,close:$("closeTime").value};
+    $("saveOwner").disabled=true;$("saveOwner").textContent="Saving…";
+    try{
+      await CD.updateRestaurantContent({name:$("restName").value.trim(),
+        address:$("restAddress").value.trim(),phone:$("restPhone").value.trim(),hours,
+        fee_base_cents:Math.round((parseFloat($("feeBase").value)||0)*100),
+        fee_base_km:parseFloat($("feeKm").value)||0,
+        fee_per_km_cents:Math.round((parseFloat($("feePerKm").value)||0)*100),
+        minimum_order_cents:Math.round((parseFloat($("minimum").value)||0)*100),
+        tax_rate_bp:Math.round((parseFloat($("taxRate").value)||0)*100),
+        pickup_tip_enabled:S.pickupTip,delivery_connection_on:S.deliveryConnected});
+      syncFromEngine(false);render();toast("Business rules saved to the live restaurant record.");
+    }catch(e){toast(CD.plainError(e&&e.message||e));$("saveOwner").disabled=false;$("saveOwner").textContent="Save business rules";}
+  };
   $("gotoPage").onclick=()=>{S.screen="yourpage";render();window.scrollTo(0,0);};
   $("bankBtn").onclick=()=>notConnected("Payout bank + Stripe KYC");
   $("autopayBtn").onclick=()=>openSheet(`<h2>Subscription autopay</h2><p class="muted" style="margin-top:8px">Card on file, separate from the payout bank. Manual pay by card link if autopay is off. A free month shifts the due date. Per-branch billing. Cancelling autopay alerts Noor's admin panel, where payments are watched manually.</p>

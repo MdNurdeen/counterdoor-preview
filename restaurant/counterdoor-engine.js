@@ -59,8 +59,9 @@
       version: 2,
       restaurantId: CONFIG.slug,
       restaurantUuid: null,
+      shelf: null,
       config: { pausedUntil: 0, prepMinutes: 25, autoSend: true, pickupTipEnabled: false,
-                deliveryEnabled: true, pickupEnabled: true, minimumCents: 2000,
+                deliveryEnabled: true, pickupEnabled: true, minimumCents: 0,
                 whatsapp: { verificationEnabled: false, updatesEnabled: false,
                             displayPhoneNumber: null, senderScope: "platform" } },
       stock: {},          // client_key -> bool (false = out of stock)
@@ -77,7 +78,7 @@
       if (!raw) return blank();
       const d = JSON.parse(raw);
       const b = blank();
-      return { ...b, ...d, config: { ...b.config, ...(d.config || {}) },
+      return { ...b, ...d, shelf: d.shelf || null, config: { ...b.config, ...(d.config || {}) },
                stock: d.stock || {}, orders: Array.isArray(d.orders) ? d.orders : [],
                aliases: d.aliases || {}, tokens: d.tokens || {}, uuids: d.uuids || {} };
     } catch (e) { return blank(); }
@@ -232,6 +233,7 @@
     }
     const s = load();
     s.restaurantUuid = shelf.restaurant.id;
+    s.shelf = shelf;
     const c = shelf.config;
     s.config = { ...s.config,
       pausedUntil: c.paused_until ? new Date(c.paused_until).getTime() : 0,
@@ -239,6 +241,12 @@
       pickupTipEnabled: c.pickup_tip_enabled,
       deliveryEnabled: c.delivery_enabled, pickupEnabled: c.pickup_enabled,
       minimumCents: c.minimum_order_cents,
+      feeBaseCents: c.fee_base_cents, feeBaseKm: Number(c.fee_base_km),
+      feePerKmCents: c.fee_per_km_cents, taxRateBp: c.tax_rate_bp,
+      hours: c.hours || {}, holidayOverrides: c.holiday_overrides || [],
+      deliveryZone: c.delivery_zone || null, shelf: c.shelf || {},
+      logoUrl: c.logo_url || null, colourTheme: c.colour_theme || {},
+      font: c.font || null, scheduledCutoffHours: c.scheduled_cutoff_hours,
       whatsapp: {
         verificationEnabled: !!(shelf.whatsapp && shelf.whatsapp.verification_enabled),
         updatesEnabled: !!(shelf.whatsapp && shelf.whatsapp.updates_enabled),
@@ -422,6 +430,23 @@
     syncNow() { return track(refresh()); },
     _flush() { return inflight; },
     getConfig() { return load().config; },
+    getShelf() { return load().shelf || null; },
+    async updateRestaurantContent(patch) {
+      const out = await rpc("member_update_restaurant_content", { p_patch: patch || {} });
+      await refresh(); return out;
+    },
+    async upsertMenuGroup(group) {
+      const out = await rpc("member_upsert_menu_group", { p: group || {} });
+      await refresh(); return out;
+    },
+    async upsertMenuItem(item) {
+      const out = await rpc("member_upsert_menu_item", { p: item || {} });
+      await refresh(); return out;
+    },
+    async archiveMenuItem(itemId) {
+      const out = await rpc("member_archive_menu_item", { p_item_id: itemId });
+      await refresh(); return out;
+    },
     setConfig(patch) {
       const out = mutate((s) => { Object.assign(s.config, patch); return s.config; });
       {
@@ -433,6 +458,13 @@
         if ("autoSend" in patch) rpcPatch.auto_send = !!patch.autoSend;
         if ("prepMinutes" in patch) rpcPatch.prep_default_min = patch.prepMinutes;
         if ("pickupTipEnabled" in patch) rpcPatch.pickup_tip_enabled = !!patch.pickupTipEnabled;
+        if ("deliveryEnabled" in patch) rpcPatch.delivery_enabled = !!patch.deliveryEnabled;
+        if ("pickupEnabled" in patch) rpcPatch.pickup_enabled = !!patch.pickupEnabled;
+        if ("minimumCents" in patch) rpcPatch.minimum_order_cents = patch.minimumCents;
+        if ("feeBaseCents" in patch) rpcPatch.fee_base_cents = patch.feeBaseCents;
+        if ("feeBaseKm" in patch) rpcPatch.fee_base_km = patch.feeBaseKm;
+        if ("feePerKmCents" in patch) rpcPatch.fee_per_km_cents = patch.feePerKmCents;
+        if ("taxRateBp" in patch) rpcPatch.tax_rate_bp = patch.taxRateBp;
         track((async () => {
           const st = load();
           if (!st.restaurantUuid) await refresh();
