@@ -1,5 +1,5 @@
 "use strict";
-/* CounterDoor customer ordering — Punjabi Kitchen.
+/* CounterDoor customer ordering — database-fed restaurant shelf.
    Orders, stock and config come from the shared engine
    (counterdoor-engine.js) against the live database. Phone codes are
    sent and checked server-side by text message. Card payment is
@@ -7,86 +7,122 @@
    If texting or payment is not connected yet, checkout says so
    plainly and blocks — it never fakes a code or a charge. */
 
-const RESTAURANT = {
-  id: "punjabi-kitchen",
-  name: "Punjabi Kitchen",
-  cuisine: "North Indian",
-  city: "Halifax",
-  open: true,
-  pickupMinutes: 20,
-  deliveryMinutes: [35, 45],
-  /* Delivery fee (owner-set in restaurant app, behind owner access):
-     base fee covers up to includedKm, then perKmCents per extra km
-     (started km). Owner-set values. */
-  deliveryBaseFeeCents: 500,
-  deliveryIncludedKm: 3,
-  deliveryPerKmCents: 100,
-  /* Delivery zone is owner setup/database data, never page logic
-     (Noor, Dec 17). Zone below: postal-prefix -> approx km.
-     Production reads the zone + fee formula from the restaurant
-     setup; enforcement here only applies whatever config says. */
-  deliveryZone: {
-    label: "Halifax peninsula and nearby",
-    maxKm: 20,
-    postalKm: { B2W:7, B2Y:6, B3A:8, B3B:9, B3H:2, B3J:1, B3K:3, B3L:4, B3M:6, B3N:8, B3P:5, B3S:10, B3T:12, B3V:14, B3W:9, B3X:11, B3Y:13, B3Z:15, B4A:9, B4B:11, B4C:13, B4E:16, B4G:18, B4H:17 },
-  },
+/* Restaurant content is NOT baked into this page. It starts empty and
+   is filled only from the live database shelf (same record the
+   restaurant app edits). Backend failure = plain unavailable state,
+   never placeholder menu/restaurant content. */
+let contentLoaded = false;
+let RESTAURANT = {
+  id: "", name: "Restaurant", cuisine: "", city: "", open: false,
+  pickupMinutes: 20, deliveryMinutes: [35, 45],
+  deliveryBaseFeeCents: 0, deliveryIncludedKm: 0, deliveryPerKmCents: 0,
+  deliveryZone: { label: "", maxKm: 0, postalKm: {} },
   timezone: "America/Halifax",
-  hours: { openHour: 11, closeHour: 22, opensAt: "11 a.m.", closesAt: "10 p.m.", today: "11 a.m. \u2013 10 p.m." },
-  lunch: { days: [1,2,3,4,5], untilHour: 15 },
-  lat: 44.6425, lon: -63.5780, /* restaurant location */
-  minimumDeliveryCents: 2000,
-  taxRate: 0.15, // Nova Scotia HST
-  scheduleMaxDays: 3,
-  /* Restaurant details from setup. */
-  address: "1234 Spring Garden Road, Halifax, NS",
-  phoneDisplay: "(902) 555-0142",
-  phoneHref: "tel:+19025550142",
-  /* hours/zone labels derive from config above */
+  hoursByDay: {}, holidayOverrides: [],
+  lunch: { days: [], untilHour: 0 },
+  lat: null, lon: null, minimumDeliveryCents: 0, taxRate: 0,
+  scheduleMaxDays: 3, address: "", phoneDisplay: "", phoneHref: "",
+  logoUrl: "", heroUrl: "", heroAlt: "", colourTheme: {}, font: "",
+  deliveryEnabled: true, pickupEnabled: true, story: null,
+  toggles: {}, searchChips: [],
 };
+let MENU = [];
+let POSTAL_KM = {};
 
-const MENU = [
-  { id: "deals", title: "Deals", note: "Save when you order direct.", items: [
-    { id: "family", tags:["Spicy option"], image: "images/family.jpg", name: "Family Dinner for Four", desc: "Butter chicken, chana masala, four naan, basmati rice, and four drinks.", priceCents: 5499, badge: "Deal", dealLabel: "Family bundle · Serves 4", meta: "$13.75 per person", options: spiceOptions() },
-    { id: "lunch", tags:["Spicy option"], image: "images/lunch.jpg", name: "Lunch Special", desc: "Any curry, rice, and naan. Weekdays until 3 p.m.", priceCents: 1299, badge: "Deal", dealLabel: "Lunch bundle · Until 3 p.m.", meta: "Curry + rice + naan in one price", options: spiceOptions() },
-  ]},
-  { id: "rec", title: "Recommended", note: "Most ordered at Punjabi Kitchen.", items: [
-    { id: "butter-chicken", tags:["Spicy option"], image: "images/butter-chicken.jpg", name: "Butter Chicken", desc: "Tandoor-roasted chicken simmered in tomato and butter sauce.", priceCents: 1899, badge: "Most ordered", options: spiceOptions() },
-    { id: "garlic-naan", tags:["Vegetarian"], image: "images/garlic-naan.jpg", name: "Garlic Naan", desc: "Fresh from the tandoor, brushed with garlic butter.", priceCents: 449, options: [] },
-    { id: "biryani", tags:["Spicy option"], image: "images/biryani.jpg", name: "Chicken Biryani", desc: "Layered basmati rice, saffron, crispy onions, raita on the side.", priceCents: 1749, options: spiceOptions() },
-  ]},
-  { id: "mains", title: "Mains", note: "Curries made to order — pick your spice level.", items: [
-    { id: "tikka", tags:["Spicy option"], image: "images/tikka.jpg", name: "Chicken Tikka Masala", desc: "Charred chicken in a spiced tomato-cream sauce.", priceCents: 1849, options: spiceOptions() },
-    { id: "palak", tags:["Vegetarian","Spicy option"], image: "images/palak.jpg", name: "Palak Paneer", desc: "Spinach curry with house-made paneer. Vegetarian.", priceCents: 1649, options: spiceOptions() },
-    { id: "chana", tags:["Vegan","Spicy option"], image: "images/chana.jpg", name: "Chana Masala", desc: "Chickpeas in a tangy tomato and onion masala. Vegan.", priceCents: 1549, options: spiceOptions() },
-    { id: "lamb", tags:["Spicy"], image: "images/lamb.jpg", name: "Lamb Rogan Josh", desc: "Slow-cooked lamb in a rich Kashmiri chilli sauce.", priceCents: 2149, soldOut: true, options: spiceOptions() },
-  ]},
-  { id: "breads", title: "Breads and Rice", note: "Fresh from the tandoor, ready to soak up the sauce.", items: [
-    { id: "plain-naan", tags:["Vegan"], image: "images/plain-naan.jpg", name: "Plain Naan", desc: "Soft tandoor flatbread.", priceCents: 349, options: [] },
-    { id: "rice", tags:["Vegan"], image: "images/rice.jpg", name: "Basmati Rice", desc: "Steamed long-grain basmati.", priceCents: 449, options: [] },
-    { id: "raita", tags:["Vegetarian"], image: "images/raita.jpg", name: "Raita", desc: "Cooling yogurt with cucumber and mint.", priceCents: 299, options: [] },
-  ]},
-  { id: "drinks", title: "Drinks and Extras", note: "The finishing touches.", items: [
-    { id: "mango-lassi", tags:["Vegetarian"], image: "images/mango-lassi.jpg", name: "Mango Lassi", desc: "Mango and yogurt, lightly sweetened.", priceCents: 549, upsell: true, options: [] },
-    { id: "pop", image: "images/pop.jpg", name: "Canned Pop", desc: "Coke, Diet Coke, Sprite, or ginger ale.", priceCents: 199, upsell: true, options: [
-      { id: "pop-choice", label: "Choose one", type: "single", required: true, choices: [
-        { id: "coke", label: "Coke", priceCents: 0 }, { id: "diet", label: "Diet Coke", priceCents: 0 },
-        { id: "sprite", label: "Sprite", priceCents: 0 }, { id: "ginger", label: "Ginger ale", priceCents: 0 },
-      ]},
-    ]},
-    { id: "papad", tags:["Vegan"], image: "images/papad.jpg", name: "Papadum (2)", desc: "Crisp lentil wafers with tamarind chutney.", priceCents: 349, upsell: true, options: [] },
-  ]},
-];
-
-function spiceOptions() {
-  return [{ id: "spice", label: "Spice level", type: "single", required: true, defaultChoiceId: "medium", choices: [
-    { id: "mild", label: "Mild", priceCents: 0 },
-    { id: "medium", label: "Medium", priceCents: 0 },
-    { id: "hot", label: "Hot", priceCents: 0 },
-    { id: "extra-hot", label: "Extra hot", priceCents: 0 },
-  ]}, { id: "extras", label: "Extras", type: "multi", required: false, choices: [
-    { id: "extra-sauce", label: "Extra sauce", priceCents: 150 },
-    { id: "extra-chicken", label: "Extra chicken", priceCents: 500 },
-  ]}];
+function fmtHourLabel(hm) {
+  if (!hm) return "";
+  const [h, m] = String(hm).split(":").map(Number);
+  const d = new Date(); d.setHours(h || 0, m || 0, 0, 0);
+  return d.toLocaleTimeString("en-CA", { hour: "numeric", minute: m ? "2-digit" : undefined })
+    .replace(/\s?a\.m\./i, " a.m.").replace(/\s?p\.m\./i, " p.m.");
+}
+function hoursForDate(date) {
+  const keys = ["sun","mon","tue","wed","thu","fri","sat"];
+  const iso = date.toISOString().slice(0,10);
+  const holiday = (RESTAURANT.holidayOverrides || []).find((h) => h && h.date === iso);
+  if (holiday) return holiday.closed ? null : holiday;
+  return RESTAURANT.hoursByDay[keys[date.getDay()]] || null;
+}
+function todayHours() { return hoursForDate(restaurantNow()); }
+function openCloseHours(date) {
+  const h = hoursForDate(date || restaurantNow());
+  if (!h || !h.open || !h.close) return null;
+  const parse = (v) => { const [a,b] = String(v).split(":").map(Number); return (a||0) + (b||0)/60; };
+  return { open: parse(h.open), close: parse(h.close), openLabel: fmtHourLabel(h.open), closeLabel: fmtHourLabel(h.close) };
+}
+function applyShelf(shelf) {
+  if (!shelf || !shelf.restaurant || !shelf.config) return false;
+  const r = shelf.restaurant, c = shelf.config, sh = c.shelf || {};
+  const zone = c.delivery_zone || {};
+  const phone = r.phone || "";
+  RESTAURANT = {
+    id: r.slug || "", uuid: r.id || "", name: r.name || "Restaurant",
+    cuisine: sh.cuisine || "", city: sh.city || "", open: r.status === "live",
+    pickupMinutes: Number(sh.pickup_minutes) || c.prep_default_min || 20,
+    deliveryMinutes: Array.isArray(sh.delivery_minutes) && sh.delivery_minutes.length === 2
+      ? sh.delivery_minutes.map(Number) : [35,45],
+    deliveryBaseFeeCents: c.fee_base_cents || 0,
+    deliveryIncludedKm: Number(c.fee_base_km) || 0,
+    deliveryPerKmCents: c.fee_per_km_cents || 0,
+    deliveryZone: { label: zone.label || "", maxKm: Number(zone.max_km) || 0,
+                    postalKm: zone.postal_km || {} },
+    timezone: r.timezone || "America/Halifax",
+    hoursByDay: c.hours || {}, holidayOverrides: c.holiday_overrides || [],
+    lunch: sh.lunch || { days: [], until_hour: 0 },
+    lat: sh.lat != null ? Number(sh.lat) : null,
+    lon: sh.lon != null ? Number(sh.lon) : null,
+    minimumDeliveryCents: c.minimum_order_cents || 0,
+    taxRate: (c.tax_rate_bp || 0) / 10000,
+    scheduleMaxDays: Number(sh.schedule_max_days) || 3,
+    address: r.address || "", phoneDisplay: phone,
+    phoneHref: phone ? "tel:" + phone.replace(/[^+0-9]/g,"") : "",
+    logoUrl: c.logo_url || "", heroUrl: sh.hero_url || "", heroAlt: sh.hero_alt || "",
+    colourTheme: c.colour_theme || {}, font: c.font || "",
+    deliveryEnabled: c.delivery_enabled !== false,
+    pickupEnabled: c.pickup_enabled !== false,
+    story: sh.story || null, toggles: sh.toggles || {},
+    searchChips: Array.isArray(sh.search_chips) ? sh.search_chips : [],
+    groupNotes: sh.group_notes || {},
+  };
+  if (RESTAURANT.lunch.until_hour != null && RESTAURANT.lunch.untilHour == null)
+    RESTAURANT.lunch.untilHour = RESTAURANT.lunch.until_hour;
+  POSTAL_KM = RESTAURANT.deliveryZone.postalKm || {};
+  const optionsByItem = {};
+  (shelf.options || []).forEach((o) => {
+    (optionsByItem[o.item_id] = optionsByItem[o.item_id] || []).push({
+      id: o.id, label: o.name, type: (o.max_picks || 1) > 1 ? "multi" : "single",
+      required: !!o.required,
+      defaultChoiceId: (() => { const ch=(o.choices||[]); const d=ch.findIndex(x=>x.default||/medium/i.test(x.name||x.label||"")); return d>=0 ? (ch[d].id||String(d)) : null; })(),
+      choices: (o.choices || []).map((ch, idx) => ({
+        id: ch.id || String(idx), label: ch.name || ch.label || "",
+        priceCents: ch.price_cents || 0 })),
+    });
+  });
+  const itemsByGroup = {};
+  (shelf.items || []).forEach((i) => {
+    const offer = i.offer || {};
+    (itemsByGroup[i.group_id] = itemsByGroup[i.group_id] || []).push({
+      id: i.client_key || i.id, uuid: i.id, name: i.name,
+      desc: i.description || "", priceCents: i.price_cents,
+      image: i.photo_url || "", tags: i.tags || [],
+      allergenTags: i.allergen_tags || [], soldOut: !i.in_stock,
+      isOffer: !!i.is_offer, dealLabel: offer.label || "",
+      badge: offer.badge || "", meta: offer.meta || "",
+      upsell: !!offer.upsell, lunchWindow: !!offer.lunch_window,
+      options: optionsByItem[i.id] || [],
+    });
+  });
+  MENU = (shelf.groups || []).map((g) => ({
+    id: g.id, title: g.name, layout: g.layout || "signature",
+    note: (RESTAURANT.groupNotes || {})[g.name] || "",
+    items: itemsByGroup[g.id] || [],
+  })).filter((g) => g.items.length);
+  contentLoaded = true;
+  return true;
+}
+function applyEngineShelf() {
+  if (!CD || !CD.getShelf) return false;
+  return applyShelf(CD.getShelf());
 }
 
 /* ---------- state ---------- */
@@ -122,20 +158,11 @@ const findItem = (id) => allItems().find((i) => i.id === id);
    sync with the restaurant app through the database. */
 const CD = window.CounterDoorEngine || null;
 let currentOrderId = (() => { try { return localStorage.getItem("counterdoor-current-order"); } catch (e) { return null; } })();
-function applyEngineStock() {
-  if (!CD) return;
-  const stock = CD.getStock();
-  MENU.forEach((s) => s.items.forEach((i) => {
-    if (i.baseSoldOut === undefined) i.baseSoldOut = !!i.soldOut;
-    i.soldOut = i.id in stock ? !stock[i.id] : i.baseSoldOut;
-  }));
-}
-applyEngineStock();
 const MAX_QTY = 20; // per line; larger orders should call the restaurant
 /* Hours 11 a.m.–10 p.m. daily, checked against the real clock
    (audit 13: no static "Open now" at 2 a.m.). Owner hours come from
    the restaurant app in production. */
-const OPEN_HOUR = RESTAURANT.hours.openHour, CLOSE_HOUR = RESTAURANT.hours.closeHour;
+
 /* Restaurant wall-clock time, whatever timezone the customer's phone
    is set to (audit3 #1). Returns a Date whose local fields read as
    restaurant time; all hours/slot logic below uses it consistently. */
@@ -146,10 +173,15 @@ function restaurantNow(d) {
   const v = {}; parts.forEach((x) => { v[x.type] = Number(x.value); });
   return new Date(v.year, v.month - 1, v.day, v.hour % 24, v.minute, v.second);
 }
-function isOpenNow(d) { const h = (d || restaurantNow()).getHours(); return h >= OPEN_HOUR && h < CLOSE_HOUR; }
+function isOpenNow(d) {
+  const now = d || restaurantNow(); const oc = openCloseHours(now);
+  if (!oc) return false;
+  const h = now.getHours() + now.getMinutes()/60;
+  return oc.close > oc.open ? (h >= oc.open && h < oc.close) : (h >= oc.open || h < oc.close);
+}
 function lunchAvailable(d) {
   const now = d || restaurantNow(), day = now.getDay();
-  return RESTAURANT.lunch.days.includes(day) && now.getHours() >= OPEN_HOUR && now.getHours() < RESTAURANT.lunch.untilHour;
+  return RESTAURANT.lunch.days.includes(day) && isOpenNow(now) && now.getHours() < RESTAURANT.lunch.untilHour;
 }
 /* Last ASAP order (audit3 #2): an ASAP order must still arrive before
    close. Delivery promise is 35-45 min, pickup 20 min, so ASAP stops
@@ -165,9 +197,10 @@ function asapProblem(now) {
   if (CD && CD.isPaused()) return "We are temporarily not taking ASAP orders — schedule for later, or check back soon.";
   if (!isOpenNow(now)) return closedStatusText(now);
   const promise = state.fulfilment === "pickup" ? RESTAURANT.pickupMinutes : RESTAURANT.deliveryMinutes[1];
-  const close = new Date(now); close.setHours(CLOSE_HOUR, 0, 0, 0);
+  const oc = openCloseHours(now); if (!oc) return closedStatusText(now);
+  const close = new Date(now); close.setHours(Math.floor(oc.close), Math.round((oc.close % 1) * 60), 0, 0);
   if (now.getTime() + promise * 60000 > close.getTime())
-    return `Too late for as-soon-as-possible tonight \u2014 we close at ${RESTAURANT.hours.closesAt} and ${state.fulfilment} takes about ${promise} minutes. Schedule for tomorrow instead.`;
+    return `Too late for as-soon-as-possible tonight \u2014 we close at ${oc.closeLabel} and ${state.fulfilment} takes about ${promise} minutes. Schedule for tomorrow instead.`;
   return "";
 }
 /* Closed-hours flow (Noor, Dec 17 ~4 a.m.): closed must never dead-end
@@ -181,9 +214,13 @@ function asapProblem(now) {
 function prepMinutes() { return state.fulfilment === "pickup" ? RESTAURANT.pickupMinutes : RESTAURANT.deliveryMinutes[0]; }
 function nextOpening(from) {
   const now = from || restaurantNow();
-  const open = new Date(now); open.setHours(OPEN_HOUR, 0, 0, 0);
-  if (now < open) return open;
-  open.setDate(open.getDate() + 1); return open;
+  for (let add = 0; add < 8; add++) {
+    const day = new Date(now); day.setDate(day.getDate() + add);
+    const oc = openCloseHours(day); if (!oc) continue;
+    const open = new Date(day); open.setHours(Math.floor(oc.open), Math.round((oc.open % 1) * 60), 0, 0);
+    if (open > now) return open;
+  }
+  return new Date(now.getTime() + 864e5);
 }
 function dayLabel(date, now) {
   const start = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -226,7 +263,7 @@ function availableScheduleSlots(now) {
   slot.setSeconds(0, 0);
   slot.setMinutes(Math.ceil(slot.getMinutes() / 15) * 15);
   const max = new Date(now.getTime() + RESTAURANT.scheduleMaxDays * 864e5);
-  const lunchInCart = state.cart.some((l) => l.itemId === "lunch");
+  const lunchInCart = state.cart.some((l) => { const it = findItem(l.itemId); return it && it.lunchWindow; });
   const slots = [];
   while (slot <= max) {
     if (isOpenNow(slot) && (!lunchInCart || lunchAvailable(slot)))
@@ -240,7 +277,7 @@ function buildScheduleOptions() {
   const input = $("scheduleInput"); if (!input) return;
   const now = restaurantNow();
   const slots = availableScheduleSlots(now);
-  const sig = [state.fulfilment, state.cart.some((l) => l.itemId === "lunch"),
+  const sig = [state.fulfilment, state.cart.some((l) => { const it = findItem(l.itemId); return it && it.lunchWindow; }),
     slots.length, slots[0] && fmtLocalInput(slots[0])].join("|");
   if (sig === scheduleOptionsSig && input.options.length) return;
   scheduleOptionsSig = sig;
@@ -272,11 +309,13 @@ function effectiveOrderTime() {
   return state.when === "scheduled" ? (scheduleDate() || defaultScheduleSlot()) : restaurantNow();
 }
 function lunchProblem() {
-  if (!state.cart.some((l) => l.itemId === "lunch")) return "";
+  if (!state.cart.some((l) => { const it = findItem(l.itemId); return it && it.lunchWindow; })) return "";
   if (lunchAvailable(effectiveOrderTime())) return "";
+  const item = state.cart.map((l) => findItem(l.itemId)).find((i) => i && i.lunchWindow);
+  const name = item ? item.name : "That item";
   return state.when === "scheduled"
-    ? "Lunch Special is weekdays until 3 p.m. — pick a weekday lunch time, or remove it from your cart."
-    : "Lunch Special is weekdays until 3 p.m. — schedule it for a weekday lunch, or remove it from your cart.";
+    ? `${name} is only available in its lunch window — pick a weekday lunch time, or remove it from your cart.`
+    : `${name} is only available in its lunch window — schedule it for a weekday lunch, or remove it from your cart.`;
 }
 function updateLunchWarning() {
   const el = $("lunchWarning"); if (!el) return;
@@ -285,7 +324,8 @@ function updateLunchWarning() {
 }
 function lastOrderLabel() {
   const promise = state.fulfilment === "pickup" ? RESTAURANT.pickupMinutes : RESTAURANT.deliveryMinutes[1];
-  const d = restaurantNow(); d.setHours(CLOSE_HOUR, 0, 0, 0);
+  const d = restaurantNow(); const oc = openCloseHours(d);
+  d.setHours(oc ? Math.floor(oc.close) : 22, oc ? Math.round((oc.close % 1) * 60) : 0, 0, 0);
   return timeLabel(new Date(d.getTime() - promise * 60000));
 }
 function updateWhenUI() {
@@ -315,9 +355,9 @@ function refreshOpenState() {
   if (strip) strip.textContent = isOpenNow()
     ? (asapProblem() ? "Kitchen is winding down tonight \u2014 schedule for tomorrow."
       : `Kitchen is cooking now \u00b7 ready in about ${RESTAURANT.pickupMinutes} min for pickup, ${RESTAURANT.deliveryMinutes[0]}\u2013${RESTAURANT.deliveryMinutes[1]} min delivered.`)
-    : `Kitchen opens ${RESTAURANT.hours.opensAt} \u00b7 browse now, schedule ahead.`;
+    : `Kitchen opens ${openCloseHours() ? openCloseHours().openLabel : "later"} \u00b7 browse now, schedule ahead.`;
   const open = isOpenNow();
-  const status = open ? `Open now \u00b7 until ${RESTAURANT.hours.closesAt}` : closedStatusText();
+  const status = open ? `Open now \u00b7 until ${openCloseHours() ? openCloseHours().closeLabel : ""}` : closedStatusText();
   const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
   set("statusText", status);
   const dot = $("statusDot"); if (dot) dot.classList.toggle("closed", !open);
@@ -344,9 +384,8 @@ function itemUnavailable(item) {
 
 /* ---------- menu rendering ---------- */
 function renderCategories() {
-  const short = { breads: "Breads", drinks: "Drinks", rec: "Recommended" };
   $("categoryNav").innerHTML = MENU.map((s, i) =>
-    `<a class="category-link${i === 0 ? " is-active" : ""}" href="#section-${esc(s.id)}" data-section="${esc(s.id)}"${i === 0 ? ' aria-current="true"' : ""}>${esc(short[s.id] || s.title)}</a>`).join("");
+    `<a class="category-link${i === 0 ? " is-active" : ""}" href="#section-${esc(s.id)}" data-section="${esc(s.id)}"${i === 0 ? ' aria-current="true"' : ""}>${esc(s.title)}</a>`).join("");
 }
 let sectionObserver = null;
 function setActiveSection(id) {
@@ -444,14 +483,20 @@ function itemCard(item, eager) {
       <span class="item-price">${money(item.priceCents)}</span>
     </div>
     <div class="item-side">
-      ${item.dealLabel && !item.soldOut ? `<span class="deal-label">${esc(item.id === "lunch" && lunchAvailable() ? lunchCountdownLabel() : item.dealLabel)}</span>` : ""}
-      <div class="item-photo"><img src="${esc(eager ? item.image : item.image.replace(/\.jpg$/, "-320.jpg"))}" srcset="${esc(item.image.replace(/\.jpg$/, "-320.jpg"))} 320w, ${esc(item.image)} 480w" sizes="${eager ? "(max-width:480px) 74vw, 264px" : "112px"}" alt="${esc(item.name)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="480" height="360"></div>
+      ${item.dealLabel && !item.soldOut ? `<span class="deal-label">${esc(item.lunchWindow && lunchAvailable() ? lunchCountdownLabel() : item.dealLabel)}</span>` : ""}
+      ${item.image ? `<div class="item-photo"><img src="${esc(eager ? item.image : item.image.replace(/\.jpg$/, "-320.jpg"))}" srcset="${esc(item.image.replace(/\.jpg$/, "-320.jpg"))} 320w, ${esc(item.image)} 480w" sizes="${eager ? "(max-width:480px) 74vw, 264px" : "112px"}" alt="${esc(item.name)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="480" height="360"></div>` : ""}
       <div class="add-wrap" data-add-wrap="${esc(item.id)}">${addControl(item)}</div>
     </div>
   </article>`;
 }
 const searchNorm = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 function renderMenu() {
+  if (!contentLoaded) {
+    $("menuSections").innerHTML = `<div class="empty-state empty-panel"><p><strong>Menu unavailable right now.</strong></p><p class="muted">We could not load this restaurant from the ordering system. Check your connection and try again.</p></div>`;
+    $("menuSections").removeAttribute("aria-busy");
+    $("searchEmpty").hidden = true;
+    return;
+  }
   const tokens = searchNorm(state.search).split(/\s+/).filter(Boolean);
   const q = tokens.join(" ");
   let visible = 0;
@@ -468,7 +513,7 @@ function renderMenu() {
       if (ok) seen.add(i.id);
       return ok;
     });
-    const stocked = items.filter((i) => !(section.id === "deals" && i.soldOut));
+    const stocked = items.filter((i) => !(i.isOffer && i.soldOut));
     const dietItems = stocked.filter((i) => {
       if (state.diet === "vegetarian") return (i.tags || []).some((t) => /vegetarian|vegan/i.test(t));
       if (state.diet === "vegan") return (i.tags || []).some((t) => /vegan/i.test(t));
@@ -482,14 +527,14 @@ function renderMenu() {
       <div class="menu-grid${section.id === "deals" && !q ? " deals-row" : ""}">${dietItems.map((i) => itemCard(i, section.id === "deals" && !q)).join("")}</div>
     </section>`;
   }).join("");
-  if (!q && state.diet === "all") {
-    const mains = $("section-mains");
-    if (mains) mains.insertAdjacentHTML("afterend",
-      `<section class="story-card"><h2>From our kitchen</h2><p>Every curry starts with onions, ginger, and whole spices ground in-house each morning — the way it has been done in our family for three generations.</p></section>`);
+  if (!q && state.diet === "all" && RESTAURANT.story && RESTAURANT.toggles.chef !== false) {
+    const anchor = MENU[2] ? $("section-" + MENU[2].id) : null;
+    if (anchor) anchor.insertAdjacentHTML("afterend",
+      `<section class="story-card"><h2>${esc(RESTAURANT.story.title || "")}</h2><p>${esc(RESTAURANT.story.body || "")}</p></section>`);
   }
   /* Time strip + diet filter sit after Deals: first screen keeps a
      price and Add in view (density rule), filter still precedes dishes. */
-  const rec = $("section-rec");
+  const rec = MENU[1] ? $("section-" + MENU[1].id) : null;
   if (rec && $("timePromise")) { rec.before($("dietFilterRow")); rec.before($("timePromise")); }
   $("searchEmpty").hidden = visible > 0;
   $("searchClear").hidden = !q;
@@ -532,7 +577,6 @@ function setDeliveryDistance(km, estimated) {
 /* Zone distances come from restaurant config (setup/database in
    production). Exact address distance is geocoded server-side there;
    this estimates from the configured zone only. */
-const POSTAL_KM = RESTAURANT.deliveryZone.postalKm;
 function estimateFromPostal() {
   if (state.deliveryDistanceKm != null && !state.deliveryDistanceEstimated) return;
   const postal = ($("postalInput").value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -819,6 +863,11 @@ function goBack() {
   else showView("menu");
 }
 function setFulfilment(value) {
+  if (value === "delivery" && !RESTAURANT.deliveryEnabled && RESTAURANT.pickupEnabled) value = "pickup";
+  if (value === "pickup" && !RESTAURANT.pickupEnabled && RESTAURANT.deliveryEnabled) value = "delivery";
+  document.querySelectorAll("[data-fulfilment]").forEach((b) => {
+    b.hidden = b.dataset.fulfilment === "delivery" ? !RESTAURANT.deliveryEnabled : !RESTAURANT.pickupEnabled;
+  });
   state.fulfilment = value;
   document.querySelectorAll("[data-fulfilment]").forEach((b) => {
     const active = b.dataset.fulfilment === value;
@@ -1217,9 +1266,10 @@ $("searchInput").addEventListener("input", (e) => {
 function clearSearch() { state.search = ""; $("searchInput").value = ""; renderMenu(); $("searchInput").focus(); }
 $("searchClear").addEventListener("click", clearSearch);
 $("clearSearchButton").addEventListener("click", clearSearch);
-document.querySelectorAll("[data-suggest]").forEach((b) => b.addEventListener("click", () => {
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-suggest]"); if (!b) return;
   state.search = b.dataset.suggest; $("searchInput").value = state.search; renderMenu();
-}));
+});
 $("browseMenuButton").addEventListener("click", () => { menuScrollY = 0; showView("menu", { top: true }); });
 document.querySelectorAll("[data-nav]").forEach((link) => link.addEventListener("click", (e) => {
   e.preventDefault();
@@ -1303,10 +1353,12 @@ function scheduleProblem() {
     return "Give us at least 30 minutes — pick a time a little later, or choose As soon as possible.";
   if (when > new Date(now.getTime() + RESTAURANT.scheduleMaxDays * 864e5))
     return `We take scheduled orders up to ${RESTAURANT.scheduleMaxDays} days ahead — pick a sooner time.`;
-  if (!isOpenNow(when))
-    return `We are closed at that time (open ${RESTAURANT.hours.today}) — pick a time while we are open.`;
-  if (state.cart.some((l) => l.itemId === "lunch") && !lunchAvailable(when))
-    return "Lunch Special is weekdays until 3 p.m. — pick a weekday lunch time, or remove it from your cart.";
+  if (!isOpenNow(when)) {
+    const oc = openCloseHours(when);
+    return `We are closed at that time${oc ? ` (open ${oc.openLabel} – ${oc.closeLabel})` : ""} — pick a time while we are open.`;
+  }
+  if (state.cart.some((l) => { const it = findItem(l.itemId); return it && it.lunchWindow; }) && !lunchAvailable(when))
+    return "That lunch item is only available in its lunch window — pick a weekday lunch time, or remove it from your cart.";
   if (!availableScheduleSlots(now).some((slot) => fmtLocalInput(slot) === v))
     return "That time is not available — pick one of the available times.";
   return "";
@@ -1468,8 +1520,7 @@ $("placeOrderButton").addEventListener("click", async () => {
     $("scheduleInput").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
     return;
   }
-  applyEngineStock();
-  const gone = state.cart.filter((l) => { const it = findItem(l.itemId); return !it || it.soldOut; });
+    const gone = state.cart.filter((l) => { const it = findItem(l.itemId); return !it || it.soldOut; });
   if (gone.length) {
     setPlaceNote(gone.map((l) => l.name).join(", ") + " just sold out — remove it from the cart or pick a substitute, then place the order.", "error");
     return;
@@ -1587,7 +1638,7 @@ function syncTrackingFromEngine() {
       `<li class="${m.from === "customer" ? "message-mine" : "message-theirs"}">${esc(m.text)}</li>`).join("");
   }
 }
-if (CD) CD.subscribe(() => { applyEngineStock(); renderMenu(); syncTrackingFromEngine(); updateOnlineBanner(); updateWhatsAppSenderNote(CD.getConfig().whatsapp && CD.getConfig().whatsapp.senderScope); });
+if (CD) CD.subscribe(() => { applyEngineShelf(); renderCategories(); renderMenu(); fillRestaurantInfo(); renderCart(); syncTrackingFromEngine(); updateOnlineBanner(); updateWhatsAppSenderNote(CD.getConfig().whatsapp && CD.getConfig().whatsapp.senderScope); });
 const cancelBtnEl = $("cancelOrderButton");
 if (cancelBtnEl) cancelBtnEl.addEventListener("click", async () => {
   if (!CD || !currentOrderId) return;
@@ -2032,8 +2083,28 @@ function fillRestaurantInfo() {
      cart/checkout, where the customer needs them before paying. */
   const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
   set("infoAddress", RESTAURANT.address);
-  set("infoHours", `Open today ${RESTAURANT.hours.today}`);
-  set("infoArea", `Delivery: ${RESTAURANT.deliveryZone.label}. Area is checked before payment.`);
+  const oc = openCloseHours();
+  set("infoHours", oc ? `Open today ${oc.openLabel} – ${oc.closeLabel}` : "Closed today");
+  set("infoArea", RESTAURANT.deliveryZone.label
+    ? `Delivery: ${RESTAURANT.deliveryZone.label}. Area is checked before payment.` : "");
+  $("restaurantName").textContent = RESTAURANT.name;
+  $("restaurantTitle").textContent = RESTAURANT.name;
+  $("restaurantMeta").textContent = [RESTAURANT.cuisine, RESTAURANT.city].filter(Boolean).join(" · ");
+  document.title = "Order — " + RESTAURANT.name;
+  const hero = $("heroImage");
+  if (hero) { hero.hidden = !RESTAURANT.heroUrl; if (RESTAURANT.heroUrl) { hero.src = RESTAURANT.heroUrl; hero.alt = RESTAURANT.heroAlt || RESTAURANT.name; } }
+  const logo = $("brandLogo");
+  if (logo) { logo.hidden = !RESTAURANT.logoUrl; if (RESTAURANT.logoUrl) logo.src = RESTAURANT.logoUrl; }
+  if (RESTAURANT.colourTheme && RESTAURANT.colourTheme.primary)
+    document.documentElement.style.setProperty("--green", RESTAURANT.colourTheme.primary);
+  if (RESTAURANT.font && RESTAURANT.font !== "system")
+    document.documentElement.style.setProperty("--font", RESTAURANT.font);
+  const chips = $("searchChips");
+  if (chips) chips.innerHTML = (RESTAURANT.searchChips || []).map((c) =>
+    `<button type="button" class="chip-btn" data-search-chip="${esc(String(c).toLowerCase())}">${esc(c)}</button>`).join("");
+  const sugg = $("searchSuggestions");
+  if (sugg) sugg.innerHTML = allItems().slice(0,4).map((i) =>
+    `<button type="button" class="chip-btn" data-suggest="${esc(i.name)}">${esc(i.name)}</button>`).join("");
   const call = $("callRestaurantLink");
   if (call) { call.href = RESTAURANT.phoneHref; call.setAttribute("aria-label", `Call ${RESTAURANT.name} at ${RESTAURANT.phoneDisplay}`); }
   const callText = $("callRestaurantText");
@@ -2046,9 +2117,7 @@ function fillRestaurantInfo() {
 
 /* ---------- init ---------- */
 function init() {
-  $("restaurantName").textContent = RESTAURANT.name;
-  $("restaurantTitle").textContent = RESTAURANT.name;
-  $("restaurantMeta").textContent = `${RESTAURANT.cuisine} · ${RESTAURANT.city}`;
+  applyEngineShelf();
   fillRestaurantInfo();
   restoreCart();
   renderCategories();

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Order — Punjabi Kitchen</title>
-<meta name="description" content="Order direct from Punjabi Kitchen. Pickup and delivery, same prices as in store.">
+<title>Order</title>
+<meta name="description" content="Order direct from the restaurant. Pickup and delivery.">
 <meta name="theme-color" content="#fafaf9">
 <script src="theme.js"></script>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://js.stripe.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://photon.komoot.io https://*.supabase.co https://api.stripe.com; frame-src https://js.stripe.com https://hooks.stripe.com; object-src 'none'; base-uri 'self'; form-action 'self'">
@@ -13,13 +13,12 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="preload" as="image" href="images/hero-800.jpg" fetchpriority="high">
 <link rel="dns-prefetch" href="https://photon.komoot.io">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Punjabi Kitchen">
+<meta name="apple-mobile-web-app-title" content="Restaurant">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -28,15 +27,15 @@
 
 <header class="site-header">
   <div class="wrap header-inner">
-    <a class="brand" href="#top" data-nav="top" aria-label="Punjabi Kitchen home">
+    <a class="brand" href="#top" data-nav="top" aria-label="Restaurant home">
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 17h16M5 17a7 7 0 0 1 14 0M12 10V8M10 8h4"/></svg>
       </span>
-      <span class="brand-name" id="restaurantName">Punjabi Kitchen</span>
+      <img id="brandLogo" alt="" hidden width="28" height="28"><span class="brand-name" id="restaurantName">Restaurant</span>
     </a>
     <nav class="header-nav" aria-label="Main">
-      <a href="#section-rec" data-nav="section-rec">Menu</a>
-      <a href="#section-deals" data-nav="section-deals">Deals</a>
+      <a href="#menuSections" data-nav="menuSections">Menu</a>
+      <a href="#menuSections" data-nav="menuSections">Deals</a>
       <a href="#info" data-nav="info">Info</a>
     </nav>
     <button class="cart-button" id="cartButton" type="button" aria-label="Open cart">
@@ -49,20 +48,20 @@
 
 <div class="offline-banner" id="offlineBanner" role="alert" hidden><span id="offlineBannerText">You are offline. Your cart is saved on this device — ordering needs a connection.</span> <button type="button" class="text-button" id="retryConnectionButton">Try again</button></div>
 <main class="wrap" id="top">
-  <div class="hero"><img src="images/hero-800.jpg" srcset="images/hero-800.jpg 800w, images/hero.jpg 1000w" sizes="(max-width:768px) 100vw, 1060px" alt="Inside Punjabi Kitchen" width="1000" height="562" fetchpriority="high"></div>
+  <div class="hero"><img id="heroImage" alt="" width="1000" height="562" fetchpriority="high" hidden></div>
 
   <!-- Restaurant status -->
   <section class="restaurant-head" aria-label="Restaurant information">
     <div class="restaurant-info">
       <div class="restaurant-title-row">
-        <h1 id="restaurantTitle">Punjabi Kitchen</h1>
-        <span class="open-badge" id="openBadge"><span class="status-dot" id="statusDot" aria-hidden="true"></span><span id="statusText">Open now</span></span>
+        <h1 id="restaurantTitle">Restaurant</h1>
+        <span class="open-badge" id="openBadge"><span class="status-dot" id="statusDot" aria-hidden="true"></span><span id="statusText">Loading</span></span>
       </div>
-      <p class="restaurant-meta-line"><span id="restaurantMeta">North Indian &middot; Halifax</span></p>
+      <p class="restaurant-meta-line"><span id="restaurantMeta"></span></p>
     </div>
     <div class="fulfilment-toggle" role="group" aria-label="Choose delivery or pickup">
-      <button type="button" aria-pressed="true" data-fulfilment="delivery" class="toggle-btn is-active">Delivery <span class="toggle-time" data-fulfilment-time="delivery">35&ndash;45 min</span></button>
-      <button type="button" aria-pressed="false" data-fulfilment="pickup" class="toggle-btn">Pickup <span class="toggle-time" data-fulfilment-time="pickup">20 min</span></button>
+      <button type="button" aria-pressed="true" data-fulfilment="delivery" class="toggle-btn is-active">Delivery <span class="toggle-time" data-fulfilment-time="delivery"></span></button>
+      <button type="button" aria-pressed="false" data-fulfilment="pickup" class="toggle-btn">Pickup <span class="toggle-time" data-fulfilment-time="pickup"></span></button>
     </div>
   </section>
 
@@ -89,12 +88,7 @@
       </button>
     </label>
     <p class="search-status" id="searchStatus" role="status" hidden></p>
-    <div class="search-chips" id="searchChips" hidden aria-label="Popular searches">
-      <button type="button" class="chip-btn" data-search-chip="butter chicken">Butter chicken</button>
-      <button type="button" class="chip-btn" data-search-chip="naan">Naan</button>
-      <button type="button" class="chip-btn" data-search-chip="biryani">Biryani</button>
-      <button type="button" class="chip-btn" data-search-chip="vegetarian">Vegetarian</button>
-    </div>
+    <div class="search-chips" id="searchChips" hidden aria-label="Popular searches"></div>
   </div>
 
   <p class="time-promise" id="timePromise" role="status"></p>
@@ -120,12 +114,7 @@
   <div class="empty-state empty-panel" id="searchEmpty" hidden>
     <p><strong>No items match your search.</strong></p>
     <p class="muted">Try a popular dish, or browse the full menu.</p>
-    <div class="search-suggestions">
-      <button type="button" class="chip-btn" data-suggest="Butter Chicken">Butter Chicken</button>
-      <button type="button" class="chip-btn" data-suggest="Chicken Biryani">Chicken Biryani</button>
-      <button type="button" class="chip-btn" data-suggest="Garlic Naan">Garlic Naan</button>
-      <button type="button" class="chip-btn" data-suggest="Mango Lassi">Mango Lassi</button>
-    </div>
+    <div class="search-suggestions" id="searchSuggestions"></div>
     <button type="button" class="btn btn-secondary" id="clearSearchButton">Show full menu</button>
   </div>
 
@@ -139,7 +128,7 @@
       <li>Allergies? Call us before ordering and we will tell you what is in each dish. Dishes may contain or come in contact with common allergens.</li>
     </ul>
     <div class="info-actions">
-      <a class="btn btn-secondary" id="callRestaurantLink" href="tel:+19025550142"><span id="callRestaurantText">Call the restaurant</span></a>
+      <a class="btn btn-secondary" id="callRestaurantLink" href="#"><span id="callRestaurantText">Call the restaurant</span></a>
       <a class="text-button" id="directionsLink" href="#" target="_blank" rel="noopener noreferrer">Get directions</a>
     </div>
     <p class="theme-switch-label" id="themeLabel">Appearance</p>
@@ -149,7 +138,7 @@
       <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
     </div>
     <p class="powered">Ordering powered by CounterDoor.</p>
-    <p class="app-version">Punjabi Kitchen ordering &middot; v1.17.1</p>
+    <p class="app-version">CounterDoor ordering &middot; v1.18.0</p>
   </section>
 </main>
 
