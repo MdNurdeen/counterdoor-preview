@@ -644,6 +644,28 @@ function cartTotals() {
   return { subtotal, deliveryFee, deliveryFeeKnown: feeKnown, tax, tip, total: subtotal + deliveryFee + tax + tip,
            count: state.cart.reduce((n, l) => n + l.qty, 0) };
 }
+/* Money config sanity (Noor, Dec 18: checkout showed Delivery $0.00 /
+   Tax (15% HST) $0.00 from a zeroed/stale config). A 0% tax rate under
+   an HST label, or an all-zero delivery formula, is never shown as a
+   real $0.00: totals say "Updating…" and a fresh shelf is fetched.
+   Returning customers with a cached old shelf self-heal on the poll /
+   this forced refresh — no manual cache clear. */
+function moneyConfigReady() {
+  if (!contentLoaded) return false;
+  if (!(RESTAURANT.taxRate > 0)) return false;
+  if (state.fulfilment === "delivery" && RESTAURANT.deliveryEnabled &&
+      !(RESTAURANT.deliveryBaseFeeCents > 0 || RESTAURANT.deliveryPerKmCents > 0))
+    return false;
+  return true;
+}
+let lastConfigRefreshAt = 0;
+function refreshMoneyConfig() {
+  if (!CD || !CD.syncNow) return Promise.resolve();
+  const now = Date.now();
+  if (now - lastConfigRefreshAt < 8000) return Promise.resolve();
+  lastConfigRefreshAt = now;
+  return CD.syncNow().catch(() => {});
+}
 function addLine(item, qty, detail, unitCents) {
   const key = item.id + "|" + detail;
   const existing = state.cart.find((l) => l.key === key);
@@ -760,14 +782,22 @@ function renderCart() {
      delivery fee is known (or pickup), show no tax/total figure that
      would jump later. */
   const taxReady = state.fulfilment === "pickup" || t.deliveryFeeKnown;
-  $("sumTax").textContent = taxReady ? money(t.tax) : "At payment";
+  const moneyReady = moneyConfigReady();
+  if (!moneyReady && t.count > 0) refreshMoneyConfig();
+  const taxLabel = $("sumTaxLabel");
+  if (taxLabel) taxLabel.textContent = RESTAURANT.taxRate > 0
+    ? `Tax (${Math.round(RESTAURANT.taxRate * 1000) / 10}% HST)` : "Tax (HST)";
+  $("sumTax").textContent = !moneyReady ? "Updating\u2026" : taxReady ? money(t.tax) : "At payment";
+  if (!moneyReady && state.fulfilment === "delivery" && t.deliveryFeeKnown)
+    $("sumDelivery").textContent = "Updating\u2026";
   /* Once the server created the order, its total is the amount charged —
      the summary must show exactly that, never a re-estimated figure. */
   const lockedTotal = (typeof pendingPaymentOrderId !== "undefined" && pendingPaymentOrderId && pendingPaymentTotalCents)
     ? pendingPaymentTotalCents : null;
   $("sumTotal").textContent = lockedTotal != null ? money(lockedTotal)
+    : !moneyReady ? "Updating\u2026"
     : taxReady ? money(t.total) : money(t.subtotal + t.tip) + " + tax";
-  if ($("stickyTotal")) $("stickyTotal").textContent = taxReady ? money(t.total) : money(t.subtotal + t.tip);
+  if ($("stickyTotal")) $("stickyTotal").textContent = !moneyReady ? "\u2026" : taxReady ? money(t.total) : money(t.subtotal + t.tip);
   const stickyLabel = document.querySelector(".checkout-sticky-total span");
   if (stickyLabel) stickyLabel.textContent = taxReady ? "Total" : "Before tax";
   $("tipBlock").hidden = !(state.fulfilment === "delivery" || (CD && CD.getConfig().pickupTipEnabled));
@@ -1113,8 +1143,10 @@ function updatePlaceOrderButton() {
   const belowMin = state.fulfilment === "delivery" && t.subtotal > 0 &&
     t.subtotal < RESTAURANT.minimumDeliveryCents;
   btn.disabled = false; /* never a dead button: click explains what is missing */
-  btn.classList.toggle("is-blocked", t.count === 0 || belowMin);
+  const moneyReady = moneyConfigReady();
+  btn.classList.toggle("is-blocked", t.count === 0 || belowMin || (!moneyReady && !pendingPaymentOrderId));
   btn.textContent = pendingPaymentOrderId ? `Pay ${money(pendingPaymentTotalCents || t.total)}`
+    : !moneyReady && t.count > 0 ? "Updating prices\u2026"
     : belowMin ? `Add ${money(RESTAURANT.minimumDeliveryCents - t.subtotal)} more for delivery`
     : `Pay ${money(t.total)}`;
   const sticky = $("stickyPlaceButton");
@@ -1122,7 +1154,9 @@ function updatePlaceOrderButton() {
   if (!$("placeOrderNote").dataset.error)
     setPlaceNote(pendingPaymentOrderId
       ? "Your order is created and waiting for payment. Pay above to send it to the kitchen."
-      : !paymentConfigured()
+      : !moneyReady && t.count > 0
+        ? "Updating tax and delivery prices from the restaurant \u2014 one moment."
+        : !paymentConfigured()
         ? "Card payment isn't connected yet — the restaurant can't take online orders yet."
         : "The kitchen starts once payment is confirmed.");
 }
@@ -1558,6 +1592,15 @@ $("placeOrderButton").addEventListener("click", async () => {
   if (state.fulfilment === "delivery" && cartTotals().subtotal < RESTAURANT.minimumDeliveryCents) {
     setPlaceNote(`Delivery minimum is ${money(RESTAURANT.minimumDeliveryCents)} — add ${money(RESTAURANT.minimumDeliveryCents - cartTotals().subtotal)} more, or switch to pickup.`, "warning");
     openCart(); return;
+  }
+  if (!moneyConfigReady()) {
+    lastConfigRefreshAt = 0;
+    await refreshMoneyConfig();
+    renderCart();
+    if (!moneyConfigReady()) {
+      setPlaceNote("Tax and delivery prices are not loading from the restaurant right now, so ordering is paused for a moment. Check your connection and try again \u2014 nothing was sent or charged.", "error");
+      return;
+    }
   }
   if (!validateCheckout()) { setPlaceNote("Check the highlighted fields above.", "error"); return; }
   if (!navigator.onLine) {

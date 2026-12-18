@@ -156,8 +156,15 @@
           body: JSON.stringify({ refresh_token: sess.refresh_token }),
         });
         if (res.ok) { sess = await res.json(); setSession(sess); }
-        else setSession(null);
+        else { setSession(null); sess = null; }
       } catch (e) { /* keep old token; request below surfaces the error */ }
+    }
+    /* Expired session with no refresh token (shared-origin owner
+       session on the customer page): fall back to anon instead of
+       sending a dead token on every poll, which froze the cached
+       shelf — stale $0 tax/fee — forever (Noor, Dec 18). */
+    if (sess && sess.expires_at && sess.expires_at * 1000 < Date.now() && !sess.refresh_token) {
+      setSession(null); sess = null;
     }
     return "Bearer " + ((sess && sess.access_token) || CONFIG.anonKey);
   }
