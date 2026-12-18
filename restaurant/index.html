@@ -266,11 +266,11 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
       <strong>Preview only.</strong> Demo PINs — Staff <strong>123456</strong> · Manager <strong>234567</strong> · Owner <strong>345678</strong>.
       <div class="row">
         <button class="chip-btn" id="simAlertLock" type="button">Simulate new-order alert</button>
-        <button class="chip-btn" id="openSetupLock" type="button">Preview setup wizard</button>
+        <button class="chip-btn" id="openSetupLock" type="button">Setup wizard (Owner PIN)</button>
         <button class="chip-btn" id="resetSampleLock" type="button">Reset to sample data</button>
       </div>
     </div>
-    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app — design preview</div><div class="version">v0.3.0</div></footer>
+    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app — design preview</div><div class="version">v0.4.0</div></footer>
   </div>
 </section>
 
@@ -286,7 +286,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
     </div>
   </div></header>
   <main class="wrap" id="main"></main>
-  <footer><div>CounterDoor restaurant app — sample preview, no backend</div><div class="version">v0.3.0</div></footer>
+  <footer><div>CounterDoor restaurant app — sample preview, no backend</div><div class="version">v0.4.0</div></footer>
   <nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in" id="bottomNav"></div></nav>
 </div>
 
@@ -295,6 +295,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sheet-in" id="sheetIn"></div></div>
 <div class="toast" id="toast" role="status"><span id="toastText"></span><button id="toastAction" type="button" hidden>Undo</button><button id="toastClose" type="button">Dismiss</button></div>
 
+<script src="counterdoor-engine.js"></script>
 <script>
 "use strict";
 /* ============ sample state (labelled sample; real data comes from setup/database) ============ */
@@ -326,18 +327,18 @@ const S={
     {id:"QFC230",status:"delivered",type:"delivery",customer:"Chris D.",phone:"902-555-0154",address:"1200 Barrington St",notes:"",items:[{name:"Chicken Biryani",qty:2,price:17.99}],food:35.98,fee:5,tip:2.00,placed:"Yesterday 7:40 PM",driver:"Delivered Yesterday 8:15 PM, proof photo saved",forwarded:true,messages:[{from:"customer",text:"Arrived cold."}],allergy:"",rating:2,complaint:"Arrived cold",dispute:{amount:35.98,deadline:"Dec 24",status:"Evidence ready to submit"}},
   ],
   menu:[
-    {group:"Deals",name:"Family Feast (serves 4)",desc:"2 curries, dal, 4 naan, rice · $16.25/person",price:64.99,stock:true,deal:true,initials:"FF"},
+    {group:"Deals",cid:"family",name:"Family Feast (serves 4)",desc:"2 curries, dal, 4 naan, rice · $16.25/person",price:64.99,stock:true,deal:true,initials:"FF"},
     {group:"Deals",name:"Buy 1 Get 1 Biryani",desc:"Weekdays till 4 PM",price:17.99,stock:true,deal:true,initials:"B1"},
-    {group:"Curries",name:"Butter Chicken",desc:"Tomato-butter, mild to hot",price:18.99,stock:true,initials:"BC",tags:"Halal option"},
-    {group:"Curries",name:"Chicken Tikka Masala",desc:"Charred tikka, spiced tomato",price:18.49,stock:true,initials:"TM"},
-    {group:"Curries",name:"Lamb Curry",desc:"Slow-cooked, house garam masala",price:19.99,stock:false,initials:"LC",overnight:true},
-    {group:"Curries",name:"Palak Paneer",desc:"Spinach, paneer, ginger",price:16.99,stock:true,initials:"PP",tags:"Vegetarian"},
-    {group:"Breads",name:"Garlic Naan",desc:"Tandoor, garlic butter",price:4.49,stock:true,initials:"GN"},
-    {group:"Breads",name:"Plain Naan",desc:"Tandoor flatbread",price:3.99,stock:true,initials:"PN"},
+    {group:"Curries",cid:"butter-chicken",name:"Butter Chicken",desc:"Tomato-butter, mild to hot",price:18.99,stock:true,initials:"BC",tags:"Halal option"},
+    {group:"Curries",cid:"tikka",name:"Chicken Tikka Masala",desc:"Charred tikka, spiced tomato",price:18.49,stock:true,initials:"TM"},
+    {group:"Curries",cid:"lamb",name:"Lamb Curry",desc:"Slow-cooked, house garam masala",price:19.99,stock:false,initials:"LC",overnight:true},
+    {group:"Curries",cid:"palak",name:"Palak Paneer",desc:"Spinach, paneer, ginger",price:16.99,stock:true,initials:"PP",tags:"Vegetarian"},
+    {group:"Breads",cid:"garlic-naan",name:"Garlic Naan",desc:"Tandoor, garlic butter",price:4.49,stock:true,initials:"GN"},
+    {group:"Breads",cid:"plain-naan",name:"Plain Naan",desc:"Tandoor flatbread",price:3.99,stock:true,initials:"PN"},
     {group:"Vegetarian",name:"Veg Biryani",desc:"Seasonal vegetables, raita",price:15.99,stock:false,initials:"VB",tags:"Vegetarian",overnight:true},
     {group:"Vegetarian",name:"Dal Tadka",desc:"Yellow dal, ghee tadka",price:14.99,stock:true,initials:"DT",tags:"Vegetarian"},
-    {group:"Drinks",name:"Mango Lassi",desc:"Yogurt, mango",price:5.99,stock:true,initials:"ML"},
-    {group:"Drinks",name:"Pop (355 ml)",desc:"Coke, Sprite, Canada Dry",price:2.49,stock:true,initials:"PO"},
+    {group:"Drinks",cid:"mango-lassi",name:"Mango Lassi",desc:"Yogurt, mango",price:5.99,stock:true,initials:"ML"},
+    {group:"Drinks",cid:"pop",name:"Pop (355 ml)",desc:"Coke, Sprite, Canada Dry",price:2.49,stock:true,initials:"PO"},
   ],
 };
 const STATUS_LABEL={new:"New order",preparing:"Being Prepared",ready:"Ready",delivery:"Being Delivered",scheduled:"Upcoming",delivered:"Delivered",rejected:"Rejected",cancelled:"Cancelled",noshow:"No-show",test:"TEST order"};
@@ -379,14 +380,54 @@ const Store={
   save(){
     try{const data={};this.PERSIST.forEach(k=>data[k]=S[k]);localStorage.setItem(this.KEY,JSON.stringify(data));}catch(e){}
   },
-  reset(){try{localStorage.removeItem(this.KEY);}catch(e){}location.reload();}
+  reset(){try{localStorage.removeItem(this.KEY);}catch(e){}if(window.CounterDoorEngine)window.CounterDoorEngine.reset();location.reload();}
 };
 const Engine={
-  transition(order,status,note){order.status=status;order.events=order.events||[];order.events.push({status,note:note||"",at:new Date().toISOString(),by:S.role||"system"});Store.save();},
-  setStock(item,on){item.stock=on;Store.save();},
-  refund(order,amount,reason){order.refund={amount,by:S.role==="owner"?"Owner":"Harpreet (manager)",reason};Store.save();},
+  transition(order,status,note,patch){order.status=status;order.events=order.events||[];order.events.push({status,note:note||"",at:new Date().toISOString(),by:S.role||"system"});
+    if(order.engine&&window.CounterDoorEngine)window.CounterDoorEngine.transition(order.id,status,note,S.role||"system",patch);
+    Store.save();},
+  setStock(item,on){item.stock=on;if(item.cid&&window.CounterDoorEngine)window.CounterDoorEngine.setStock(item.cid,on);Store.save();},
+  refund(order,amount,reason){order.refund={amount,by:S.role==="owner"?"Owner":"Harpreet (manager)",reason};
+    if(order.engine&&window.CounterDoorEngine)window.CounterDoorEngine.refund(order.id,Math.round(amount*100),reason,order.refund.by);
+    Store.save();},
 };
 Store.load();
+/* ===== shared platform engine sync (customer <-> restaurant) =====
+   Preview seam: same-browser storage; Supabase realtime replaces CD. */
+const CD=window.CounterDoorEngine||null;
+const seenNewOrders=new Set();
+function mapEngineOrder(eo){
+  return {id:eo.id,engine:true,status:eo.status,type:eo.fulfilment,source:eo.source,
+    customer:eo.customer,phone:eo.phone,address:eo.address,notes:eo.notes,allergy:eo.allergy||"",
+    items:eo.items.map(i=>({name:i.name,qty:i.qty,price:i.priceCents/100,opt:i.opt})),
+    food:eo.foodCents/100,fee:eo.feeCents/100,tip:eo.tipCents/100,
+    placed:new Date(eo.placedAt).toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit"}),
+    scheduledFor:eo.scheduledFor?new Date(eo.scheduledFor).toLocaleString("en-CA",{weekday:"short",hour:"numeric",minute:"2-digit"}):"",
+    readyIn:eo.prepMinutes||S.prep,readyWait:0,forwarded:!!eo.forwarded,driver:eo.driver||"",
+    messages:(eo.messages||[]).map(m=>({from:m.from,text:m.text,read:m.from==="restaurant"})),
+    refund:eo.refund?{amount:eo.refund.amountCents/100,by:eo.refund.by,reason:eo.refund.reason}:undefined,
+    rating:eo.rating||undefined,events:eo.events||[]};
+}
+function syncFromEngine(announce){
+  if(!CD)return;
+  const st=CD.load();
+  S.pausedUntil=st.config.pausedUntil||0;
+  S.autoSend=st.config.autoSend!==false;
+  S.pickupTip=!!st.config.pickupTipEnabled;
+  if(st.config.prepMinutes)S.prep=st.config.prepMinutes;
+  const CID_BY_NAME={"Family Feast (serves 4)":"family","Butter Chicken":"butter-chicken","Chicken Tikka Masala":"tikka","Lamb Curry":"lamb","Palak Paneer":"palak","Garlic Naan":"garlic-naan","Plain Naan":"plain-naan","Mango Lassi":"mango-lassi","Pop (355 ml)":"pop"};
+  S.menu.forEach(i=>{i.cid=i.cid||CID_BY_NAME[i.name];if(i.cid&&i.cid in st.stock)i.stock=!!st.stock[i.cid];});
+  const engineOrders=st.orders.map(mapEngineOrder);
+  const sample=S.orders.filter(o=>!o.engine&&!engineOrders.some(e=>e.id===o.id));
+  S.orders=[...engineOrders.reverse(),...sample];
+  seq=Math.max(seq,...S.orders.map(o=>parseInt(String(o.id).replace(/\D/g,""))||0));
+  if(announce&&S.role){
+    const fresh=engineOrders.find(o=>o.status==="new"&&!seenNewOrders.has(o.id));
+    if(fresh){seenNewOrders.add(fresh.id);showNewOrder(S.orders.find(o=>o.id===fresh.id));return;}
+  }
+  engineOrders.forEach(o=>{if(o.status!=="new")seenNewOrders.add(o.id);});
+}
+if(CD){syncFromEngine(false);CD.subscribe(()=>{syncFromEngine(true);if(S.role)render();else renderBanners();});}
 
 /* ============ banners / failure states ============ */
 function renderBanners(){
@@ -398,7 +439,7 @@ function renderBanners(){
   else off.className="banner banner-offline";
   if(!S.printer&&S.role){pr.className="banner banner-printer is-on";pr.innerHTML=`<span>Printer not connected<small>Accepting orders is never blocked. Tap to reconnect, then reprint from the order.</small></span><span class="go">Reconnect</span>`;}
   else pr.className="banner banner-printer";
-  const ls=$("lockStatus");if(ls)ls.innerHTML=`<span class="open-badge ${S.pausedUntil>Date.now()?"paused":""}"><span class="dot7"></span>${S.pausedUntil>Date.now()?"Paused":"Open · till "+S.todayClose}</span> &nbsp;${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"}`;
+  const ls=$("lockStatus");if(ls)ls.innerHTML=`<span class="open-badge ${S.pausedUntil>Date.now()?"paused":""}"><span class="dot7"></span>${S.pausedUntil>Date.now()?"Paused":"Open · till "+esc(S.todayClose)}</span> &nbsp;${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"}`;
   const ob=$("openBadge");if(ob){const paused=S.pausedUntil>Date.now();ob.className="open-badge"+(paused?" paused":"");ob.innerHTML=`<span class="dot7"></span>${paused?"Paused":"Open"} · prep ${S.prep} min`;}
 }
 $("alertBanner").addEventListener("click",()=>{document.querySelector("#lockScreen .card").scrollIntoView({behavior:"smooth",block:"center"});});
@@ -462,7 +503,17 @@ function checkPin(){
   }else{const left=5-S.tries[r];pinMsg("error",`Wrong ${r==="staff"?"code":"PIN"}. ${left} ${left===1?"try":"tries"} left before a pause.`);}
   S.lockBusy=false;
 }
-function unlock(r){
+let lastActivity=Date.now();
+["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{lastActivity=Date.now();},{passive:true}));
+setInterval(()=>{
+  if(!S.role)return;
+  const idle=Date.now()-lastActivity;
+  if((S.role==="manager"||S.role==="owner")&&idle>5*60000){
+    S.role="staff";const b=$("modeBadge");b.className="mode-badge staff";b.textContent="Staff mode";
+    render();toast("Manager/Owner auto-locked to Staff after 5 inactive minutes.");
+  }else if(S.role==="staff"&&idle>30*60000){lockNow();}
+},30000);
+function unlock(r){lastActivity=Date.now();
   S.role=r;S.entry="";S.tries[r]=0;S.lockBusy=false;
   $("lockScreen").hidden=true;$("app").hidden=false;
   const badge=$("modeBadge");badge.className="mode-badge "+r;badge.textContent=ROLE_LABEL[r]+" mode";
@@ -501,6 +552,7 @@ function renderNav(){
     </button>`).join("");
   document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{S.screen=b.dataset.nav;render();window.scrollTo(0,0);});
 }
+function pushConfig(){if(CD)CD.setConfig({pausedUntil:S.pausedUntil,autoSend:S.autoSend,pickupTipEnabled:S.pickupTip,prepMinutes:S.prep});}
 function render(){
   Store.save();renderNav();renderBanners();
   const m=$("main");
@@ -563,7 +615,7 @@ function viewOrders(){
   return `<div class="head-row"><div><h1>Orders</h1><p class="sub">${paused?"Paused — customer page shows return time. Scheduled paid orders still alert.":"Live is the opening view, sorted by urgency."}</p></div>
     <button class="btn btn-primary btn-small" id="phoneOrderBtn" type="button">New phone delivery order</button></div>
   <div class="controls">
-    <span class="badge ${paused?"amber":"green"}">${paused?"Paused":"Open"} · till ${S.todayClose}</span>
+    <span class="badge ${paused?"amber":"green"}">${paused?"Paused":"Open"} · till ${esc(S.todayClose)}</span>
     <span class="muted small">Prep time</span>
     <span class="stepper"><button id="prepMinus" type="button" aria-label="Lower prep time">−</button><span>${S.prep} min</span><button id="prepPlus" type="button" aria-label="Raise prep time">+</button></span>
     <span class="spacer"></span>
@@ -584,10 +636,10 @@ function viewOrders(){
 }
 function bindOrders(){
   document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.orderTab=b.dataset.tab;render();});
-  $("prepMinus").onclick=()=>{S.prep=Math.max(5,S.prep-5);render();toast(`Prep promise now ${S.prep} min — customer page updates immediately (preview).`);};
-  $("prepPlus").onclick=()=>{S.prep=Math.min(90,S.prep+5);render();toast(`Prep promise now ${S.prep} min — customer page updates immediately (preview).`);};
-  document.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{S.pausedUntil=Date.now()+ +b.dataset.pause*60000;render();toast(`Orders paused ${b.dataset.pause} min, then auto-resume. Customer page shows the return time.`);});
-  const rb=$("resumeBtn");if(rb)rb.onclick=()=>{S.pausedUntil=0;render();toast("Orders resumed.");};
+  $("prepMinus").onclick=()=>{S.prep=Math.max(5,S.prep-5);pushConfig();render();toast(`Prep promise now ${S.prep} min — customer page updates immediately (preview).`);};
+  $("prepPlus").onclick=()=>{S.prep=Math.min(90,S.prep+5);pushConfig();render();toast(`Prep promise now ${S.prep} min — customer page updates immediately (preview).`);};
+  document.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{S.pausedUntil=Date.now()+ +b.dataset.pause*60000;pushConfig();render();toast(`Orders paused ${b.dataset.pause} min, then auto-resume. Customer page shows the return time.`);});
+  const rb=$("resumeBtn");if(rb)rb.onclick=()=>{S.pausedUntil=0;pushConfig();render();toast("Orders resumed.");};
   $("phoneOrderBtn").onclick=()=>{S.screen="phone";render();window.scrollTo(0,0);};
   $("simNewOrder").onclick=simulateNewOrder;
   $("simOffline").onclick=()=>{S.online=!S.online;render();toast(S.online?"Back online — queued updates synced (preview).":"Internet down: ordering paused on customer page, accepted orders stay visible.");};
@@ -606,13 +658,13 @@ function orderAction(act,id){
   const o=S.orders.find(x=>x.id===id);if(!o)return;
   if(act==="ready"){
     const prev={status:o.status,readyIn:o.readyIn};Engine.transition(o,"ready","Mark Ready");o.readyWait=0;render();
-    toast(`${o.id} ready — customer, delivery company and driver notified (one shared status).`,"Undo",()=>{Object.assign(o,prev);render();toast("Mark Ready undone.");});
+    toast(`${o.id} ready — customer, delivery company and driver notified (one shared status).`,"Undo",()=>{Object.assign(o,prev);if(o.engine&&CD)CD.transition(o.id,prev.status,"Mark Ready undone",S.role);render();toast("Mark Ready undone.");});
   }
   else if(act==="handed"){Engine.transition(o,"delivered","Handed to customer");o.driver="Handed to customer at counter";render();toast(`${o.id} handed over. Customer gets the one-star rating prompt.`);}
-  else if(act==="noshow")confirmSheet("Mark pickup no-show?","Food is held till closing and staff try text and phone first. No refund for food already made. This records the no-show evidence.", "Mark no-show",()=>{o.status="noshow";render();toast(`${o.id} marked no-show, evidence recorded.`);});
+  else if(act==="noshow")confirmSheet("Mark pickup no-show?","Food is held till closing and staff try text and phone first. No refund for food already made. This records the no-show evidence.", "Mark no-show",()=>{Engine.transition(o,"noshow","Pickup no-show, held till closing");render();toast(`${o.id} marked no-show, evidence recorded.`);});
   else if(act==="pickedup"){Engine.transition(o,"delivery","Driver picked up");o.driver="Driver picked up — on the way (status synced to customer + delivery company)";render();toast(`${o.id} picked up. Customer sees on-the-way tracking.`);}
   else if(act==="delivered"){Engine.transition(o,"delivered","Delivered with proof");o.driver="Delivered, proof photo saved (preview)";render();toast(`${o.id} delivered with proof. Tracking link expires in 24 hours.`);}
-  else if(act==="startcook"){o.status="preparing";o.readyIn=S.prep;render();toast(`${o.id} moved to Being Prepared.`);}
+  else if(act==="startcook"){Engine.transition(o,"preparing","Start cooking now");o.readyIn=S.prep;render();toast(`${o.id} moved to Being Prepared.`);}
   else if(act==="cleartest"){S.orders=S.orders.filter(x=>x.id!==id);render();toast("Test order cleared. It never touched Money or History.");}
 }
 function simulateNewOrder(){
@@ -656,7 +708,7 @@ function showNewOrder(o){
   $("alMinus").onclick=()=>{alertPrep=Math.max(5,alertPrep-5);$("alPrep").textContent=alertPrep+" min";};
   $("alPlus").onclick=()=>{alertPrep=Math.min(90,alertPrep+5);$("alPrep").textContent=alertPrep+" min";};
   $("acceptBtn").onclick=()=>{
-    Engine.transition(o,"preparing","Accepted");o.readyIn=alertPrep;
+    o.readyIn=alertPrep;if(o.type==="delivery"&&S.autoSend&&S.deliveryConnected){o.forwarded=true;}Engine.transition(o,"preparing","Accepted",{prepMinutes:alertPrep,forwarded:!!o.forwarded,driver:o.forwarded?"Forwarded at Accept (auto) with ready time":""});
     if(o.type==="delivery"&&S.autoSend&&S.deliveryConnected){o.forwarded=true;o.driver="Forwarded at Accept (auto) with ready time — driver assigned around ready time";}
     $("takeover").classList.remove("is-on");S.screen="orders";S.orderTab="live";render();
     toast(`${o.id} accepted, ${alertPrep} min promise.${S.printer?" Receipt printing.":" Printer offline — reprint from the order."}${o.forwarded?" Forwarded to delivery company (auto) with fee + tip reported.":""}`);
@@ -668,7 +720,7 @@ function showNewOrder(o){
     document.querySelectorAll("[data-oos]").forEach(b=>b.onclick=()=>{
       const item=o.items[+b.dataset.oos];
       const m=S.menu.find(x=>x.name===item.name);if(m)m.stock=false;
-      closeSheet();$("takeover").classList.remove("is-on");o.status="cancelled";S.screen="orders";render();
+      closeSheet();$("takeover").classList.remove("is-on");Engine.transition(o,"cancelled","Item out of stock — sent for customer review");S.screen="orders";render();
       toast(`${item.name} marked out of stock and customer sent a review link (preview). Order not accepted.`);
     });
     $("oosBack").onclick=closeSheet;
@@ -685,7 +737,7 @@ function rejectProcess(o){
     openSheet(`<h2>Confirm rejection</h2><p class="muted" style="margin-top:8px">Reason: <strong>${esc(reason)}</strong>. The customer is refunded in full automatically (food, tax, fee and tip) and sent a polite message. This cannot be undone.</p>
     <div class="actions"><button class="btn btn-danger" id="rejYes" type="button">Reject and refund in full</button>
     <button class="btn btn-secondary" id="rejNo" type="button">Go back</button></div>`);
-    $("rejYes").onclick=()=>{closeSheet();o.status="rejected";o.rejectReason=reason;$("takeover").classList.remove("is-on");S.screen="orders";render();toast(`${o.id} rejected — full refund sent automatically, customer messaged (preview).`);};
+    $("rejYes").onclick=()=>{closeSheet();o.rejectReason=reason;Engine.transition(o,"rejected","Rejected: "+reason);$("takeover").classList.remove("is-on");S.screen="orders";render();toast(`${o.id} rejected — full refund sent automatically, customer messaged (preview).`);};
     $("rejNo").onclick=()=>rejectProcess(o);
   });
   $("rejBack").onclick=closeSheet;
@@ -729,7 +781,7 @@ function viewFullOrder(id){
         </div>
         ${o.type==="delivery"?`<p class="muted small" style="margin-top:10px">Driver: ${esc(o.driver||"No driver yet — assigned around the ready time.")} Driver sees pay, tip and distance — never the food total. At pickup the driver says “${o.id.slice(-3)}”.</p>`:""}
       </div>
-      ${o.dispute?`<div class="card"><h2 style="font-size:17px">Payment dispute</h2>
+      ${o.dispute&&S.role==="owner"?`<div class="card"><h2 style="font-size:17px">Payment dispute</h2>
         <div class="note note-error" style="margin-top:10px">Chargeback ${money(o.dispute.amount)} on this order. Evidence deadline ${esc(o.dispute.deadline)} — act before it or lose automatically. Proof from this order is ready.</div>
         <button class="btn btn-primary btn-small" id="disputeBtn" type="button" style="margin-top:12px">Submit evidence</button></div>`:""}
     </div>
@@ -776,8 +828,8 @@ function bindFullOrder(id){
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
   document.addEventListener("click",function h(e){if(e.target.id==="logCall"){closeSheet();toast("Call attempt logged on "+o.id+" (preview).");document.removeEventListener("click",h);}});
   $("printBtn").onclick=()=>{if(!S.printer)toast("Printer not connected — reconnect in Settings, then reprint. Accepting was never blocked.");else toast(`Ticket for ${o.id} sent to printer (preview).`);};
-  const fb=$("forwardBtn");if(fb)fb.onclick=()=>{o.forwarded=true;o.driver="Forwarded manually — delivery company assigning around ready time";render();toast(`${o.id} forwarded. Delivery app told fee ${money(o.fee)} + tip ${money(o.tip)} charged.`);};
-  const send=text=>{if(!text.trim())return;o.messages.push({from:"restaurant",text:text.trim(),read:true});render();toast("Message sent to customer by text + tracking (preview).");};
+  const fb=$("forwardBtn");if(fb)fb.onclick=()=>{o.forwarded=true;if(o.engine&&CD)CD.transition(o.id,o.status,"Forwarded to delivery company",S.role,{forwarded:true});o.driver="Forwarded manually — delivery company assigning around ready time";render();toast(`${o.id} forwarded. Delivery app told fee ${money(o.fee)} + tip ${money(o.tip)} charged.`);};
+  const send=text=>{if(!text.trim())return;o.messages.push({from:"restaurant",text:text.trim(),read:true});if(o.engine&&CD)CD.addMessage(o.id,"restaurant",text.trim());render();toast("Message sent to customer (tracking + essential text in live version).");};
   $("sendMsg").onclick=()=>send($("msgInput").value);
   document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>send(b.dataset.quick));
   $("substBtn").onclick=()=>openSheet(`<h2>Substitution</h2><p class="muted" style="margin-top:8px">Text the customer an approve/decline link for the swap. No reply in 5 minutes: call ${esc(o.phone)}, then finalize swap, partial refund or cancellation here — recorded on the order.</p>
@@ -802,7 +854,9 @@ function bindFullOrder(id){
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
     $("refundYes").onclick=()=>{
       const amt=parseFloat($("refundAmt").value),reason=$("refundReason").value.trim();
-      if(!(amt>0)||amt>t.total){toast("Enter an amount between $0 and the order total.");return;}
+      const already=o.refund?o.refund.amount:0;
+      const cap=o.status==="delivered"?Math.min(o.food,t.total-already):t.total-already;
+      if(!(amt>0)||amt>cap){toast(o.status==="delivered"?"After delivery, refunds are food only — fee and driver tip stay. Max now "+money(Math.max(0,cap))+".":"Enter an amount up to the remaining "+money(Math.max(0,cap))+".");return;}
       if(!reason){toast("A reason is required for every refund.");return;}
       Engine.refund(o,amt,reason);
       closeSheet();render();toast(`Refund ${money(amt)} issued by ${o.refund.by} (preview). Shows on Money; post-payout refunds deduct from next payout.`);
@@ -828,7 +882,7 @@ function viewMenu(){
     if(!items.length)return "";
     return `<h2 class="menu-group">${esc(g)}</h2><div class="grid2">${items.map(i=>`
       <article class="card menu-row" ${S.role==="owner"?`data-edit="${esc(i.name)}" tabindex="0" role="button" aria-label="Edit ${esc(i.name)}"`:""}>
-        <div class="thumb ${i.deal?"deal":""}">${i.initials}</div>
+        <div class="thumb ${i.deal?"deal":""}">${esc(i.initials)}</div>
         <div class="grow"><p class="item-name">${esc(i.name)} ${i.deal?'<span class="badge amber">Deal</span>':""} ${i.tags?`<span class="badge">${esc(i.tags)}</span>`:""}</p>
         <p class="item-desc">${esc(i.desc)}</p><p class="item-price">${money(i.price)}</p>
         <p class="muted small">${i.stock?"On customer page":i.deal?"Out — deal removed from customer page entirely":"Out — shows “Sold out” on customer page"}</p></div>
@@ -843,9 +897,9 @@ function bindMenu(){
   document.querySelectorAll("[data-stock]").forEach(b=>b.onclick=e=>{
     e.stopPropagation();const item=S.menu.find(i=>i.name===b.dataset.stock);
     Engine.setStock(item,!item.stock);item.overnight=false;render();
-    toast(`${item.name} marked ${item.stock?"in stock":"out of stock"}.`,"Undo",()=>{item.stock=!item.stock;render();});
+    toast(`${item.name} marked ${item.stock?"in stock":"out of stock"}.`,"Undo",()=>{Engine.setStock(item,!item.stock);render();});
   });
-  document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>{const i=S.menu.find(x=>x.name===b.dataset.back);i.stock=true;i.overnight=false;render();toast(i.name+" back in stock.");});
+  document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>{const i=S.menu.find(x=>x.name===b.dataset.back);Engine.setStock(i,true);i.overnight=false;render();toast(i.name+" back in stock.");});
   document.querySelectorAll("[data-stayout]").forEach(b=>b.onclick=()=>{const i=S.menu.find(x=>x.name===b.dataset.stayout);i.overnight=false;render();toast(i.name+" stays out of stock.");});
   document.querySelectorAll("[data-edit]").forEach(card=>card.addEventListener("click",e=>{if(e.target.closest("[data-stock]"))return;editItem(card.dataset.edit);}));
   const ab=$("addItemBtn");if(ab)ab.onclick=()=>editItem(null);
@@ -926,22 +980,36 @@ function bindPhone(){
     if(!name||!phone||!addr){toast("Name, phone and address are all needed for the payment link.");return;}
     const food=entries.reduce((s,[n,q])=>s+S.menu.find(i=>i.name===n).price*q,0);
     if(food<S.minimum){toast(`Below the ${money(S.minimum)} minimum — add ${money(S.minimum-food)} more food.`);return;}
+    const feeD=feeForKm(parseFloat($("phKm").value)||0);
+    const taxD=(food+feeD)*S.taxRate/100;
+    let engineOrder=null;
+    if(CD)engineOrder=CD.placeOrder({source:"phone",fulfilment:"delivery",status:"awaiting_payment",
+      customer:name,phone,address:addr,allergy:$("phAllergy").value.trim(),
+      items:entries.map(([n,q])=>({itemId:(S.menu.find(i=>i.name===n)||{}).cid||"",name:n,qty:q,priceCents:Math.round(S.menu.find(i=>i.name===n).price*100)})),
+      foodCents:Math.round(food*100),feeCents:Math.round(feeD*100),tipCents:0,
+      taxCents:Math.round(taxD*100),totalCents:Math.round((food+feeD+taxD)*100),paymentStatus:"awaiting_payment"});
     seq++;
-    phoneLinkOrder={id:"QFC"+seq,status:"awaiting-payment",type:"delivery",customer:name,phone,address:addr,notes:"",
+    phoneLinkOrder={id:engineOrder?engineOrder.id:"QFC"+seq,engine:!!engineOrder,status:"awaiting-payment",type:"delivery",customer:name,phone,address:addr,notes:"",
       items:entries.map(([n,q])=>({name:n,qty:q,price:S.menu.find(i=>i.name===n).price})),
-      food,fee:feeForKm(parseFloat($("phKm").value)||0),tip:0,placed:"just now",driver:"",forwarded:false,messages:[],allergy:$("phAllergy").value.trim(),source:"phone"};
+      food,fee:feeD,tip:0,placed:"just now",driver:"",forwarded:false,messages:[],allergy:$("phAllergy").value.trim(),source:"phone"};
     const t=orderTotals(phoneLinkOrder);
-    $("linkState").innerHTML=`<div class="note note-ok">Text sent (preview): “Your ${phoneLinkOrder.id} order — ${entries.map(([n,q])=>q+" × "+n).join(", ")}. Total before tip ${money(t.total)}. Pay securely here — card details are not saved on any server. Link valid 30 minutes.”</div>
+    $("linkState").innerHTML=`<div class="note note-ok">Text sent (preview): “Your ${phoneLinkOrder.id} order — ${entries.map(([n,q])=>q+" × "+esc(n)).join(", ")}. Total before tip ${money(t.total)}. Pay securely here — card details are not saved on any server. Link valid 30 minutes.”</div>
       <div style="display:grid;gap:10px;margin-top:12px">
       <button class="btn btn-primary" id="simPaid" type="button">Simulate customer pays (15% tip added)</button>
       <button class="btn btn-secondary" id="simExpire" type="button">Simulate link expires unpaid</button></div>`;
     $("simPaid").onclick=()=>{
       phoneLinkOrder.tip=Math.round(phoneLinkOrder.food*0.15*100)/100;
-      phoneLinkOrder.status="new";S.orders.unshift(phoneLinkOrder);phoneCart={};
+      phoneLinkOrder.status="new";
+      if(phoneLinkOrder.engine&&CD){const t2=orderTotals(phoneLinkOrder);
+        CD.transition(phoneLinkOrder.id,"new","Phone payment link paid (test)", "customer",
+          {tipCents:Math.round(phoneLinkOrder.tip*100),totalCents:Math.round(t2.total*100),payment:{mode:"test",status:"test_paid"}});
+        syncFromEngine(false);}
+      else S.orders.unshift(phoneLinkOrder);
+      phoneCart={};
       const o=phoneLinkOrder;phoneLinkOrder=null;showNewOrder(o);
       toast("Paid — kitchen flow starts on confirmed payment, same as a website order. Essential texts only from here.");
     };
-    $("simExpire").onclick=()=>{phoneLinkOrder=null;$("linkState").innerHTML=`<div class="note note-amber">Link expired unpaid after 30 minutes — order does not cook. Resend a fresh link or cancel. No cash, no pay-at-door.</div>`;};
+    $("simExpire").onclick=()=>{if(phoneLinkOrder&&phoneLinkOrder.engine&&CD)CD.transition(phoneLinkOrder.id,"cancelled","Payment link expired unpaid (30 min)","system");phoneLinkOrder=null;$("linkState").innerHTML=`<div class="note note-amber">Link expired unpaid after 30 minutes — order does not cook. Resend a fresh link or cancel. No cash, no pay-at-door.</div>`;};
   };
 }
 function updatePhoneTotals(){
@@ -977,7 +1045,7 @@ function viewYourPage(){
   </div>
   <div><div class="card"><h2 style="font-size:17px">Live phone preview</h2>
     <div class="mini-preview" style="margin-top:12px">
-      <div class="mini-head" style="background:${S.pageColour}">Punjabi Kitchen</div>
+      <div class="mini-head" style="background:${/^#[0-9a-fA-F]{6}$/.test(S.pageColour)?S.pageColour:"#166534"}">Punjabi Kitchen</div>
       <div class="mini-body">${S.pageBlocks.map(b=>`<div class="mini-block"><span>${esc(b)}</span><span class="badge">${esc(S.pageLayout)}</span></div>`).join("")}
       ${S.pageToggles.strip?`<div class="mini-block"><span>Kitchen time strip</span><span class="badge green">${S.prep} min</span></div>`:""}
       </div></div>
@@ -1007,7 +1075,10 @@ function viewMoney(){
     <div class="stat"><p class="v">${money(sales/count)}</p><p class="l">Average order</p></div>
     <div class="stat"><p class="v">${money(286.40)}</p><p class="l">Balance waiting for payout</p></div></div>`;
   if(S.role==="manager")return `<h1>Money — today</h1><p class="sub">Manager daily summary only. Full Money, payouts and bank stay owner-only.</p>
-    <div style="margin-top:16px">${stats}</div>
+    <div style="margin-top:16px"><div class="stat-grid">
+    <div class="stat"><p class="v">${money(sales)}</p><p class="l">Today's food sales (sample)</p></div>
+    <div class="stat"><p class="v">${count}</p><p class="l">Orders today</p></div>
+    <div class="stat"><p class="v">${money(sales/count)}</p><p class="l">Average order</p></div></div></div>
     <div class="note note-info">Refunds you issue carry your name and show on the owner's Money screen.</div>`;
   const refunds=S.orders.filter(o=>o.refund);
   const disputes=S.orders.filter(o=>o.dispute);
@@ -1105,7 +1176,7 @@ function viewSettings(){
   <div class="card" style="margin-top:16px"><h2 style="font-size:17px">Status</h2>
     <p style="margin-top:10px"><span class="badge ${S.online?"green":"red"}">${S.online?"Online":"Internet down"}</span>
     <span class="badge ${S.printer?"green":"amber"}">Printer ${S.printer?"ready":"not connected"}</span>
-    <span class="badge">${paused?"Orders paused":"Open · till "+S.todayClose}</span></p>
+    <span class="badge">${paused?"Orders paused":"Open · till "+esc(S.todayClose)}</span></p>
     <div class="controls" style="margin-bottom:0">
       <button class="chip-btn" id="reconnectPrinter" type="button">Reconnect printer</button>
       <button class="chip-btn" id="testPrint" type="button">Test print</button>
@@ -1182,21 +1253,21 @@ function bindSettings(){
   $("toggleOnline").onclick=()=>{S.online=!S.online;render();toast(S.online?"Back online — queued updates synced (preview).":"Internet down: customer ordering paused politely, accepted orders stay visible.");};
   $("volRange").addEventListener("input",e=>{S.volume=+e.target.value;e.target.previousElementSibling;render();const r=$("volRange");r.focus();});
   $("testSound").onclick=()=>{beep();toast(`Alert sound at ${S.volume}% (preview).`);};
-  $("prepMinus").onclick=()=>{S.prep=Math.max(5,S.prep-5);render();};
-  $("prepPlus").onclick=()=>{S.prep=Math.min(90,S.prep+5);render();};
-  document.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{S.pausedUntil=Date.now()+ +b.dataset.pause*60000;render();toast(`Paused ${b.dataset.pause} min, auto-resume after.`);});
-  const rb=$("resumeBtn");if(rb)rb.onclick=()=>{S.pausedUntil=0;render();toast("Orders resumed.");};
+  $("prepMinus").onclick=()=>{S.prep=Math.max(5,S.prep-5);pushConfig();render();};
+  $("prepPlus").onclick=()=>{S.prep=Math.min(90,S.prep+5);pushConfig();render();};
+  document.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{S.pausedUntil=Date.now()+ +b.dataset.pause*60000;pushConfig();render();toast(`Paused ${b.dataset.pause} min, auto-resume after.`);});
+  const rb=$("resumeBtn");if(rb)rb.onclick=()=>{S.pausedUntil=0;pushConfig();render();toast("Orders resumed.");};
   document.querySelectorAll("[data-switch]").forEach(b=>b.onclick=()=>{
     const k=b.dataset.switch;S[k]=!S[k];
     if(k==="largeText")document.body.classList.toggle("large-text",S.largeText);
-    render();toast(`${k==="autoSend"?"Auto-send":k==="largeText"?"Large text":k==="pickupTip"?"Pickup tip":"Delivery connection"} ${S[k]?"on":"off"} (preview).`);
+    pushConfig();render();toast(`${k==="autoSend"?"Auto-send":k==="largeText"?"Large text":k==="pickupTip"?"Pickup tip":"Delivery connection"} ${S[k]?"on":"off"} (preview).`);
   });
   $("saveToday").onclick=()=>{S.todayClose=$("todayClose").value.trim()||S.todayClose;render();toast(`Today closes ${S.todayClose}. Permanent hours stay owner-only.`);};
   $("testOrderBtn").onclick=()=>{
     seq++;S.orders.unshift({id:"TEST"+seq,status:"test",type:"pickup",customer:"Training",phone:"—",items:[{name:"Butter Chicken",qty:1,price:18.99}],food:18.99,fee:0,tip:0,placed:"just now",driver:"",forwarded:false,messages:[],allergy:""});
     S.screen="orders";S.orderTab="live";render();toast("TEST order in Live — never prints, forwards, or touches Money/History.");
   };
-  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v0.3.0 preview · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
+  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v0.4.0 preview · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
     <p class="muted" style="margin-top:8px">Support contact and training videos connect here. For disputes, Noor helps clients and shows them how to handle them.</p>
     <div class="actions"><button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
   const lo=$("lockToOwner");if(lo){lo.onclick=()=>{lockNow();selectLockRole("owner");};return;}
@@ -1269,11 +1340,14 @@ function simulateNewOrderLocked(){
     food:27.97,fee:6,tip:4.2,placed:"just now",driver:"",forwarded:false,messages:[],allergy:""});
 }
 $("openSetupLock").addEventListener("click",()=>{
-  $("lockScreen").hidden=true;$("app").hidden=false;
-  if(!S.role){S.role="owner";const b=$("modeBadge");b.className="mode-badge owner";b.textContent="Owner mode (setup preview)";}
-  S.screen="setup";render();
+  /* No PIN bypass: setup lives behind Owner login (audit P0). */
+  selectLockRole("owner");
+  pinMsg("amber","Enter the Owner PIN — setup opens after Owner login (Settings → Setup).");
 });
-$("resetSampleLock").addEventListener("click",()=>Store.reset());
+$("resetSampleLock").addEventListener("click",()=>{
+  pinMsg("amber","Reset needs Owner mode: sign in on the Owner tab, then reset from Orders preview tools.");
+  selectLockRole("owner");
+});
 buildLock();renderBanners();
 </script>
 </body>
