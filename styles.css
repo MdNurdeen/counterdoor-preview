@@ -909,3 +909,16 @@ fieldset.panel legend + .field{margin-top:20px}
 .deals-row{align-items:flex-start}
 @media (min-width:820px){.deals-row{align-items:stretch}}
 #dietFilterRow{scroll-margin-top:calc(var(--header-h) + 64px)}
+
+/* ===== v1.18.2 (Noor, Dec 18): filter controls stay in place =====
+   One permanent home above the category tabs; a single scrollable
+   row so the buttons never wrap, jump, or move when filtering. */
+.time-promise{margin-top:12px}
+.diet-filter{
+  flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
+  margin:10px calc(var(--gutter) * -1) 0;padding:2px var(--gutter);
+  touch-action:pan-x pan-y;overscroll-behavior-x:contain;
+}
+.diet-filter::-webkit-scrollbar{display:none}
+.diet-filter .chip-btn{flex:none;white-space:nowrap}
+.category-nav{margin-top:8px}

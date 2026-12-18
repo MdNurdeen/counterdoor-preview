@@ -437,6 +437,15 @@ function syncFloatLabels(root) {
     if (input) field.classList.toggle("has-value", !!input.value);
   });
 }
+/* A menu photo URL that fails to load falls back to the restaurant
+   hero image once, instead of showing a broken-image icon. */
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!img || img.tagName !== "IMG" || !img.closest("#menuSections")) return;
+  if (RESTAURANT.heroUrl && !img.dataset.fellBack) {
+    img.dataset.fellBack = "1"; img.removeAttribute("srcset"); img.src = RESTAURANT.heroUrl;
+  } else if (img.closest(".item-photo")) img.closest(".item-photo").hidden = true;
+}, true);
 document.addEventListener("input", (e) => {
   const field = e.target.closest && e.target.closest(".float-field");
   if (field) field.classList.toggle("has-value", !!e.target.value);
@@ -482,13 +491,18 @@ function renderAddControls() {
 }
 function itemCard(item, isDeal) {
   const eager = !!isDeal;
+  /* A deal the owner has not given a photo yet still gets a real,
+     intentional image: the restaurant's own hero photo from the
+     database shelf — never a blank gap in the deal row. */
+  const photo = item.image || (isDeal ? RESTAURANT.heroUrl : "");
+  const photoAlt = item.image ? item.name : (RESTAURANT.heroAlt || RESTAURANT.name);
   const offerLabel = item.dealLabel || (item.isOffer ? (item.badge || "Deal") : "");
   const badgeText = offerLabel || item.badge;
   const badge = item.soldOut || !badgeText || offerLabel ? "" /* deal label carries the offer; no duplicate badge */
     : `<span class="badge${item.badge === "Deal" ? " badge-deal" : ""}">${esc(badgeText)}</span>`;
   const tagHtml = (item.tags || []).map((t) =>
     `<span class="tag${/^(vegan|vegetarian)$/i.test(t) ? " tag-veg" : ""}">${esc(formatTag(t))}</span>`).join("");
-  return `<article class="menu-item${item.soldOut ? " sold-out" : ""}${isDeal ? " deal-card" : ""}${isDeal && !item.image ? " no-photo" : ""}" data-item="${esc(item.id)}" tabindex="0" aria-label="${esc(item.name)}, ${money(item.priceCents)}${item.soldOut ? ", sold out" : ""}. Activate for ${item.isOffer ? "deal details" : "options"}.">
+  return `<article class="menu-item${item.soldOut ? " sold-out" : ""}${isDeal ? " deal-card" : ""}${isDeal && !photo ? " no-photo" : ""}" data-item="${esc(item.id)}" tabindex="0" aria-label="${esc(item.name)}, ${money(item.priceCents)}${item.soldOut ? ", sold out" : ""}. Activate for ${item.isOffer ? "deal details" : "options"}.">
     <div class="item-body">
       <h3 class="item-name">${highlight(item.name)} ${badge}</h3>
       <p class="item-desc">${highlight(item.desc)}</p>
@@ -498,26 +512,19 @@ function itemCard(item, isDeal) {
     </div>
     <div class="item-side">
       ${offerLabel && !item.soldOut ? `<span class="deal-label">${esc(item.lunchWindow && lunchAvailable() ? lunchCountdownLabel() : offerLabel)}</span>` : ""}
-      ${item.image ? `<div class="item-photo"><img src="${esc(eager ? item.image : item.image.replace(/\.jpg$/, "-320.jpg"))}" srcset="${esc(item.image.replace(/\.jpg$/, "-320.jpg"))} 320w, ${esc(item.image)} 480w" sizes="${eager ? "(max-width:480px) 74vw, 264px" : "112px"}" alt="${esc(item.name)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="480" height="360"></div>` : ""}
+      ${photo ? `<div class="item-photo"><img src="${esc(eager || !item.image ? photo : photo.replace(/\.jpg$/, "-320.jpg"))}"${item.image ? ` srcset="${esc(item.image.replace(/\.jpg$/, "-320.jpg"))} 320w, ${esc(item.image)} 480w"` : ""} sizes="${eager ? "(max-width:480px) 74vw, 264px" : "112px"}" alt="${esc(photoAlt)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="480" height="360"></div>` : ""}
       <div class="add-wrap" data-add-wrap="${esc(item.id)}">${addControl(item)}</div>
     </div>
   </article>`;
 }
 const searchNorm = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 function renderMenu() {
-  /* The time-promise + diet/large-text row lives OUTSIDE #menuSections
-     between renders: rescue it before any innerHTML wipe, or the first
-     filter/search destroys the only way back to Everything. */
-  const dietRow = $("dietFilterRow"), timeRow = $("timePromise"), nav = $("categoryNav");
-  /* Remember which section the row sat before, so filtering does not
-     make the row jump away from the customer's thumb. */
-  const anchorId = (() => {
-    let el = timeRow && timeRow.nextElementSibling;
-    while (el && !el.classList.contains("menu-section")) el = el.nextElementSibling;
-    return el ? el.id : "";
-  })();
-  if (nav && dietRow && $("menuSections").contains(dietRow)) nav.before(dietRow);
-  if (nav && timeRow && $("menuSections").contains(timeRow)) nav.before(timeRow);
+  /* The time-promise + diet/large-text row has ONE permanent home in
+     the page, above the category tabs and outside #menuSections.
+     It is never moved between sections: relocating it on filter
+     made the buttons jump around the screen and could bury the row
+     under Recommended/Mains (Noor, Dec 18). Filtering only changes
+     the sections below it, so the controls stay exactly in place. */
   if (!contentLoaded) {
     $("menuSections").innerHTML = `<div class="empty-state empty-panel"><p><strong>Menu unavailable right now.</strong></p><p class="muted">We could not load this restaurant from the ordering system. Check your connection and try again.</p></div>`;
     $("menuSections").removeAttribute("aria-busy");
@@ -564,15 +571,14 @@ function renderMenu() {
     if (anchor) anchor.insertAdjacentHTML("afterend",
       `<section class="story-card"><h2>${esc(RESTAURANT.story.title || "")}</h2><p>${esc(RESTAURANT.story.body || "")}</p></section>`);
   }
-  /* Time strip + diet filter sit after the first section (Deals):
-     first screen keeps a price and Add in view (density rule), filter
-     still precedes the main dishes. With no sections rendered (empty
-     search) the row stays at its home above the category nav, so the
-     customer can always unfilter. */
-  const rendered = document.querySelectorAll("#menuSections .menu-section");
-  const rec = (anchorId && document.getElementById(anchorId)) ||
-    (state.diet !== "all" || q ? rendered[0] : rendered[1]) || null;
-  if (rec && dietRow && timeRow) { rec.before(dietRow); rec.before(timeRow); }
+  /* Category tab must name a section that is actually on screen:
+     filtering Deals away must not leave "Deals" highlighted above
+     Recommended. */
+  const renderedSections = document.querySelectorAll("#menuSections .menu-section");
+  const activeLink = document.querySelector(".category-link.is-active");
+  if (renderedSections.length && (!activeLink ||
+      !document.getElementById("section-" + activeLink.dataset.section)))
+    setActiveSection(renderedSections[0].id.replace("section-", ""));
   $("searchEmpty").hidden = visible > 0;
   $("searchClear").hidden = !q;
   const status = $("searchStatus");
@@ -1347,12 +1353,14 @@ document.addEventListener("click", (e) => {
   const diet = e.target.closest("[data-diet]");
   if (diet) { state.diet = diet.dataset.diet;
     document.querySelectorAll("[data-diet]").forEach((b) => { b.classList.toggle("is-active", b === diet); b.setAttribute("aria-pressed", String(b === diet)); });
+    /* Keep the page exactly where the customer's thumb is: the
+       filter row is above the sections, so filtering must not
+       scroll the page or move the buttons at all. */
+    const y = window.scrollY;
     renderMenu();
-    /* Filtering can collapse sections above the row and leave it
-       scrolled out of view — bring it back under the sticky bars. */
-    const row = $("dietFilterRow"), r = row && row.getBoundingClientRect();
-    if (r && (r.top < 120 || r.bottom > innerHeight))
-      row.scrollIntoView({ block: "start", behavior: "instant" });
+    if (window.scrollY !== y) window.scrollTo(0, y);
+    const firstSection = document.querySelector("#menuSections .menu-section");
+    if (firstSection) setActiveSection(firstSection.id.replace("section-", ""));
     return; }
   if (e.target.closest("#largeTextToggle")) {
     const on = document.documentElement.classList.toggle("large-text");
