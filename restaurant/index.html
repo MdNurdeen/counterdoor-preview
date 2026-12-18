@@ -1,0 +1,1280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Punjabi Kitchen — Restaurant app (sample preview)</title>
+<style>
+/* All tokens from design-bible.md (preview v3). No invented colours. */
+:root{
+  --paper:#fafaf9;--surface:#fff;--ink:#1c1917;--ink-2:#57534e;--ink-3:#78716c;
+  --line:#e7e5e4;--line-strong:#d6d3d1;--green:#166534;--green-deep:#14532d;--green-tint:#f0fdf4;
+  --charcoal:#1c1917;--amber-bg:#fdf6e9;--amber-ink:#7c4a00;--amber-line:#f3e2bd;
+  --red:#b42318;--red-bg:#fef2f2;--ok-ink:#14532d;--ok-bg:#f0fdf4;
+  --info-bg:#f5f5f4;--info-ink:#44403c;--chip-bg:#f0efed;--skeleton:#eceae7;
+  --gutter:16px;--r-btn:14px;--r-chip:10px;--r-input:12px;--r-card:16px;--r-sheet:20px;
+  --shadow-card:0 1px 2px rgba(28,25,23,.05),0 4px 16px -8px rgba(28,25,23,.10);
+  --shadow-sheet:0 -12px 40px rgba(28,25,23,.22);
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--font);font-size:15.5px;line-height:1.45;overflow-x:clip;-webkit-font-smoothing:antialiased}
+body.large-text{font-size:17.5px}
+button{font:inherit;touch-action:manipulation;cursor:pointer;white-space:nowrap}
+button:disabled{cursor:default;color:var(--ink-3)}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px;border-radius:6px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.015em}p{margin:0}
+.ribbon{background:var(--charcoal);color:#fff;text-align:center;font-size:12.5px;font-weight:600;letter-spacing:.04em;padding:7px 12px}
+.ribbon span{opacity:.72;font-weight:500;letter-spacing:0}
+@media(max-width:380px){:root{--gutter:14px}.ribbon{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.wrap{max-width:1060px;margin:0 auto;padding:0 var(--gutter)}
+.muted{color:var(--ink-2)}.small{font-size:13px}.num{font-variant-numeric:tabular-nums}
+
+/* top bar */
+.topbar{position:sticky;top:0;z-index:60;background:rgba(250,250,249,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topbar-in{min-height:56px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.brand-mark{width:34px;height:34px;flex:none;border-radius:10px;background:var(--green);color:#fff;display:grid;place-items:center}
+.brand-name{font-size:17px;font-weight:700;letter-spacing:-.015em}
+.sample-tag{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);background:var(--chip-bg);border-radius:6px;padding:2.5px 6px}
+.mode-badge{display:inline-flex;align-items:center;font-size:12.5px;font-weight:700;border-radius:8px;padding:5px 10px}
+.mode-badge.staff{background:var(--chip-bg);color:var(--ink-2)}
+.mode-badge.manager{background:var(--amber-bg);color:var(--amber-ink)}
+.mode-badge.owner{background:var(--charcoal);color:#fff}
+.top-actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.open-badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:650;color:var(--ok-ink);background:var(--ok-bg);border-radius:8px;padding:4px 9px}
+.open-badge .dot7{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.open-badge.paused{color:var(--amber-ink);background:var(--amber-bg)}.open-badge.paused .dot7{background:#9a5b00}
+
+/* banners */
+.banner{display:none;width:100%;border:0;text-align:left;padding:12px 16px;font-size:14.5px;font-weight:600;align-items:center;gap:10px}
+.banner.is-on{display:flex}
+.banner small{display:block;font-size:13px;font-weight:550;opacity:.85}
+.banner-alert{background:var(--green);color:#fff}
+.banner-offline{background:var(--charcoal);color:#fff}
+.banner-printer{background:var(--amber-bg);color:var(--amber-ink);border-bottom:1px solid var(--amber-line)}
+.banner .go{margin-left:auto;font-weight:700;flex:none}
+
+main{padding:18px 0 120px}
+.screen{display:none}.screen.is-on{display:block}
+.screen h1{font-size:clamp(24px,5.5vw,30px);font-weight:750;letter-spacing:-.025em}
+.screen .sub{color:var(--ink-2);font-size:14px;margin-top:4px}
+.head-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 22px;border-radius:var(--r-btn);border:1px solid transparent;font-size:15.5px;font-weight:650;transition:transform .08s ease,background .15s ease;text-decoration:none}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--green);color:#fff}.btn-primary:hover{background:var(--green-deep)}
+.btn-dark{background:var(--charcoal);color:#fff}
+.btn-secondary{background:var(--surface);border-color:var(--line-strong);color:var(--ink)}
+.btn-danger{background:var(--surface);border-color:var(--red);color:var(--red)}
+.btn-small{min-height:44px;padding:0 16px;font-size:14px;font-weight:600}
+.btn-block{width:100%}
+.text-button{border:0;background:transparent;color:var(--green);font-size:14.5px;font-weight:600;padding:10px 6px;min-height:44px;border-radius:8px}
+.chip-btn{min-height:44px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--r-chip);background:var(--surface);color:var(--ink);font-size:14px;font-weight:600}
+.chip-btn.is-active{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+
+/* segmented tabs */
+.tabs{display:flex;background:var(--chip-bg);border-radius:14px;padding:3px;gap:2px}
+.tab{flex:1;min-width:0;border:0;background:transparent;color:var(--ink-2);font-size:14px;font-weight:600;padding:8px 6px;border-radius:11px;min-height:48px}
+.tab.is-active{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(28,25,23,.16)}
+.tab .count{font-size:12.5px;opacity:.75;font-variant-numeric:tabular-nums}
+
+/* cards + notes */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card);padding:16px}
+.card + .card{margin-top:12px}
+.note{border-radius:var(--r-input);padding:10px 13px;font-size:13.5px;font-weight:550;margin-top:12px}
+.note-amber{color:var(--amber-ink);background:var(--amber-bg);border:1px solid var(--amber-line)}
+.note-ok{color:var(--ok-ink);background:var(--ok-bg)}
+.note-error{color:var(--red);background:var(--red-bg)}
+.note-info{color:var(--info-ink);background:var(--info-bg)}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;border-radius:6px;padding:2.5px 7px;background:var(--chip-bg);color:var(--ink-2)}
+.badge.green{background:var(--ok-bg);color:var(--ok-ink)}
+.badge.amber{background:var(--amber-bg);color:var(--amber-ink)}
+.badge.red{background:var(--red-bg);color:var(--red)}
+.badge.dark{background:var(--charcoal);color:#fff}
+.empty{text-align:center;padding:32px 20px;margin-top:16px;background:var(--surface);border:1px dashed var(--line-strong);border-radius:var(--r-card);color:var(--ink-2)}
+
+/* orders */
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.controls .spacer{flex:1}
+.order-card{cursor:pointer}
+.order-card.is-done{opacity:.62}
+.order-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.order-num{font-size:17px;font-weight:750;letter-spacing:-.015em}
+.order-meta{color:var(--ink-2);font-size:14px;margin-top:3px}
+.order-items{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:3px;font-size:15px}
+.order-items .opt{color:var(--ink-2);font-size:13.5px}
+.allergy{color:var(--red);font-weight:700}
+.order-foot{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.order-foot .btn{flex:1;min-width:150px}
+.wait{font-weight:700;font-variant-numeric:tabular-nums}
+.wait.late{color:#9a5b00}
+.msg-badge{background:var(--red);color:#fff;border-radius:7px;min-width:22px;height:22px;padding:0 6px;display:inline-grid;place-items:center;font-size:12.5px;font-weight:700}
+.grid2{display:grid;gap:12px}
+@media(min-width:820px){.grid2{grid-template-columns:1fr 1fr}.grid2 .card + .card{margin-top:0}}
+
+/* forms */
+.field{display:block;margin-top:14px}
+.field label{display:block;font-size:13px;font-weight:650;color:var(--ink-2);margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;min-height:54px;padding:0 15px;border:1px solid var(--line-strong);border-radius:var(--r-input);background:var(--surface);color:var(--ink);font:inherit;font-size:16px;outline:none}
+.field textarea{padding:12px 15px;min-height:76px;resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px var(--green-tint)}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:480px){.field-row{grid-template-columns:1fr}}
+.search-box{display:flex;align-items:center;gap:9px;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-input);padding:0 15px;min-height:50px;box-shadow:var(--shadow-card)}
+.search-box:focus-within{border-color:var(--green);box-shadow:0 0 0 3px var(--green-tint)}
+.search-box input{flex:1;min-width:0;border:0;background:transparent;outline:none;font:inherit;font-size:16px;height:48px;color:var(--ink)}
+.switch-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--line)}
+.switch-row:last-child{border-bottom:0}
+.switch-row .grow{flex:1;min-width:0}
+.switch{position:relative;width:56px;height:34px;flex:none;border:0;border-radius:10px;background:var(--skeleton);transition:background .15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:8px;background:#fff;box-shadow:0 1px 4px rgba(28,25,23,.25);transition:left .15s}
+.switch[aria-checked="true"]{background:var(--green)}
+.switch[aria-checked="true"]::after{left:25px}
+.stepper{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line-strong);border-radius:var(--r-chip);background:var(--surface)}
+.stepper button{width:46px;height:48px;border:0;background:transparent;font-size:19px;font-weight:600;color:var(--green);border-radius:9px}
+.stepper span{min-width:52px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* menu */
+.menu-group{font-size:22px;font-weight:750;letter-spacing:-.02em;margin:26px 0 12px}
+.menu-row{display:flex;gap:14px;align-items:center}
+.thumb{width:64px;height:64px;flex:none;border-radius:12px;background:var(--green-tint);color:var(--green-deep);display:grid;place-items:center;font-weight:750;font-size:17px}
+.thumb.deal{background:var(--amber-bg);color:var(--amber-ink)}
+.menu-row .grow{flex:1;min-width:0}
+.item-name{font-size:16px;font-weight:650;line-height:1.3}
+.item-desc{font-size:14px;color:var(--ink-2);margin-top:2px}
+.item-price{font-size:15.5px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
+.stock-label{font-size:12.5px;font-weight:700;text-align:center;margin-top:4px}
+.stock-label.on{color:var(--ok-ink)}.stock-label.off{color:var(--red)}
+
+/* money */
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:768px){.stat-grid{grid-template-columns:repeat(4,1fr)}}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card);padding:16px}
+.stat .v{font-size:24px;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat .l{color:var(--ink-2);font-size:13px;font-weight:600;margin-top:2px}
+.bars{display:flex;align-items:flex-end;gap:8px;height:140px;margin-top:16px}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.bar{width:100%;max-width:44px;background:var(--green);border-radius:8px 8px 0 0;min-height:6px}
+.bar.today{background:var(--charcoal)}
+.bar-col span{font-size:12px;color:var(--ink-2);font-weight:600}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.kv:last-child{border-bottom:0}.kv b{font-variant-numeric:tabular-nums}
+.kv.total{font-size:16.5px;font-weight:700;border-top:1px solid var(--line-strong)}
+.funnel{display:grid;gap:8px;margin-top:12px}
+.funnel-row{display:grid;grid-template-columns:130px 1fr 44px;gap:10px;align-items:center;font-size:13.5px}
+.funnel-track{height:12px;background:var(--skeleton);border-radius:6px;overflow:hidden}
+.funnel-fill{height:100%;background:var(--green);border-radius:6px}
+
+/* bottom nav */
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:70;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.bottom-nav-in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+.nav-btn{border:0;background:transparent;color:var(--ink-2);min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:650;position:relative}
+.nav-btn.is-active{color:var(--green-deep)}
+.nav-btn .msg-badge{position:absolute;top:6px;right:calc(50% - 24px)}
+footer{padding:0 var(--gutter) 110px;text-align:center;color:var(--ink-3);font-size:12.5px}
+footer .version{font-weight:600;margin-top:2px}
+
+/* lock screen (same as lock-screen/index.html) */
+.lock-wrap{max-width:460px;margin:0 auto;padding:24px var(--gutter) 16px}
+@media(min-width:768px){.lock-wrap{padding-top:40px}}
+.brand{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.brand .brand-mark{width:56px;height:56px;border-radius:14px}
+.brand h1{margin:4px 0 0;font-size:clamp(28px,6vw,36px);line-height:1.12;font-weight:750;letter-spacing:-.025em}
+.mode-line{margin:14px 0 0;text-align:center;color:var(--ink-2);font-size:14px;min-height:20px}
+.mode-line strong{color:var(--ink)}
+.dots{display:flex;justify-content:center;gap:14px;margin:20px 0 4px}
+.dots.shake{animation:shake .4s ease}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.pin-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--line-strong)}
+.pin-dot.is-filled{background:var(--green);border-color:var(--green)}
+.pin-dot.is-error{background:var(--red);border-color:var(--red)}
+.pin-message{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;margin:8px 0 4px}
+.pin-message .note{width:100%;margin-top:0}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.key{min-height:68px;border:1px solid var(--line);border-radius:var(--r-btn);background:var(--surface);color:var(--ink);font-size:24px;font-weight:600;display:grid;place-items:center;box-shadow:var(--shadow-card);transition:transform .08s ease,background .15s ease}
+.key:active{transform:scale(.97);background:var(--green-tint)}
+.key-blank{border:0;background:transparent;box-shadow:none;pointer-events:none}
+.preview-tools{margin-top:16px;background:var(--info-bg);border-radius:var(--r-input);padding:12px 14px;color:var(--info-ink);font-size:13.5px}
+.preview-tools .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+/* takeover + sheet */
+.takeover{position:fixed;inset:0;z-index:100;background:var(--paper);overflow-y:auto;display:none}
+.takeover.is-on{display:block}
+.takeover-head{background:var(--green);color:#fff;padding:18px var(--gutter)}
+.takeover-head h1{font-size:26px;font-weight:750;letter-spacing:-.02em;color:#fff}
+.sheet-backdrop{position:fixed;inset:0;z-index:110;background:rgba(28,25,23,.48);display:none}
+.sheet-backdrop.is-on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:115;background:var(--paper);border-radius:var(--r-sheet) var(--r-sheet) 0 0;box-shadow:var(--shadow-sheet);max-height:92dvh;overflow-y:auto;display:none}
+.sheet.is-on{display:block}
+@media(min-width:768px){.sheet{left:auto;right:24px;bottom:24px;width:520px;border-radius:var(--r-sheet)}}
+.sheet-in{padding:20px}
+.sheet h2{font-size:19px}
+.sheet .actions{display:grid;gap:10px;margin-top:18px}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:130;background:var(--charcoal);color:#fff;border-radius:14px;padding:13px 16px;display:none;align-items:center;gap:14px;font-size:14px;font-weight:550;box-shadow:0 14px 34px rgba(28,25,23,.32)}
+.toast.is-on{display:flex}
+.toast span{flex:1;min-width:0}
+.toast button{border:0;background:transparent;color:#86efac;font-weight:700;font-size:14px;padding:8px 4px;min-height:44px;border-radius:8px}
+@media(min-width:768px){.toast{left:auto;right:24px;width:400px}}
+.msg-thread{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.msg-thread li{background:var(--info-bg);border-radius:12px;padding:10px 13px;font-size:14.5px}
+.msg-thread li.mine{background:var(--green-tint)}
+.timeline{list-style:none;margin:0;padding:0}
+.timeline li{position:relative;padding:0 0 16px 30px;color:var(--ink-2);font-size:14.5px}
+.timeline li::before{content:"";position:absolute;left:5px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--green)}
+.timeline li:last-child{padding-bottom:2px}
+.progress{height:8px;background:var(--skeleton);border-radius:4px;overflow:hidden;margin:14px 0}
+.progress-fill{height:100%;background:var(--green);border-radius:4px;transition:width .25s}
+.swatch-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.swatch{width:52px;height:52px;border-radius:12px;border:2px solid var(--line);cursor:pointer}
+.swatch.is-active{border-color:var(--ink);box-shadow:0 0 0 3px var(--green-tint)}
+.mini-preview{border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden;background:var(--surface)}
+.mini-head{padding:14px 16px;color:#fff;font-weight:750;font-size:18px}
+.mini-body{padding:14px 16px;display:grid;gap:10px}
+.mini-block{border:1px dashed var(--line-strong);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--ink-2);display:flex;justify-content:space-between;gap:8px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
+</style>
+</head>
+<body>
+<div class="ribbon">PREVIEW — restaurant app <span>· sample data only, no backend, nothing real is sent or charged</span></div>
+<button class="banner banner-alert" id="alertBanner" type="button"></button>
+<div class="banner banner-offline" id="offlineBanner" role="alert"></div>
+<button class="banner banner-printer" id="printerBanner" type="button"></button>
+
+<!-- LOCK -->
+<section id="lockScreen">
+  <div class="lock-wrap">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></div>
+      <h1>Punjabi Kitchen</h1>
+      <span class="sample-tag">Sample restaurant</span>
+      <p class="muted small" id="lockStatus"></p>
+    </div>
+    <div class="card" style="margin-top:24px;padding:20px">
+      <div class="tabs" role="tablist" aria-label="Login type" id="lockTabs"></div>
+      <p class="mode-line" id="modeLine"></p>
+      <div class="dots" id="dots"></div>
+      <div class="pin-message" id="pinMessage" aria-live="polite"></div>
+      <div class="pad" id="pad"></div>
+      <div style="text-align:center;margin-top:16px">
+        <button class="text-button" id="forgotBtn" type="button">Forgot code?</button>
+        <p class="muted small" id="forgotHint" style="min-height:20px"></p>
+      </div>
+    </div>
+    <div class="preview-tools">
+      <strong>Preview only.</strong> Demo PINs — Staff <strong>123456</strong> · Manager <strong>234567</strong> · Owner <strong>345678</strong>.
+      <div class="row">
+        <button class="chip-btn" id="simAlertLock" type="button">Simulate new-order alert</button>
+        <button class="chip-btn" id="openSetupLock" type="button">Preview setup wizard</button>
+        <button class="chip-btn" id="resetSampleLock" type="button">Reset to sample data</button>
+      </div>
+    </div>
+    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app — design preview</div><div class="version">v0.3.0</div></footer>
+  </div>
+</section>
+
+<!-- APP -->
+<div id="app" hidden>
+  <header class="topbar"><div class="wrap topbar-in">
+    <div class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></div>
+    <span class="brand-name">Punjabi Kitchen</span><span class="sample-tag">Sample</span>
+    <span class="open-badge" id="openBadge"></span>
+    <div class="top-actions">
+      <span class="mode-badge staff" id="modeBadge">Staff mode</span>
+      <button class="chip-btn" id="lockNowBtn" type="button">Lock now</button>
+    </div>
+  </div></header>
+  <main class="wrap" id="main"></main>
+  <footer><div>CounterDoor restaurant app — sample preview, no backend</div><div class="version">v0.3.0</div></footer>
+  <nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in" id="bottomNav"></div></nav>
+</div>
+
+<div class="takeover" id="takeover" role="dialog" aria-modal="true"></div>
+<div class="sheet-backdrop" id="sheetBackdrop"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sheet-in" id="sheetIn"></div></div>
+<div class="toast" id="toast" role="status"><span id="toastText"></span><button id="toastAction" type="button" hidden>Undo</button><button id="toastClose" type="button">Dismiss</button></div>
+
+<script>
+"use strict";
+/* ============ sample state (labelled sample; real data comes from setup/database) ============ */
+const $=id=>document.getElementById(id);
+const money=n=>"$"+n.toFixed(2);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DEMO_PINS={staff:"123456",manager:"234567",owner:"345678"};
+const ROLE_LABEL={staff:"Staff",manager:"Manager",owner:"Owner"};
+let seq=240;
+const S={
+  role:null, lockRole:"staff", entry:"", tries:{staff:0,manager:0,owner:0},
+  cooldownUntil:{manager:0,owner:0}, cooldownTimer:null, lockBusy:false,
+  screen:"orders", orderTab:"live", historyFilter:"all", historySearch:"",
+  prep:25, pausedUntil:0, autoSend:true, deliveryConnected:true, online:true, printer:true,
+  volume:80, largeText:false, pickupTip:false, feeBase:5, feeBaseKm:3, feePerKm:1, minimum:15, taxRate:15,
+  todayClose:"10:00 PM", managers:[{name:"Harpreet (manager)",pin:"set by owner"}],
+  setupStep:0, setupDone:{}, moneyRange:"today", menuSearch:"",
+  pageBlocks:["Header / hero","Delivery–pickup choice","Deals","Curries","Breads","Vegetarian","Drinks"],
+  pageColour:"#166534", pageLayout:"Signature", pageToggles:{strip:true,pairs:true,chips:true,chef:false,countdown:false},
+  orders:[
+    {id:"QFC238",status:"preparing",type:"delivery",customer:"Simran K.",phone:"902-555-0142",address:"12 Quinpool Rd, Unit 4",notes:"Buzzer 204. Leave at door.",items:[{name:"Butter Chicken",qty:1,price:18.99,opt:"Medium spice"},{name:"Garlic Naan",qty:2,price:4.49}],food:28.0,fee:6,tip:4.20,placed:"6:41 PM",readyIn:9,driver:"No driver yet — assigning around ready time",forwarded:true,messages:[{from:"customer",text:"Please make it medium, not hot."}],allergy:""},
+    {id:"QFC237",status:"preparing",type:"pickup",customer:"Daniel M.",phone:"902-555-0117",items:[{name:"Chicken Biryani",qty:1,price:17.99,opt:"Raita on side"},{name:"Mango Lassi",qty:1,price:5.99}],food:23.98,fee:0,tip:0,placed:"6:44 PM",readyIn:14,driver:"",forwarded:false,messages:[],allergy:"Peanut allergy — no garnish"},
+    {id:"QFC236",status:"ready",type:"pickup",customer:"Aisha R.",phone:"902-555-0190",items:[{name:"Palak Paneer",qty:1,price:16.99},{name:"Plain Naan",qty:2,price:3.99}],food:24.97,fee:0,tip:0,placed:"6:22 PM",readyWait:6,driver:"",forwarded:false,messages:[],allergy:""},
+    {id:"QFC235",status:"ready",type:"delivery",customer:"Marc T.",phone:"902-555-0123",address:"88 Spring Garden Rd",notes:"",items:[{name:"Family Feast (serves 4)",qty:1,price:64.99,opt:"2 butter chicken, 1 dal, 4 naan"}],food:64.99,fee:5,tip:9.75,placed:"6:18 PM",readyWait:12,driver:"Assigned — Gurpreet S., arriving in 4 min",forwarded:true,messages:[],allergy:""},
+    {id:"QFC234",status:"delivery",type:"delivery",customer:"Emily W.",phone:"902-555-0161",address:"301 Larry Uteck Blvd",notes:"Ring twice",items:[{name:"Chicken Tikka Masala",qty:2,price:18.49},{name:"Basmati Rice",qty:2,price:4.99}],food:46.96,fee:7,tip:7.04,placed:"6:05 PM",driver:"Gurpreet S. — picked up, on the way, ETA 8 min",forwarded:true,messages:[{from:"driver",text:"On my way, about 8 minutes."}],allergy:""},
+    {id:"QFC233",status:"scheduled",type:"delivery",customer:"Noah P.",phone:"902-555-0108",address:"45 Alderney Dr, Dartmouth",notes:"",items:[{name:"Lamb Curry",qty:1,price:19.99},{name:"Garlic Naan",qty:2,price:4.49}],food:28.97,fee:8,tip:4.35,placed:"5:50 PM",scheduledFor:"Tomorrow 12:30 PM",driver:"",forwarded:false,messages:[],allergy:""},
+    {id:"QFC232",status:"delivered",type:"delivery",customer:"Priya S.",phone:"902-555-0175",address:"9 Fenwick St",notes:"",items:[{name:"Butter Chicken",qty:1,price:18.99},{name:"Basmati Rice",qty:1,price:4.99}],food:23.98,fee:5,tip:3.60,placed:"5:31 PM",driver:"Gurpreet S. — delivered 6:02 PM, proof photo saved",forwarded:true,messages:[],allergy:"",rating:5},
+    {id:"QFC231",status:"delivered",type:"pickup",customer:"Jordan L.",phone:"902-555-0139",items:[{name:"Veg Biryani",qty:1,price:15.99}],food:15.99,fee:0,tip:0,placed:"5:12 PM",driver:"",forwarded:false,messages:[{from:"customer",text:"Food was great, thank you!"}],allergy:"",rating:5,refund:{amount:3.99,by:"Harpreet (manager)",reason:"Missing naan — item refunded"}},
+    {id:"QFC230",status:"delivered",type:"delivery",customer:"Chris D.",phone:"902-555-0154",address:"1200 Barrington St",notes:"",items:[{name:"Chicken Biryani",qty:2,price:17.99}],food:35.98,fee:5,tip:2.00,placed:"Yesterday 7:40 PM",driver:"Delivered Yesterday 8:15 PM, proof photo saved",forwarded:true,messages:[{from:"customer",text:"Arrived cold."}],allergy:"",rating:2,complaint:"Arrived cold",dispute:{amount:35.98,deadline:"Dec 24",status:"Evidence ready to submit"}},
+  ],
+  menu:[
+    {group:"Deals",name:"Family Feast (serves 4)",desc:"2 curries, dal, 4 naan, rice · $16.25/person",price:64.99,stock:true,deal:true,initials:"FF"},
+    {group:"Deals",name:"Buy 1 Get 1 Biryani",desc:"Weekdays till 4 PM",price:17.99,stock:true,deal:true,initials:"B1"},
+    {group:"Curries",name:"Butter Chicken",desc:"Tomato-butter, mild to hot",price:18.99,stock:true,initials:"BC",tags:"Halal option"},
+    {group:"Curries",name:"Chicken Tikka Masala",desc:"Charred tikka, spiced tomato",price:18.49,stock:true,initials:"TM"},
+    {group:"Curries",name:"Lamb Curry",desc:"Slow-cooked, house garam masala",price:19.99,stock:false,initials:"LC",overnight:true},
+    {group:"Curries",name:"Palak Paneer",desc:"Spinach, paneer, ginger",price:16.99,stock:true,initials:"PP",tags:"Vegetarian"},
+    {group:"Breads",name:"Garlic Naan",desc:"Tandoor, garlic butter",price:4.49,stock:true,initials:"GN"},
+    {group:"Breads",name:"Plain Naan",desc:"Tandoor flatbread",price:3.99,stock:true,initials:"PN"},
+    {group:"Vegetarian",name:"Veg Biryani",desc:"Seasonal vegetables, raita",price:15.99,stock:false,initials:"VB",tags:"Vegetarian",overnight:true},
+    {group:"Vegetarian",name:"Dal Tadka",desc:"Yellow dal, ghee tadka",price:14.99,stock:true,initials:"DT",tags:"Vegetarian"},
+    {group:"Drinks",name:"Mango Lassi",desc:"Yogurt, mango",price:5.99,stock:true,initials:"ML"},
+    {group:"Drinks",name:"Pop (355 ml)",desc:"Coke, Sprite, Canada Dry",price:2.49,stock:true,initials:"PO"},
+  ],
+};
+const STATUS_LABEL={new:"New order",preparing:"Being Prepared",ready:"Ready",delivery:"Being Delivered",scheduled:"Upcoming",delivered:"Delivered",rejected:"Rejected",cancelled:"Cancelled",noshow:"No-show",test:"TEST order"};
+function orderTotals(o){const tax=(o.food+o.fee)*S.taxRate/100;return{tax,total:o.food+tax+o.fee+o.tip,cardFee:(o.food+tax+o.fee+o.tip)*0.029+0.30};}
+function toast(text,actionLabel,actionFn){
+  $("toastText").textContent=text;const b=$("toastAction");
+  if(actionLabel){b.hidden=false;b.textContent=actionLabel;b.onclick=()=>{hideToast();actionFn&&actionFn();};}
+  else b.hidden=true;
+  $("toast").classList.add("is-on");clearTimeout(toast._t);toast._t=setTimeout(hideToast,6000);
+}
+function hideToast(){$("toast").classList.remove("is-on");}
+$("toastClose").addEventListener("click",hideToast);
+function seam(what){toast(what+" — preview seam: connects when the backend/Stripe/SMS accounts are wired. Nothing was sent or charged.");}
+function openSheet(html){$("sheetIn").innerHTML=html;$("sheet").classList.add("is-on");$("sheetBackdrop").classList.add("is-on");}
+function closeSheet(){$("sheet").classList.remove("is-on");$("sheetBackdrop").classList.remove("is-on");}
+$("sheetBackdrop").addEventListener("click",closeSheet);
+function confirmSheet(title,body,confirmLabel,fn,danger){
+  openSheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-top:8px">${esc(body)}</p>
+  <div class="actions"><button class="btn ${danger?"btn-danger":"btn-primary"}" id="cfYes" type="button">${esc(confirmLabel)}</button>
+  <button class="btn btn-secondary" id="cfNo" type="button">Go back</button></div>`);
+  $("cfYes").onclick=()=>{closeSheet();fn();};$("cfNo").onclick=closeSheet;
+}
+
+
+/* ============ engine: single shared store (Supabase-swap-ready) ============
+   Every screen reads/writes S through render(); mutations call Store.save().
+   Swap path: replace Store.load/save with Supabase queries + realtime
+   subscriptions per table (see database/README.md mapping). No screen
+   talks to storage directly. */
+const Store={
+  KEY:"counterdoor-restaurant-preview-v2",
+  PERSIST:["orders","menu","prep","pausedUntil","autoSend","deliveryConnected","volume","largeText","pickupTip","feeBase","feeBaseKm","feePerKm","minimum","taxRate","todayClose","managers","setupDone","pageBlocks","pageColour","pageLayout","pageToggles"],
+  load(){
+    try{const raw=localStorage.getItem(this.KEY);if(!raw)return false;
+      const data=JSON.parse(raw);this.PERSIST.forEach(k=>{if(k in data)S[k]=data[k];});
+      seq=Math.max(seq,...S.orders.map(o=>parseInt(String(o.id).replace(/\D/g,""))||0));
+      return true;}catch(e){return false;}
+  },
+  save(){
+    try{const data={};this.PERSIST.forEach(k=>data[k]=S[k]);localStorage.setItem(this.KEY,JSON.stringify(data));}catch(e){}
+  },
+  reset(){try{localStorage.removeItem(this.KEY);}catch(e){}location.reload();}
+};
+const Engine={
+  transition(order,status,note){order.status=status;order.events=order.events||[];order.events.push({status,note:note||"",at:new Date().toISOString(),by:S.role||"system"});Store.save();},
+  setStock(item,on){item.stock=on;Store.save();},
+  refund(order,amount,reason){order.refund={amount,by:S.role==="owner"?"Owner":"Harpreet (manager)",reason};Store.save();},
+};
+Store.load();
+
+/* ============ banners / failure states ============ */
+function renderBanners(){
+  const alert=$("alertBanner"),off=$("offlineBanner"),pr=$("printerBanner");
+  const pending=S.orders.find(o=>o.status==="new");
+  if(pending&&!S.role){alert.className="banner banner-alert is-on";alert.innerHTML=`<span>New order waiting<small>Unlock to view it — no details on a locked screen</small></span><span class="go">Unlock</span>`;}
+  else alert.className="banner banner-alert";
+  if(!S.online){off.className="banner banner-offline is-on";off.innerHTML=`<span>Internet down — new ordering is paused on the customer page.<small>Accepted orders stay visible. Mark Ready / Handed queue and sync on reconnect.</small></span>`;}
+  else off.className="banner banner-offline";
+  if(!S.printer&&S.role){pr.className="banner banner-printer is-on";pr.innerHTML=`<span>Printer not connected<small>Accepting orders is never blocked. Tap to reconnect, then reprint from the order.</small></span><span class="go">Reconnect</span>`;}
+  else pr.className="banner banner-printer";
+  const ls=$("lockStatus");if(ls)ls.innerHTML=`<span class="open-badge ${S.pausedUntil>Date.now()?"paused":""}"><span class="dot7"></span>${S.pausedUntil>Date.now()?"Paused":"Open · till "+S.todayClose}</span> &nbsp;${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"}`;
+  const ob=$("openBadge");if(ob){const paused=S.pausedUntil>Date.now();ob.className="open-badge"+(paused?" paused":"");ob.innerHTML=`<span class="dot7"></span>${paused?"Paused":"Open"} · prep ${S.prep} min`;}
+}
+$("alertBanner").addEventListener("click",()=>{document.querySelector("#lockScreen .card").scrollIntoView({behavior:"smooth",block:"center"});});
+$("printerBanner").addEventListener("click",()=>{S.printer=true;renderBanners();toast("Printer reconnected (preview). Reprint any ticket from its full order screen.");if(S.role)render();});
+
+/* ============ lock screen ============ */
+const ROLE_INFO={
+  staff:{mode:"<strong>Staff code</strong> — orders, stock, pause and printer",forgot:"Ask a manager or the owner to reset the staff code. Codes are reset, never shown."},
+  manager:{mode:"<strong>Manager PIN</strong> — staff screens plus refunds and daily summary",forgot:"Ask the owner to reset your manager PIN. Codes are reset, never shown."},
+  owner:{mode:"<strong>Owner PIN</strong> — everything: menu, prices, Money, bank and settings",forgot:"Owner recovery is a text code sent to the owner phone on file."},
+};
+function buildLock(){
+  $("lockTabs").innerHTML=["staff","manager","owner"].map(r=>`<button class="tab ${r===S.lockRole?"is-active":""}" role="tab" aria-selected="${r===S.lockRole}" data-role="${r}" type="button">${ROLE_LABEL[r]} login</button>`).join("");
+  document.querySelectorAll("#lockTabs .tab").forEach(t=>t.onclick=()=>selectLockRole(t.dataset.role));
+  $("pad").innerHTML=["1","2","3","4","5","6","7","8","9","","0","back"].map(k=>{
+    if(k==="")return `<span class="key key-blank"></span>`;
+    if(k==="back")return `<button class="key" data-key="back" type="button" aria-label="Delete last digit"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5H9L2 12l7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6"/><path d="m12 9 6 6"/></svg></button>`;
+    return `<button class="key" data-key="${k}" type="button" aria-label="Digit ${k}">${k}</button>`;
+  }).join("");
+  document.querySelectorAll("#pad .key[data-key]").forEach(b=>b.onclick=()=>pressKey(b.dataset.key));
+  selectLockRole(S.lockRole);
+}
+function renderDots(state){
+  $("dots").innerHTML=Array.from({length:6},(_,i)=>`<span class="pin-dot ${i<S.entry.length?(state==="error"?"is-error":"is-filled"):""}"></span>`).join("");
+}
+function pinMsg(kind,text){$("pinMessage").innerHTML=text?`<div class="note note-${kind}">${esc(text)}</div>`:"";}
+function cooldownLeft(){return Math.max(0,Math.ceil((S.cooldownUntil[S.lockRole]-Date.now())/1000));}
+function refreshCooldown(){
+  clearInterval(S.cooldownTimer);
+  const keys=document.querySelectorAll("#pad .key[data-key]");
+  if(S.lockRole!=="staff"&&cooldownLeft()>0){
+    keys.forEach(b=>b.disabled=true);
+    const tick=()=>{const left=cooldownLeft();
+      if(left<=0){clearInterval(S.cooldownTimer);keys.forEach(b=>b.disabled=false);pinMsg("","");S.tries[S.lockRole]=0;}
+      else pinMsg("amber",`Too many wrong tries. ${ROLE_LABEL[S.lockRole]} login is paused for ${left}s — Staff login still works.`);};
+    tick();S.cooldownTimer=setInterval(tick,500);
+  }else keys.forEach(b=>b.disabled=false);
+}
+function selectLockRole(r){
+  S.lockRole=r;S.entry="";S.lockBusy=false;
+  document.querySelectorAll("#lockTabs .tab").forEach(t=>{const on=t.dataset.role===r;t.classList.toggle("is-active",on);t.setAttribute("aria-selected",on);});
+  $("modeLine").innerHTML=ROLE_INFO[r].mode;$("forgotHint").textContent="";
+  renderDots();pinMsg("","");refreshCooldown();
+}
+function pressKey(k){
+  if(S.lockBusy||(S.lockRole!=="staff"&&cooldownLeft()>0))return;
+  if(k==="back"){S.entry=S.entry.slice(0,-1);renderDots();pinMsg("","");return;}
+  if(S.entry.length>=6)return;
+  S.entry+=k;renderDots();pinMsg("","");
+  if(S.entry.length===6){S.lockBusy=true;setTimeout(checkPin,180);}
+}
+function checkPin(){
+  const r=S.lockRole;
+  if(S.entry===DEMO_PINS[r]){unlock(r);return;}
+  S.tries[r]++;renderDots("error");
+  const d=$("dots");d.classList.remove("shake");void d.offsetWidth;d.classList.add("shake");
+  S.entry="";setTimeout(()=>renderDots(),450);
+  if(S.tries[r]>=5){
+    if(r==="staff"){S.tries.staff=0;pinMsg("amber","Wrong staff code 5 times — the owner has been alerted. Staff login stays open so a rush is never blocked; try again or ask a manager to reset the code.");}
+    else{S.cooldownUntil[r]=Date.now()+30000;refreshCooldown();}
+  }else{const left=5-S.tries[r];pinMsg("error",`Wrong ${r==="staff"?"code":"PIN"}. ${left} ${left===1?"try":"tries"} left before a pause.`);}
+  S.lockBusy=false;
+}
+function unlock(r){
+  S.role=r;S.entry="";S.tries[r]=0;S.lockBusy=false;
+  $("lockScreen").hidden=true;$("app").hidden=false;
+  const badge=$("modeBadge");badge.className="mode-badge "+r;badge.textContent=ROLE_LABEL[r]+" mode";
+  S.screen="orders";renderBanners();render();
+  const pending=S.orders.find(o=>o.status==="new");
+  if(pending)showNewOrder(pending);
+  else toast(`Signed in as ${ROLE_LABEL[r]} (sample preview).`);
+}
+function lockNow(){
+  S.role=null;closeSheet();$("takeover").classList.remove("is-on");
+  $("app").hidden=true;$("lockScreen").hidden=false;
+  selectLockRole("staff");renderBanners();
+}
+$("forgotBtn").addEventListener("click",()=>{$("forgotHint").textContent=ROLE_INFO[S.lockRole].forgot;});
+$("lockNowBtn").addEventListener("click",lockNow);
+document.addEventListener("keydown",e=>{
+  if(S.role)return;
+  if(/^[0-9]$/.test(e.key))pressKey(e.key);
+  else if(e.key==="Backspace")pressKey("back");
+});
+
+/* ============ navigation ============ */
+const NAV=[
+  ["orders","Orders",'<path d="M4 6h16M4 12h16M4 18h10"/>'],
+  ["menu","Menu",'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>'],
+  ["money","Money",'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/>'],
+  ["history","History",'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>'],
+  ["settings","Settings",'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'],
+];
+function renderNav(){
+  const unread=S.orders.reduce((n,o)=>n+(o.messages||[]).filter(m=>m.from!=="restaurant"&&!m.read).length,0);
+  $("bottomNav").innerHTML=NAV.map(([id,label,path])=>`
+    <button class="nav-btn ${S.screen===id?"is-active":""}" data-nav="${id}" type="button" aria-label="${label}">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>${label}
+      ${id==="orders"&&unread?`<span class="msg-badge">${unread}</span>`:""}
+    </button>`).join("");
+  document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{S.screen=b.dataset.nav;render();window.scrollTo(0,0);});
+}
+function render(){
+  Store.save();renderNav();renderBanners();
+  const m=$("main");
+  if(S.screen==="orders")m.innerHTML=viewOrders(),bindOrders();
+  else if(S.screen==="menu")m.innerHTML=viewMenu(),bindMenu();
+  else if(S.screen==="money")m.innerHTML=viewMoney(),bindMoney();
+  else if(S.screen==="history")m.innerHTML=viewHistory(),bindHistory();
+  else if(S.screen==="settings")m.innerHTML=viewSettings(),bindSettings();
+  else if(S.screen==="yourpage")m.innerHTML=viewYourPage(),bindYourPage();
+  else if(S.screen==="phone")m.innerHTML=viewPhone(),bindPhone();
+  else if(S.screen==="setup")m.innerHTML=viewSetup(),bindSetup();
+  else if(S.screen.startsWith("order:"))m.innerHTML=viewFullOrder(S.screen.slice(6)),bindFullOrder(S.screen.slice(6));
+}
+
+/* ============ 2 · Orders ============ */
+function tabOrders(tab){
+  if(tab==="live")return S.orders.filter(o=>["preparing","scheduled","test"].includes(o.status));
+  if(tab==="ready")return S.orders.filter(o=>o.status==="ready");
+  if(tab==="delivery")return S.orders.filter(o=>o.status==="delivery");
+  return S.orders.filter(o=>o.status!=="new");
+}
+function statusBadge(o){
+  if(o.status==="ready")return `<span class="badge green">${o.type==="pickup"?"Ready for Pickup":"Ready for Delivery"}</span>`;
+  if(o.status==="preparing")return `<span class="badge amber">Being Prepared</span>`;
+  if(o.status==="delivery")return `<span class="badge green">Being Delivered</span>`;
+  if(o.status==="scheduled")return `<span class="badge">Upcoming</span>`;
+  if(o.status==="test")return `<span class="badge dark">TEST</span>`;
+  if(o.status==="delivered")return `<span class="badge">Delivered</span>`;
+  return `<span class="badge red">${STATUS_LABEL[o.status]||o.status}</span>`;
+}
+function orderCard(o,full){
+  const unread=(o.messages||[]).filter(m=>m.from!=="restaurant"&&!m.read).length;
+  const t=orderTotals(o);
+  let action="";
+  if(o.status==="preparing")action=`<button class="btn btn-primary" data-act="ready" data-id="${o.id}" type="button">Mark Ready</button>`;
+  else if(o.status==="ready"&&o.type==="pickup")action=`<button class="btn btn-primary" data-act="handed" data-id="${o.id}" type="button">Handed to Customer</button><button class="btn btn-secondary" data-act="noshow" data-id="${o.id}" type="button">No-show</button>`;
+  else if(o.status==="ready"&&o.type==="delivery")action=`<button class="btn btn-secondary" data-act="pickedup" data-id="${o.id}" type="button">Driver picked up (“${o.id.slice(-3)}”)</button>`;
+  else if(o.status==="delivery")action=`<button class="btn btn-secondary" data-act="delivered" data-id="${o.id}" type="button">Mark Delivered (preview)</button>`;
+  else if(o.status==="scheduled")action=`<button class="btn btn-secondary" data-act="startcook" data-id="${o.id}" type="button">Start cooking now</button>`;
+  else if(o.status==="test")action=`<button class="btn btn-secondary" data-act="cleartest" data-id="${o.id}" type="button">Clear test order</button>`;
+  const wait=o.status==="preparing"?`<span class="wait">${o.readyIn} min left</span>`
+    :o.status==="ready"?`<span class="wait ${o.readyWait>=10?"late":""}">waiting ${o.readyWait} min${o.readyWait>=10?" — over 10":""}</span>`
+    :o.status==="scheduled"?`<span class="wait">${esc(o.scheduledFor)}</span>`:"";
+  return `<article class="card order-card ${o.status==="delivered"?"is-done":""}" data-open="${o.id}" tabindex="0" role="button" aria-label="Open order ${o.id}">
+    <div class="order-top"><span class="order-num">${o.id}</span>${statusBadge(o)}
+      <span class="badge">${o.type==="delivery"?"Delivery":"Pickup"}</span>
+      ${o.source==="phone"?'<span class="badge">Phone order</span>':""}
+      ${unread?`<span class="msg-badge" aria-label="${unread} unread messages">${unread}</span>`:""}
+      <span style="margin-left:auto">${wait}</span></div>
+    <p class="order-meta">${esc(o.customer)} · placed ${esc(o.placed)} · <span class="num">${money(t.total)}</span> paid online${o.type==="delivery"&&o.forwarded?" · forwarded to delivery company (auto)":""}</p>
+    ${full?`<ul class="order-items">${o.items.map(i=>`<li><strong>${i.qty} ×</strong> ${esc(i.name)}${i.opt?` <span class="opt">— ${esc(i.opt)}</span>`:""}</li>`).join("")}
+      ${o.allergy?`<li class="allergy">Allergy: ${esc(o.allergy)}</li>`:""}</ul>`:""}
+    ${action?`<div class="order-foot">${action}</div>`:""}
+  </article>`;
+}
+function viewOrders(){
+  const paused=S.pausedUntil>Date.now();
+  const tabs=[["live","Live"],["ready","Ready"],["delivery","In Delivery"],["all","All"]];
+  const list=tabOrders(S.orderTab);
+  return `<div class="head-row"><div><h1>Orders</h1><p class="sub">${paused?"Paused — customer page shows return time. Scheduled paid orders still alert.":"Live is the opening view, sorted by urgency."}</p></div>
+    <button class="btn btn-primary btn-small" id="phoneOrderBtn" type="button">New phone delivery order</button></div>
+  <div class="controls">
+    <span class="badge ${paused?"amber":"green"}">${paused?"Paused":"Open"} · till ${S.todayClose}</span>
+    <span class="muted small">Prep time</span>
+    <span class="stepper"><button id="prepMinus" type="button" aria-label="Lower prep time">−</button><span>${S.prep} min</span><button id="prepPlus" type="button" aria-label="Raise prep time">+</button></span>
+    <span class="spacer"></span>
+    ${paused?`<button class="chip-btn" id="resumeBtn" type="button">Resume orders</button>`
+      :[15,30,60].map(m=>`<button class="chip-btn" data-pause="${m}" type="button">Pause ${m} min</button>`).join("")}
+  </div>
+  <div class="tabs" role="tablist" aria-label="Order lists">${tabs.map(([id,label])=>`<button class="tab ${S.orderTab===id?"is-active":""}" data-tab="${id}" type="button">${label} <span class="count">${tabOrders(id).length}</span></button>`).join("")}</div>
+  <div style="margin-top:16px" class="${S.orderTab==="live"?"":"grid2"}">
+    ${list.length?list.map(o=>orderCard(o,S.orderTab==="live")).join(""):`<div class="empty"><strong>No ${S.orderTab==="live"?"live":S.orderTab} orders.</strong><br>New orders will appear here with a loud alert.</div>`}
+  </div>
+  <div class="preview-tools"><strong>Preview tools.</strong> Simulate what the connected system will do.
+    <div class="row">
+      <button class="chip-btn" id="simNewOrder" type="button">Simulate new order</button>
+      <button class="chip-btn" id="simOffline" type="button">${S.online?"Simulate internet down":"Reconnect internet"}</button>
+      <button class="chip-btn" id="simPrinter" type="button">${S.printer?"Simulate printer offline":"Reconnect printer"}</button>
+      <button class="chip-btn" id="resetSample" type="button">Reset to sample data</button>
+    </div></div>`;
+}
+function bindOrders(){
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.orderTab=b.dataset.tab;render();});
+  $("prepMinus").onclick=()=>{S.prep=Math.max(5,S.prep-5);render();toast(`Prep promise now ${S.prep} min — customer page updates immediately (preview).`);};
+  $("prepPlus").onclick=()=>{S.prep=Math.min(90,S.prep+5);render();toast(`Prep promise now ${S.prep} min — customer page updates immediately (preview).`);};
+  document.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{S.pausedUntil=Date.now()+ +b.dataset.pause*60000;render();toast(`Orders paused ${b.dataset.pause} min, then auto-resume. Customer page shows the return time.`);});
+  const rb=$("resumeBtn");if(rb)rb.onclick=()=>{S.pausedUntil=0;render();toast("Orders resumed.");};
+  $("phoneOrderBtn").onclick=()=>{S.screen="phone";render();window.scrollTo(0,0);};
+  $("simNewOrder").onclick=simulateNewOrder;
+  $("simOffline").onclick=()=>{S.online=!S.online;render();toast(S.online?"Back online — queued updates synced (preview).":"Internet down: ordering paused on customer page, accepted orders stay visible.");};
+  $("simPrinter").onclick=()=>{S.printer=!S.printer;render();toast(S.printer?"Printer reconnected (preview).":"Printer offline — accepting is never blocked; reprint from the order.");};
+  $("resetSample").onclick=()=>confirmSheet("Reset to sample data?","All preview changes on this device are cleared and the sample restaurant is restored.","Reset sample",()=>Store.reset(),true);
+  bindOrderCards();
+}
+function bindOrderCards(){
+  document.querySelectorAll("[data-open]").forEach(card=>{
+    card.addEventListener("click",e=>{if(e.target.closest("[data-act]"))return;S.screen="order:"+card.dataset.open;render();window.scrollTo(0,0);});
+    card.addEventListener("keydown",e=>{if(e.key==="Enter"){S.screen="order:"+card.dataset.open;render();}});
+  });
+  document.querySelectorAll("[data-act]").forEach(b=>b.onclick=e=>{e.stopPropagation();orderAction(b.dataset.act,b.dataset.id);});
+}
+function orderAction(act,id){
+  const o=S.orders.find(x=>x.id===id);if(!o)return;
+  if(act==="ready"){
+    const prev={status:o.status,readyIn:o.readyIn};Engine.transition(o,"ready","Mark Ready");o.readyWait=0;render();
+    toast(`${o.id} ready — customer, delivery company and driver notified (one shared status).`,"Undo",()=>{Object.assign(o,prev);render();toast("Mark Ready undone.");});
+  }
+  else if(act==="handed"){Engine.transition(o,"delivered","Handed to customer");o.driver="Handed to customer at counter";render();toast(`${o.id} handed over. Customer gets the one-star rating prompt.`);}
+  else if(act==="noshow")confirmSheet("Mark pickup no-show?","Food is held till closing and staff try text and phone first. No refund for food already made. This records the no-show evidence.", "Mark no-show",()=>{o.status="noshow";render();toast(`${o.id} marked no-show, evidence recorded.`);});
+  else if(act==="pickedup"){Engine.transition(o,"delivery","Driver picked up");o.driver="Driver picked up — on the way (status synced to customer + delivery company)";render();toast(`${o.id} picked up. Customer sees on-the-way tracking.`);}
+  else if(act==="delivered"){Engine.transition(o,"delivered","Delivered with proof");o.driver="Delivered, proof photo saved (preview)";render();toast(`${o.id} delivered with proof. Tracking link expires in 24 hours.`);}
+  else if(act==="startcook"){o.status="preparing";o.readyIn=S.prep;render();toast(`${o.id} moved to Being Prepared.`);}
+  else if(act==="cleartest"){S.orders=S.orders.filter(x=>x.id!==id);render();toast("Test order cleared. It never touched Money or History.");}
+}
+function simulateNewOrder(){
+  seq++;
+  const o={id:"QFC"+seq,status:"new",type:seq%2?"delivery":"pickup",customer:"Sample Customer",phone:"902-555-01"+(10+seq%80),
+    address:"22 Quinpool Rd",notes:"",items:[{name:"Butter Chicken",qty:1,price:18.99,opt:"Medium spice"},{name:"Garlic Naan",qty:2,price:4.49}],
+    food:27.97,fee:seq%2?6:0,tip:seq%2?4.2:0,placed:"just now",driver:"",forwarded:false,messages:[],allergy:"",source:"web"};
+  S.orders.unshift(o);showNewOrder(o);
+}
+
+/* ============ 3 · New-order alert + pre-accept ============ */
+let alertPrep=25;
+function showNewOrder(o){
+  alertPrep=S.prep;
+  const t=orderTotals(o);
+  $("takeover").innerHTML=`
+  <div class="takeover-head"><p style="font-weight:700;letter-spacing:.04em;font-size:12.5px">NEW ORDER — PAID ONLINE</p>
+    <h1>${o.id} · ${o.type==="delivery"?"Delivery":"Pickup"}</h1>
+    <p>${esc(o.customer)} · ${esc(o.phone)}${o.scheduledFor?" · scheduled "+esc(o.scheduledFor):""}</p></div>
+  <div class="wrap" style="padding-top:18px;padding-bottom:40px;max-width:640px">
+    <div class="card"><h2 style="font-size:17px">Items</h2>
+      <ul class="order-items">${o.items.map(i=>`<li><strong>${i.qty} ×</strong> ${esc(i.name)}${i.opt?` <span class="opt">— ${esc(i.opt)}</span>`:""} <span class="num" style="float:right">${money(i.price*i.qty)}</span></li>`).join("")}
+      ${o.allergy?`<li class="allergy">Allergy: ${esc(o.allergy)}</li>`:""}</ul>
+      ${o.type==="delivery"?`<p class="order-meta" style="margin-top:10px">${esc(o.address||"")}${o.notes?" · "+esc(o.notes):""}</p>`:""}
+      <div class="kv total" style="margin-top:10px"><span>Total paid</span><b>${money(t.total)}</b></div>
+      <p class="muted small">Food ${money(o.food)} · tax ${money(t.tax)}${o.fee?` · delivery fee ${money(o.fee)}`:""}${o.tip?` · tip ${money(o.tip)}`:""}</p>
+    </div>
+    ${!S.printer?`<div class="note note-amber">Printer not connected — Accept still works. Reprint later from the order screen.</div>`:""}
+    <div class="card"><h2 style="font-size:17px">Prep time promise</h2>
+      <div class="controls" style="margin-bottom:0"><span class="stepper"><button id="alMinus" type="button" aria-label="Lower prep time">−</button><span id="alPrep">${alertPrep} min</span><button id="alPlus" type="button" aria-label="Raise prep time">+</button></span>
+      <span class="muted small">Defaults to current prep time. Receipt prints on Accept, never before.</span></div></div>
+    <div style="display:grid;gap:10px;margin-top:16px">
+      <button class="btn btn-primary" id="acceptBtn" type="button">Accept order</button>
+      <button class="btn btn-secondary" id="oosBtn" type="button">Item out of stock — send for customer review</button>
+      <button class="btn btn-danger" id="rejectBtn" type="button">Reject order…</button>
+      <p class="muted small" style="text-align:center">No accept in 5 min alerts the owner; at 10 min the order auto-cancels with a full refund. Pause Orders is the busy tool.</p>
+    </div>
+  </div>`;
+  $("takeover").classList.add("is-on");
+  beep();
+  $("alMinus").onclick=()=>{alertPrep=Math.max(5,alertPrep-5);$("alPrep").textContent=alertPrep+" min";};
+  $("alPlus").onclick=()=>{alertPrep=Math.min(90,alertPrep+5);$("alPrep").textContent=alertPrep+" min";};
+  $("acceptBtn").onclick=()=>{
+    Engine.transition(o,"preparing","Accepted");o.readyIn=alertPrep;
+    if(o.type==="delivery"&&S.autoSend&&S.deliveryConnected){o.forwarded=true;o.driver="Forwarded at Accept (auto) with ready time — driver assigned around ready time";}
+    $("takeover").classList.remove("is-on");S.screen="orders";S.orderTab="live";render();
+    toast(`${o.id} accepted, ${alertPrep} min promise.${S.printer?" Receipt printing.":" Printer offline — reprint from the order."}${o.forwarded?" Forwarded to delivery company (auto) with fee + tip reported.":""}`);
+  };
+  $("oosBtn").onclick=()=>{
+    openSheet(`<h2>Item out of stock</h2><p class="muted" style="margin-top:8px">Pick the item. The order goes back to the customer to approve a substitute or remove it — before you accept. No reply in 5 minutes: call them, then finalize here.</p>
+    <div class="actions">${o.items.map((i,idx)=>`<button class="btn btn-secondary" data-oos="${idx}" type="button">${esc(i.name)} is out</button>`).join("")}
+    <button class="btn btn-secondary" id="oosBack" type="button">Go back</button></div>`);
+    document.querySelectorAll("[data-oos]").forEach(b=>b.onclick=()=>{
+      const item=o.items[+b.dataset.oos];
+      const m=S.menu.find(x=>x.name===item.name);if(m)m.stock=false;
+      closeSheet();$("takeover").classList.remove("is-on");o.status="cancelled";S.screen="orders";render();
+      toast(`${item.name} marked out of stock and customer sent a review link (preview). Order not accepted.`);
+    });
+    $("oosBack").onclick=closeSheet;
+  };
+  $("rejectBtn").onclick=()=>rejectProcess(o);
+}
+function rejectProcess(o){
+  const reasons=["Kitchen closed / cannot cook now","Item unavailable, no substitute","Delivery area problem","Duplicate order","Other — call customer"];
+  openSheet(`<h2>Reject ${o.id}?</h2><p class="muted" style="margin-top:8px">Rejection is a process, never one accidental tap. Pick the reason first.</p>
+  <div class="actions">${reasons.map(r=>`<button class="btn btn-secondary" data-reason="${esc(r)}" type="button">${esc(r)}</button>`).join("")}
+  <button class="btn btn-secondary" id="rejBack" type="button">Go back — keep order</button></div>`);
+  document.querySelectorAll("[data-reason]").forEach(b=>b.onclick=()=>{
+    const reason=b.dataset.reason;
+    openSheet(`<h2>Confirm rejection</h2><p class="muted" style="margin-top:8px">Reason: <strong>${esc(reason)}</strong>. The customer is refunded in full automatically (food, tax, fee and tip) and sent a polite message. This cannot be undone.</p>
+    <div class="actions"><button class="btn btn-danger" id="rejYes" type="button">Reject and refund in full</button>
+    <button class="btn btn-secondary" id="rejNo" type="button">Go back</button></div>`);
+    $("rejYes").onclick=()=>{closeSheet();o.status="rejected";o.rejectReason=reason;$("takeover").classList.remove("is-on");S.screen="orders";render();toast(`${o.id} rejected — full refund sent automatically, customer messaged (preview).`);};
+    $("rejNo").onclick=()=>rejectProcess(o);
+  });
+  $("rejBack").onclick=closeSheet;
+}
+function beep(){
+  try{const ctx=new (window.AudioContext||window.webkitAudioContext)();const osc=ctx.createOscillator();const g=ctx.createGain();
+  osc.frequency.value=880;g.gain.value=(S.volume/100)*0.12;osc.connect(g);g.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+0.35);}catch(e){}
+}
+
+/* ============ 4 · Full order ============ */
+function viewFullOrder(id){
+  const o=S.orders.find(x=>x.id===id);
+  if(!o)return `<div class="empty">Order not found. <button class="text-button" onclick="S.screen='orders';render()" type="button">Back to Orders</button></div>`;
+  o.messages.forEach(m=>m.read=true);
+  const t=orderTotals(o);
+  const canRefund=S.role==="manager"||S.role==="owner";
+  return `<button class="text-button" id="backBtn" type="button">← Back</button>
+  <div class="head-row"><div><h1>${o.id}</h1><p class="sub">${statusBadge(o)} <span class="badge">${o.type}</span> placed ${esc(o.placed)}${o.scheduledFor?" · scheduled "+esc(o.scheduledFor):""}</p></div>
+  ${o.rating?`<span class="badge amber">${"★".repeat(o.rating)} rating</span>`:""}</div>
+  <div class="grid2">
+    <div>
+      <div class="card"><h2 style="font-size:17px">Items</h2>
+        <ul class="order-items">${o.items.map(i=>`<li><strong>${i.qty} ×</strong> ${esc(i.name)}${i.opt?` <span class="opt">— ${esc(i.opt)}</span>`:""} <span class="num" style="float:right">${money(i.price*i.qty)}</span></li>`).join("")}
+        ${o.allergy?`<li class="allergy">Allergy: ${esc(o.allergy)}</li>`:""}</ul>
+        <div style="margin-top:14px">
+          <div class="kv"><span>Food</span><b>${money(o.food)}</b></div>
+          <div class="kv"><span>Tax (${S.taxRate}% on food + delivery fee, never tips)</span><b>${money(t.tax)}</b></div>
+          ${o.fee?`<div class="kv"><span>Delivery fee → delivery side</span><b>${money(o.fee)}</b></div>`:""}
+          ${o.tip?`<div class="kv"><span>Delivery tip → driver (via delivery company)</span><b>${money(o.tip)}</b></div>`:""}
+          <div class="kv"><span>Card fee (split proportionally restaurant / delivery)</span><b>${money(t.cardFee)}</b></div>
+          <div class="kv total"><span>Total paid online</span><b>${money(t.total)}</b></div>
+          ${o.refund?`<div class="kv"><span>Refund by ${esc(o.refund.by)} — ${esc(o.refund.reason)}</span><b>−${money(o.refund.amount)}</b></div>`:""}
+        </div></div>
+      <div class="card"><h2 style="font-size:17px">Customer</h2>
+        <p style="margin-top:8px"><strong>${esc(o.customer)}</strong> · <span class="num">${esc(o.phone)}</span></p>
+        ${o.address?`<p class="muted">${esc(o.address)}${o.notes?" · "+esc(o.notes):""}</p>`:`<p class="muted">Pickup at counter — confirm order number or last 4 phone digits before handing over.</p>`}
+        <div class="controls" style="margin-bottom:0">
+          <button class="chip-btn" id="callBtn" type="button">Call customer</button>
+          <button class="chip-btn" id="printBtn" type="button">Print / Reprint</button>
+          ${o.type==="delivery"&&!o.forwarded&&["preparing","ready"].includes(o.status)?`<button class="chip-btn" id="forwardBtn" type="button">Forward to Delivery Company</button>`:""}
+        </div>
+        ${o.type==="delivery"?`<p class="muted small" style="margin-top:10px">Driver: ${esc(o.driver||"No driver yet — assigned around the ready time.")} Driver sees pay, tip and distance — never the food total. At pickup the driver says “${o.id.slice(-3)}”.</p>`:""}
+      </div>
+      ${o.dispute?`<div class="card"><h2 style="font-size:17px">Payment dispute</h2>
+        <div class="note note-error" style="margin-top:10px">Chargeback ${money(o.dispute.amount)} on this order. Evidence deadline ${esc(o.dispute.deadline)} — act before it or lose automatically. Proof from this order is ready.</div>
+        <button class="btn btn-primary btn-small" id="disputeBtn" type="button" style="margin-top:12px">Submit evidence</button></div>`:""}
+    </div>
+    <div>
+      <div class="card"><h2 style="font-size:17px">Messages</h2>
+        <ul class="msg-thread" style="margin-top:12px">${o.messages.length?o.messages.map(m=>`<li class="${m.from==="restaurant"?"mine":""}"><strong>${m.from==="restaurant"?"Restaurant":m.from==="driver"?"Driver":"Customer"}:</strong> ${esc(m.text)}</li>`).join(""):`<li class="muted">No messages yet. Customer messages land here with a badge on the card — no separate inbox.</li>`}</ul>
+        <div class="controls">${["Running 5 min late, sorry!","Your order is ready.","Driver is nearby."].map(q=>`<button class="chip-btn" data-quick="${esc(q)}" type="button">${esc(q)}</button>`).join("")}</div>
+        <div class="field" style="margin-top:0"><label for="msgInput">Message customer (text + tracking)</label>
+        <input id="msgInput" type="text" placeholder="Type a message…"></div>
+        <button class="btn btn-primary btn-small" id="sendMsg" type="button" style="margin-top:12px">Send message</button>
+      </div>
+      <div class="card"><h2 style="font-size:17px">Actions</h2>
+        <div style="display:grid;gap:10px;margin-top:12px">
+          ${o.status==="preparing"?`<button class="btn btn-primary" data-act="ready" data-id="${o.id}" type="button">Mark Ready</button>`:""}
+          ${o.status==="ready"&&o.type==="pickup"?`<button class="btn btn-primary" data-act="handed" data-id="${o.id}" type="button">Handed to Customer</button>`:""}
+          <button class="btn btn-secondary" id="substBtn" type="button">Substitution — text approve/decline link</button>
+          <button class="btn btn-secondary" id="changeBtn" type="button">Change order (add / remove / fix address)</button>
+          ${canRefund?`<button class="btn btn-danger" id="refundBtn" type="button">Refund (Manager/Owner)</button>`
+            :`<div class="note note-info" style="margin-top:0">Refunds need Manager or Owner mode. Lock now and sign in on the Manager tab — every refund carries a name.</div>`}
+        </div>
+        <p class="muted small" style="margin-top:12px">Refund rules: before accept everything incl. fee/tip · after accept item + its tax · after delivery food only, driver tip never clawed back · post-payout refunds deduct from next payout.</p>
+      </div>
+      <div class="card"><h2 style="font-size:17px">Timeline</h2>
+        <ul class="timeline" style="margin-top:12px">
+          <li>Placed and paid online — ${esc(o.placed)}</li>
+          <li>Accepted — receipt printed, promise sent</li>
+          ${o.forwarded?`<li>Forwarded to delivery company at Accept (fee + tip reported)</li>`:""}
+          ${["ready","delivery","delivered"].includes(o.status)?`<li>Ready for ${o.type==="pickup"?"pickup":"delivery"} — all parties notified</li>`:""}
+          ${["delivery","delivered"].includes(o.status)?`<li>Picked up by driver — on the way</li>`:""}
+          ${o.status==="delivered"?`<li>Delivered${o.type==="delivery"?" with proof photo (kept 90 days)":" at counter"}</li>`:""}
+          ${o.complaint?`<li>Complaint: ${esc(o.complaint)}</li>`:""}
+        </ul></div>
+    </div>
+  </div>`;
+}
+function bindFullOrder(id){
+  const o=S.orders.find(x=>x.id===id);if(!o)return;
+  $("backBtn").onclick=()=>{S.screen="orders";render();};
+  bindOrderCards();
+  $("callBtn").onclick=()=>openSheet(`<h2>Call ${esc(o.customer)}</h2><p style="font-size:26px;font-weight:750;margin-top:12px" class="num">${esc(o.phone)}</p>
+    <p class="muted" style="margin-top:8px">Tap-to-call where the device supports it, or call from the restaurant phone and log the attempt.</p>
+    <div class="actions"><a class="btn btn-primary" href="tel:${esc(o.phone)}">Call now</a>
+    <button class="btn btn-secondary" id="logCall" type="button">Log call attempt</button>
+    <button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
+  document.addEventListener("click",function h(e){if(e.target.id==="logCall"){closeSheet();toast("Call attempt logged on "+o.id+" (preview).");document.removeEventListener("click",h);}});
+  $("printBtn").onclick=()=>{if(!S.printer)toast("Printer not connected — reconnect in Settings, then reprint. Accepting was never blocked.");else toast(`Ticket for ${o.id} sent to printer (preview).`);};
+  const fb=$("forwardBtn");if(fb)fb.onclick=()=>{o.forwarded=true;o.driver="Forwarded manually — delivery company assigning around ready time";render();toast(`${o.id} forwarded. Delivery app told fee ${money(o.fee)} + tip ${money(o.tip)} charged.`);};
+  const send=text=>{if(!text.trim())return;o.messages.push({from:"restaurant",text:text.trim(),read:true});render();toast("Message sent to customer by text + tracking (preview).");};
+  $("sendMsg").onclick=()=>send($("msgInput").value);
+  document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>send(b.dataset.quick));
+  $("substBtn").onclick=()=>openSheet(`<h2>Substitution</h2><p class="muted" style="margin-top:8px">Text the customer an approve/decline link for the swap. No reply in 5 minutes: call ${esc(o.phone)}, then finalize swap, partial refund or cancellation here — recorded on the order.</p>
+    <div class="actions"><button class="btn btn-primary" id="substSend" type="button">Text approve/decline link</button>
+    <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
+  document.addEventListener("click",function h(e){if(e.target.id==="substSend"){closeSheet();toast("Substitution link texted (preview seam — SMS connects later).");document.removeEventListener("click",h);}});
+  $("changeBtn").onclick=()=>openSheet(`<h2>Change ${o.id}</h2><p class="muted" style="margin-top:8px">Add item (extra payment link), remove item (partial refund), fix address/phone, pickup↔delivery switch. Cutoffs apply before accept/ready/pickup; money changes need manager access.</p>
+    <div class="actions"><button class="btn btn-secondary" id="chgAdd" type="button">Add item — send payment link</button>
+    <button class="btn btn-secondary" id="chgFix" type="button">Fix address / phone</button>
+    <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
+  document.addEventListener("click",function h(e){
+    if(e.target.id==="chgAdd"){closeSheet();toast("Extra payment link ready to text (preview seam).");document.removeEventListener("click",h);}
+    if(e.target.id==="chgFix"){closeSheet();toast("Address/phone edit opens here in the connected build; change is recorded on the order.");document.removeEventListener("click",h);}
+  });
+  const db=$("disputeBtn");if(db)db.onclick=()=>toast("Evidence pack from this order submitted (preview seam — Stripe connects later). Noor helps clients through disputes.");
+  const rb=$("refundBtn");if(rb)rb.onclick=()=>{
+    const t=orderTotals(o);
+    openSheet(`<h2>Refund ${o.id}</h2><p class="muted" style="margin-top:8px">Signed in as ${ROLE_LABEL[S.role]} — this refund carries your name on Money. Customer is told when the money lands.</p>
+    <div class="field"><label for="refundAmt">Amount (max ${money(t.total)})</label><input id="refundAmt" type="number" min="0" step="0.01" value="${o.food.toFixed(2)}"></div>
+    <div class="field"><label for="refundReason">Reason (required)</label><input id="refundReason" type="text" placeholder="e.g. Missing item"></div>
+    <div class="actions"><button class="btn btn-danger" id="refundYes" type="button">Issue refund</button>
+    <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
+    $("refundYes").onclick=()=>{
+      const amt=parseFloat($("refundAmt").value),reason=$("refundReason").value.trim();
+      if(!(amt>0)||amt>t.total){toast("Enter an amount between $0 and the order total.");return;}
+      if(!reason){toast("A reason is required for every refund.");return;}
+      Engine.refund(o,amt,reason);
+      closeSheet();render();toast(`Refund ${money(amt)} issued by ${o.refund.by} (preview). Shows on Money; post-payout refunds deduct from next payout.`);
+    };
+  };
+}
+
+/* ============ 5 · Menu + offers ============ */
+function viewMenu(){
+  const overnight=S.menu.filter(i=>i.overnight&&!i.stock);
+  const groups=[...new Set(S.menu.map(i=>i.group))];
+  const q=S.menuSearch.toLowerCase();
+  return `<div class="head-row"><div><h1>Menu</h1><p class="sub">${S.role==="owner"?"Owner: tap an item to edit. Saved changes go live immediately — no publish step.":"Staff: stock switches only. Prices and editing need Owner mode."} Deals sit here as their own items.</p></div>
+    ${S.role==="owner"?`<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary btn-small" id="importBtn" type="button">Import menu</button><button class="btn btn-primary btn-small" id="addItemBtn" type="button">Add item</button></span>`:""}</div>
+  ${overnight.length?`<div class="card"><h2 style="font-size:17px">Back today?</h2><p class="muted small" style="margin-top:4px">Left out of stock overnight — one tap each.</p>
+    ${overnight.map(i=>`<div class="switch-row"><span class="grow"><strong>${esc(i.name)}</strong></span>
+      <button class="chip-btn" data-back="${esc(i.name)}" type="button">Yes, back in stock</button>
+      <button class="chip-btn" data-stayout="${esc(i.name)}" type="button">No, still out</button></div>`).join("")}</div>`:""}
+  <div class="search-box" style="margin-top:16px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <input id="menuSearch" type="text" placeholder="Search menu…" value="${esc(S.menuSearch)}"></div>
+  ${groups.map(g=>{
+    const items=S.menu.filter(i=>i.group===g&&(!q||i.name.toLowerCase().includes(q)));
+    if(!items.length)return "";
+    return `<h2 class="menu-group">${esc(g)}</h2><div class="grid2">${items.map(i=>`
+      <article class="card menu-row" ${S.role==="owner"?`data-edit="${esc(i.name)}" tabindex="0" role="button" aria-label="Edit ${esc(i.name)}"`:""}>
+        <div class="thumb ${i.deal?"deal":""}">${i.initials}</div>
+        <div class="grow"><p class="item-name">${esc(i.name)} ${i.deal?'<span class="badge amber">Deal</span>':""} ${i.tags?`<span class="badge">${esc(i.tags)}</span>`:""}</p>
+        <p class="item-desc">${esc(i.desc)}</p><p class="item-price">${money(i.price)}</p>
+        <p class="muted small">${i.stock?"On customer page":i.deal?"Out — deal removed from customer page entirely":"Out — shows “Sold out” on customer page"}</p></div>
+        <div><button class="switch" role="switch" aria-checked="${i.stock}" data-stock="${esc(i.name)}" type="button" aria-label="${esc(i.name)} in stock"></button>
+        <p class="stock-label ${i.stock?"on":"off"}">${i.stock?"In Stock":"Out of Stock"}</p></div>
+      </article>`).join("")}</div>`;
+  }).join("")}
+  ${S.role==="owner"?`<div class="note note-info">Your Page controls how this menu looks on the customer shelf. <button class="text-button" id="gotoPage" type="button" style="min-height:0;padding:2px 4px">Open Your Page →</button></div>`:""}`;
+}
+function bindMenu(){
+  $("menuSearch").addEventListener("input",e=>{S.menuSearch=e.target.value;const pos=e.target.selectionStart;render();const el=$("menuSearch");el.focus();el.setSelectionRange(pos,pos);});
+  document.querySelectorAll("[data-stock]").forEach(b=>b.onclick=e=>{
+    e.stopPropagation();const item=S.menu.find(i=>i.name===b.dataset.stock);
+    Engine.setStock(item,!item.stock);item.overnight=false;render();
+    toast(`${item.name} marked ${item.stock?"in stock":"out of stock"}.`,"Undo",()=>{item.stock=!item.stock;render();});
+  });
+  document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>{const i=S.menu.find(x=>x.name===b.dataset.back);i.stock=true;i.overnight=false;render();toast(i.name+" back in stock.");});
+  document.querySelectorAll("[data-stayout]").forEach(b=>b.onclick=()=>{const i=S.menu.find(x=>x.name===b.dataset.stayout);i.overnight=false;render();toast(i.name+" stays out of stock.");});
+  document.querySelectorAll("[data-edit]").forEach(card=>card.addEventListener("click",e=>{if(e.target.closest("[data-stock]"))return;editItem(card.dataset.edit);}));
+  const ab=$("addItemBtn");if(ab)ab.onclick=()=>editItem(null);
+  const ib=$("importBtn");if(ib)ib.onclick=()=>openSheet(`<h2>Import menu</h2><p class="muted" style="margin-top:8px">Paste a menu link or upload a photo/PDF/scan. The system builds the menu, then you confirm every price, allergen tag, option rule and photo before anything goes live. Unconfirmed allergens import as “not confirmed”. Never auto-published.</p>
+    <div class="field"><label for="importLink">Menu link</label><input id="importLink" type="text" placeholder="https://…"></div>
+    <div class="actions"><button class="btn btn-primary" id="importGo" type="button">Build menu from link</button>
+    <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
+  document.addEventListener("click",function h(e){if(e.target.id==="importGo"){closeSheet();toast("Import is a preview seam — menu builder connects with the backend. Nothing was published.");document.removeEventListener("click",h);}});
+  const gp=$("gotoPage");if(gp)gp.onclick=()=>{S.screen="yourpage";render();window.scrollTo(0,0);};
+}
+function editItem(name){
+  const item=name?S.menu.find(i=>i.name===name):{group:"Curries",name:"",desc:"",price:0,stock:true,initials:"NEW"};
+  openSheet(`<h2>${name?"Edit item":"Add item"}</h2>
+    <div class="field"><label for="eiName">Name</label><input id="eiName" type="text" value="${esc(item.name)}" placeholder="Dish name"></div>
+    <div class="field"><label for="eiDesc">Description</label><input id="eiDesc" type="text" value="${esc(item.desc)}" placeholder="Short, plain description"></div>
+    <div class="field-row">
+      <div class="field"><label for="eiPrice">Price ($)</label><input id="eiPrice" type="number" min="0" step="0.01" value="${item.price}"></div>
+      <div class="field"><label for="eiGroup">Group</label><select id="eiGroup">${["Deals","Curries","Breads","Vegetarian","Drinks"].map(g=>`<option ${g===item.group?"selected":""}>${g}</option>`).join("")}</select></div>
+    </div>
+    <div class="note note-info">Photo crop/zoom/fit with live preview, options/extras/spice, tags and owner-confirmed allergen tags live here in the connected build. Cart price is honoured if you raise a price mid-cart.</div>
+    <div class="actions"><button class="btn btn-primary" id="eiSave" type="button">Save — goes live immediately</button>
+    ${name?`<button class="btn btn-secondary" id="eiArchive" type="button">Archive item</button>`:""}
+    <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
+  $("eiSave").onclick=()=>{
+    const n=$("eiName").value.trim(),p=parseFloat($("eiPrice").value);
+    if(!n||!(p>=0)){toast("Name and a valid price are required.");return;}
+    if(name){Object.assign(item,{name:n,desc:$("eiDesc").value,price:p,group:$("eiGroup").value});}
+    else S.menu.push({group:$("eiGroup").value,name:n,desc:$("eiDesc").value,price:p,stock:true,initials:n.slice(0,2).toUpperCase()});
+    closeSheet();render();toast(`“${n}” saved and live on the customer page (preview).`);
+  };
+  const ar=$("eiArchive");if(ar)ar.onclick=()=>{S.menu=S.menu.filter(i=>i.name!==name);closeSheet();render();toast("Item archived (not deleted) — price history kept.","Undo",()=>{S.menu.push(item);render();});};
+}
+
+/* ============ 6 · Phone delivery order ============ */
+let phoneCart={},phoneLinkOrder=null;
+function viewPhone(){
+  const items=S.menu.filter(i=>!i.deal);
+  const subtotal=Object.entries(phoneCart).reduce((s,[n,q])=>{const i=S.menu.find(x=>x.name===n);return s+(i?i.price*q:0);},0);
+  return `<button class="text-button" id="backBtn" type="button">← Back to Orders</button>
+  <h1>Phone delivery order</h1>
+  <p class="sub">Delivery only — phone pickup stays on the restaurant's own system. No cash, no card numbers on the phone: text a payment link instead.</p>
+  <div class="grid2" style="margin-top:16px"><div>
+    <div class="card"><h2 style="font-size:17px">Items (same menu as the website)</h2>
+      ${items.map(i=>`<div class="switch-row"><span class="grow"><strong>${esc(i.name)}</strong><br><span class="muted small">${money(i.price)}${i.stock?"":" · out of stock"}</span></span>
+        <span class="stepper"><button data-phone-minus="${esc(i.name)}" type="button" aria-label="Remove one ${esc(i.name)}">−</button>
+        <span>${phoneCart[i.name]||0}</span>
+        <button data-phone-plus="${esc(i.name)}" type="button" aria-label="Add one ${esc(i.name)}" ${i.stock?"":"disabled"}>+</button></span></div>`).join("")}
+    </div></div>
+  <div><div class="card"><h2 style="font-size:17px">Customer</h2>
+    <div class="field"><label for="phName">Name</label><input id="phName" type="text" placeholder="Customer name"></div>
+    <div class="field"><label for="phPhone">Phone (for the payment-link text)</label><input id="phPhone" type="tel" placeholder="902-555-0100"></div>
+    <div class="field"><label for="phAddr">Delivery address</label><input id="phAddr" type="text" placeholder="Street, unit/buzzer"></div>
+    <div class="field"><label for="phKm">Distance (km) — fee ${money(S.feeBase)} to ${S.feeBaseKm} km, +${money(S.feePerKm)}/km</label><input id="phKm" type="number" min="0" step="0.5" value="4"></div>
+    <div class="field"><label for="phAllergy">Allergy note (optional)</label><input id="phAllergy" type="text" placeholder="e.g. peanut allergy"></div>
+    <div style="margin-top:14px">
+      <div class="kv"><span>Food subtotal</span><b id="phSub">${money(subtotal)}</b></div>
+      <div class="kv"><span>Delivery fee</span><b id="phFee">${money(feeForKm(4))}</b></div>
+      <div class="kv"><span>Tax (${S.taxRate}%)</span><b id="phTax">${money((subtotal+feeForKm(4))*S.taxRate/100)}</b></div>
+      <div class="kv total"><span>Total before tip</span><b id="phTotal">${money(subtotal+feeForKm(4)+(subtotal+feeForKm(4))*S.taxRate/100)}</b></div>
+      <p class="muted small">Minimum order ${money(S.minimum)} on food. Link page preselects 15% delivery tip; customer pays by Apple Pay / Google Pay / card. Link valid 30 minutes.</p>
+    </div>
+    <button class="btn btn-primary btn-block" id="sendLink" type="button" style="margin-top:16px">Ask permission, then text payment link</button>
+    <div id="linkState"></div>
+  </div></div></div>`;
+}
+function feeForKm(km){return S.feeBase+Math.max(0,Math.ceil(km-S.feeBaseKm))*S.feePerKm;}
+function bindPhone(){
+  $("backBtn").onclick=()=>{S.screen="orders";render();};
+  const rerender=()=>{const vals={n:$("phName").value,p:$("phPhone").value,a:$("phAddr").value,k:$("phKm").value,al:$("phAllergy").value};
+    render();$("phName").value=vals.n;$("phPhone").value=vals.p;$("phAddr").value=vals.a;$("phKm").value=vals.k;$("phAllergy").value=vals.al;updatePhoneTotals();};
+  document.querySelectorAll("[data-phone-plus]").forEach(b=>b.onclick=()=>{phoneCart[b.dataset.phonePlus]=(phoneCart[b.dataset.phonePlus]||0)+1;rerender();});
+  document.querySelectorAll("[data-phone-minus]").forEach(b=>b.onclick=()=>{const n=b.dataset.phoneMinus;phoneCart[n]=Math.max(0,(phoneCart[n]||0)-1);if(!phoneCart[n])delete phoneCart[n];rerender();});
+  $("phKm").addEventListener("input",updatePhoneTotals);
+  $("sendLink").onclick=()=>{
+    const name=$("phName").value.trim(),phone=$("phPhone").value.trim(),addr=$("phAddr").value.trim();
+    const entries=Object.entries(phoneCart);
+    if(!entries.length){toast("Add at least one item first.");return;}
+    if(!name||!phone||!addr){toast("Name, phone and address are all needed for the payment link.");return;}
+    const food=entries.reduce((s,[n,q])=>s+S.menu.find(i=>i.name===n).price*q,0);
+    if(food<S.minimum){toast(`Below the ${money(S.minimum)} minimum — add ${money(S.minimum-food)} more food.`);return;}
+    seq++;
+    phoneLinkOrder={id:"QFC"+seq,status:"awaiting-payment",type:"delivery",customer:name,phone,address:addr,notes:"",
+      items:entries.map(([n,q])=>({name:n,qty:q,price:S.menu.find(i=>i.name===n).price})),
+      food,fee:feeForKm(parseFloat($("phKm").value)||0),tip:0,placed:"just now",driver:"",forwarded:false,messages:[],allergy:$("phAllergy").value.trim(),source:"phone"};
+    const t=orderTotals(phoneLinkOrder);
+    $("linkState").innerHTML=`<div class="note note-ok">Text sent (preview): “Your ${phoneLinkOrder.id} order — ${entries.map(([n,q])=>q+" × "+n).join(", ")}. Total before tip ${money(t.total)}. Pay securely here — card details are not saved on any server. Link valid 30 minutes.”</div>
+      <div style="display:grid;gap:10px;margin-top:12px">
+      <button class="btn btn-primary" id="simPaid" type="button">Simulate customer pays (15% tip added)</button>
+      <button class="btn btn-secondary" id="simExpire" type="button">Simulate link expires unpaid</button></div>`;
+    $("simPaid").onclick=()=>{
+      phoneLinkOrder.tip=Math.round(phoneLinkOrder.food*0.15*100)/100;
+      phoneLinkOrder.status="new";S.orders.unshift(phoneLinkOrder);phoneCart={};
+      const o=phoneLinkOrder;phoneLinkOrder=null;showNewOrder(o);
+      toast("Paid — kitchen flow starts on confirmed payment, same as a website order. Essential texts only from here.");
+    };
+    $("simExpire").onclick=()=>{phoneLinkOrder=null;$("linkState").innerHTML=`<div class="note note-amber">Link expired unpaid after 30 minutes — order does not cook. Resend a fresh link or cancel. No cash, no pay-at-door.</div>`;};
+  };
+}
+function updatePhoneTotals(){
+  const subtotal=Object.entries(phoneCart).reduce((s,[n,q])=>s+S.menu.find(i=>i.name===n).price*q,0);
+  const fee=feeForKm(parseFloat($("phKm").value)||0),tax=(subtotal+fee)*S.taxRate/100;
+  $("phSub").textContent=money(subtotal);$("phFee").textContent=money(fee);
+  $("phTax").textContent=money(tax);$("phTotal").textContent=money(subtotal+fee+tax);
+}
+
+/* ============ 7 · Your Page ============ */
+function viewYourPage(){
+  if(S.role!=="owner")return `<h1>Your Page</h1><div class="empty"><strong>Owner mode only.</strong><br>The shelf designer, logo, colours and font live behind the owner PIN.<br><button class="btn btn-primary btn-small" id="lockToOwner" type="button" style="margin-top:14px">Lock and sign in as Owner</button></div>`;
+  return `<button class="text-button" id="backSettings" type="button">← Back</button>
+  <h1>Your Page</h1><p class="sub">The customer shelf is empty until your setup fills it. Arrange blocks inside guardrails — always readable, fast and professional on a phone. Save goes live immediately.</p>
+  <div class="grid2" style="margin-top:16px"><div>
+    <div class="card"><h2 style="font-size:17px">Blocks (top to bottom)</h2>
+      ${S.pageBlocks.map((b,i)=>`<div class="switch-row"><span class="grow"><strong>${esc(b)}</strong></span>
+        <button class="chip-btn" data-block-up="${i}" type="button" ${i===0?"disabled":""} aria-label="Move ${esc(b)} up">↑</button>
+        <button class="chip-btn" data-block-down="${i}" type="button" ${i===S.pageBlocks.length-1?"disabled":""} aria-label="Move ${esc(b)} down">↓</button></div>`).join("")}
+      <p class="muted small" style="margin-top:8px">Header can be removed entirely when embedded in your own website. Groups are menu sections; filter tabs only filter them; the deals block shows offer items from Menu.</p></div>
+    <div class="card"><h2 style="font-size:17px">Colour theme</h2>
+      <div class="swatch-row">${["#166534","#1c1917","#7c2d12","#1e3a5f","#581c87"].map(c=>`<button class="swatch ${S.pageColour===c?"is-active":""}" data-colour="${c}" type="button" style="background:${c}" aria-label="Theme colour ${c}"></button>`).join("")}</div>
+      <p class="muted small" style="margin-top:8px">Embedded ordering matches your website's colours and theme first. A colour that makes text unreadable is blocked with a plain explanation.</p>
+      <div class="field"><label for="layoutSel">Section layout</label><select id="layoutSel">
+        ${["Signature","Classic list","Grid","Slide row","Compact rows","Deal card","No-photo","Drink tiles"].map(l=>`<option ${l===S.pageLayout?"selected":""}>${l}</option>`).join("")}</select></div>
+    </div>
+    <div class="card"><h2 style="font-size:17px">Preview features</h2>
+      <div class="switch-row"><span class="grow">Large-text + allergy/diet filter <span class="muted small">(always on)</span></span><span class="badge green">On</span></div>
+      ${[["strip","Kitchen time strip"],["pairs","Pairs-well suggestions"],["chips","Popular-search chips"],["chef","Chef / story card (default off)"],["countdown","Lunch countdown (default off)"]].map(([k,label])=>`
+      <div class="switch-row"><span class="grow">${label}</span><button class="switch" role="switch" aria-checked="${S.pageToggles[k]}" data-page-toggle="${k}" type="button" aria-label="${label}"></button></div>`).join("")}
+    </div>
+    <button class="btn btn-primary btn-block" id="pageSave" type="button" style="margin-top:16px">Save — goes live immediately</button>
+  </div>
+  <div><div class="card"><h2 style="font-size:17px">Live phone preview</h2>
+    <div class="mini-preview" style="margin-top:12px">
+      <div class="mini-head" style="background:${S.pageColour}">Punjabi Kitchen</div>
+      <div class="mini-body">${S.pageBlocks.map(b=>`<div class="mini-block"><span>${esc(b)}</span><span class="badge">${esc(S.pageLayout)}</span></div>`).join("")}
+      ${S.pageToggles.strip?`<div class="mini-block"><span>Kitchen time strip</span><span class="badge green">${S.prep} min</span></div>`:""}
+      </div></div>
+    <p class="muted small" style="margin-top:10px">Logo, colours and font are edited only here; owner Settings links here. Full drag-and-drop builder is the connected build — this preview proves the arrangement model.</p>
+  </div></div></div>`;
+}
+function bindYourPage(){
+  const lo=$("lockToOwner");if(lo){lo.onclick=()=>{lockNow();selectLockRole("owner");};return;}
+  $("backSettings").onclick=()=>{S.screen="settings";render();};
+  document.querySelectorAll("[data-block-up]").forEach(b=>b.onclick=()=>{const i=+b.dataset.blockUp;[S.pageBlocks[i-1],S.pageBlocks[i]]=[S.pageBlocks[i],S.pageBlocks[i-1]];render();});
+  document.querySelectorAll("[data-block-down]").forEach(b=>b.onclick=()=>{const i=+b.dataset.blockDown;[S.pageBlocks[i+1],S.pageBlocks[i]]=[S.pageBlocks[i],S.pageBlocks[i+1]];render();});
+  document.querySelectorAll("[data-colour]").forEach(b=>b.onclick=()=>{S.pageColour=b.dataset.colour;render();});
+  $("layoutSel").onchange=e=>{S.pageLayout=e.target.value;render();};
+  document.querySelectorAll("[data-page-toggle]").forEach(b=>b.onclick=()=>{S.pageToggles[b.dataset.pageToggle]=!S.pageToggles[b.dataset.pageToggle];render();});
+  $("pageSave").onclick=()=>toast("Your Page saved — customers see the new shelf immediately (preview).");
+}
+
+/* ============ 8 · Money ============ */
+function viewMoney(){
+  if(S.role==="staff")return `<h1>Money</h1><div class="empty"><strong>Manager or Owner mode needed.</strong><br>Staff never see aggregate money. Managers see today's summary; the owner sees everything.<br><button class="btn btn-primary btn-small" id="lockToManager" type="button" style="margin-top:14px">Lock and sign in as Manager</button></div>`;
+  const done=S.orders.filter(o=>o.status==="delivered");
+  const sales=done.reduce((s,o)=>s+o.food,0)+412.60;
+  const count=done.length+14;
+  const stats=`<div class="stat-grid">
+    <div class="stat"><p class="v">${money(sales)}</p><p class="l">Today's food sales (sample)</p></div>
+    <div class="stat"><p class="v">${count}</p><p class="l">Orders today</p></div>
+    <div class="stat"><p class="v">${money(sales/count)}</p><p class="l">Average order</p></div>
+    <div class="stat"><p class="v">${money(286.40)}</p><p class="l">Balance waiting for payout</p></div></div>`;
+  if(S.role==="manager")return `<h1>Money — today</h1><p class="sub">Manager daily summary only. Full Money, payouts and bank stay owner-only.</p>
+    <div style="margin-top:16px">${stats}</div>
+    <div class="note note-info">Refunds you issue carry your name and show on the owner's Money screen.</div>`;
+  const refunds=S.orders.filter(o=>o.refund);
+  const disputes=S.orders.filter(o=>o.dispute);
+  return `<div class="head-row"><div><h1>Money</h1><p class="sub">Plain numbers, no comparison against any other company. CounterDoor's monthly invoice is separate — never a cut of orders.</p></div>
+    <div style="display:flex;gap:8px">${["today","week","month"].map(r=>`<button class="chip-btn ${S.moneyRange===r?"is-active":""}" data-range="${r}" type="button">${r[0].toUpperCase()+r.slice(1)}</button>`).join("")}</div></div>
+  ${stats}
+  <div class="grid2" style="margin-top:12px"><div>
+    <div class="card"><h2 style="font-size:17px">Sales by day</h2>
+      <div class="bars">${[["Thu",320],["Fri",540],["Sat",690],["Sun",610],["Mon",380],["Tue",430],["Today",Math.round(sales)]].map(([d,v],i,arr)=>`<div class="bar-col"><div class="bar ${i===arr.length-1?"today":""}" style="height:${Math.max(8,v/7)}px" title="${d}: ${money(v)}"></div><span>${d}</span></div>`).join("")}</div>
+      <div style="margin-top:14px">
+        <div class="kv"><span>Pickup sales</span><b>${money(sales*0.38)}</b></div>
+        <div class="kv"><span>Delivery food sales</span><b>${money(sales*0.62)}</b></div>
+        <div class="kv"><span>Delivery fee + tips → delivery side</span><b>${money(96.35)}</b></div>
+        <div class="kv"><span>Pickup tips (own line, only if turned on)</span><b>${S.pickupTip?money(18.50):"Off"}</b></div>
+        <div class="kv"><span>Card fees (split proportionally)</span><b>−${money(21.74)}</b></div>
+      </div></div>
+    <div class="card"><h2 style="font-size:17px">Payouts</h2>
+      <div style="margin-top:10px">
+        <div class="kv"><span>Next payout (daily automatic)</span><b>${money(286.40)}</b></div>
+        <div class="kv"><span>Expected</span><b>3 business days</b></div>
+        <div class="kv"><span>First payout after going live</span><b>7–14 days</b></div>
+        <div class="kv"><span>Last payout sent</span><b>${money(512.18)}</b></div>
+      </div>
+      <button class="btn btn-secondary btn-small" id="payoutBtn" type="button" style="margin-top:12px">Payout details</button>
+      <p class="muted small" style="margin-top:8px">Never quote 3-day money for week one — first payout typically lands 7–14 days after the first live payment.</p></div>
+  </div><div>
+    <div class="card"><h2 style="font-size:17px">Refunds & disputes</h2>
+      ${refunds.map(o=>`<div class="switch-row"><span class="grow"><strong>${o.id}</strong> · −${money(o.refund.amount)}<br><span class="muted small">by ${esc(o.refund.by)} — ${esc(o.refund.reason)}</span></span>
+        <button class="chip-btn" data-open-order="${o.id}" type="button">Open</button></div>`).join("")||'<p class="muted" style="margin-top:8px">No refunds.</p>'}
+      ${disputes.map(o=>`<div class="note note-error">Dispute ${money(o.dispute.amount)} on ${o.id} — evidence deadline ${esc(o.dispute.deadline)}. <button class="text-button" data-open-order="${o.id}" type="button" style="min-height:0;padding:2px 4px">Open order →</button></div>`).join("")}
+    </div>
+    <div class="card"><h2 style="font-size:17px">Item sales</h2>
+      ${[["Butter Chicken",42],["Garlic Naan",58],["Chicken Biryani",31],["Mango Lassi",9],["Dal Tadka",2]].map(([n,c])=>`<div class="switch-row"><span class="grow">${n}</span><strong class="num">${c}</strong><button class="chip-btn" data-goto-menu="${esc(n)}" type="button">Menu</button></div>`).join("")}
+      <p class="muted small" style="margin-top:8px">Best sellers and items that do not sell — tap Menu to fix price, photo or drop it.</p></div>
+    <div class="card"><h2 style="font-size:17px">Customer funnel (counts only)</h2>
+      <div class="funnel">${[["Opened menu",320],["Added to cart",180],["Started checkout",120],["Verified phone",104],["Reached payment",98],["Completed order",count+72]].map(([l,v])=>`
+        <div class="funnel-row"><span>${l}</span><div class="funnel-track"><div class="funnel-fill" style="width:${Math.round(v/320*100)}%"></div></div><strong class="num">${v}</strong></div>`).join("")}</div>
+      <p class="muted small" style="margin-top:8px">Counts only — no tracking of individual non-ordering visitors.</p></div>
+  </div></div>`;
+}
+function bindMoney(){
+  const lm=$("lockToManager");if(lm){lm.onclick=()=>{lockNow();selectLockRole("manager");};return;}
+  document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{S.moneyRange=b.dataset.range;render();toast(`Showing ${b.dataset.range} (sample numbers).`);});
+  document.querySelectorAll("[data-open-order]").forEach(b=>b.onclick=()=>{S.screen="order:"+b.dataset.openOrder;render();window.scrollTo(0,0);});
+  document.querySelectorAll("[data-goto-menu]").forEach(b=>b.onclick=()=>{S.menuSearch=b.dataset.gotoMenu;S.screen="menu";render();});
+  const pb=$("payoutBtn");if(pb)pb.onclick=()=>openSheet(`<h2>Payout details</h2>
+    <div style="margin-top:10px"><div class="kv"><span>Gross</span><b>${money(318.90)}</b></div>
+    <div class="kv"><span>Card fees</span><b>−${money(9.55)}</b></div>
+    <div class="kv"><span>Refunds</span><b>−${money(3.99)}</b></div>
+    <div class="kv"><span>Delivery side</span><b>−${money(18.96)}</b></div>
+    <div class="kv total"><span>Net to bank</span><b>${money(286.40)}</b></div></div>
+    <p class="muted small" style="margin-top:10px">Matches the bank deposit. Tax/HST reporting by rate and accountant export live here in the connected build.</p>
+    <div class="actions"><button class="btn btn-secondary" id="exportBtn" type="button">Export for accountant (CSV)</button>
+    <button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
+  document.addEventListener("click",function h(e){if(e.target.id==="exportBtn"){closeSheet();toast("Accountant export is a preview seam — CSV connects with the backend.");document.removeEventListener("click",h);}});
+}
+
+/* ============ 9 · History ============ */
+function viewHistory(){
+  const filters=[["all","All"],["pickup","Pickup"],["delivery","Delivery"],["refunded","Refunded"],["complaints","Complaints"],["low","Low rating"]];
+  let list=S.orders.filter(o=>["delivered","rejected","cancelled","noshow"].includes(o.status));
+  if(S.historyFilter==="pickup")list=list.filter(o=>o.type==="pickup");
+  if(S.historyFilter==="delivery")list=list.filter(o=>o.type==="delivery");
+  if(S.historyFilter==="refunded")list=list.filter(o=>o.refund);
+  if(S.historyFilter==="complaints")list=list.filter(o=>o.complaint);
+  if(S.historyFilter==="low")list=list.filter(o=>o.rating&&o.rating<=2);
+  const q=S.historySearch.toLowerCase();
+  if(q)list=list.filter(o=>(o.id+" "+o.customer+" "+o.phone+" "+(o.address||"")+" "+(o.driver||"")).toLowerCase().includes(q));
+  return `<div class="head-row"><div><h1>History</h1><p class="sub">Every past order with full evidence. Searchable a year in-app; older archived for owner download.</p></div>
+    ${S.role==="owner"?`<button class="btn btn-secondary btn-small" id="exportAll" type="button">Export data (CSV)</button>`:""}</div>
+  <div class="search-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <input id="historySearch" type="text" placeholder="Search phone, address, driver, order number…" value="${esc(S.historySearch)}"></div>
+  <div class="controls">${filters.map(([id,label])=>`<button class="chip-btn ${S.historyFilter===id?"is-active":""}" data-hfilter="${id}" type="button">${label}</button>`).join("")}
+    <span class="muted small">${list.length} matched</span></div>
+  <div class="grid2">${list.length?list.map(o=>orderCard(o,false)).join("")
+    :`<div class="empty"><strong>No matches</strong> for “${esc(S.historySearch||S.historyFilter)}”.<br><button class="btn btn-secondary btn-small" id="clearHistory" type="button" style="margin-top:12px">Clear search and filters</button></div>`}</div>
+  <div class="note note-info">Exit promise: data exportable 90 days after leaving; ordering link shows a polite notice for 30 days. Archived orders open read-only for Staff; refund/message stay Manager/Owner.</div>`;
+}
+function bindHistory(){
+  $("historySearch").addEventListener("input",e=>{S.historySearch=e.target.value;const pos=e.target.selectionStart;render();const el=$("historySearch");el.focus();el.setSelectionRange(pos,pos);});
+  document.querySelectorAll("[data-hfilter]").forEach(b=>b.onclick=()=>{S.historyFilter=b.dataset.hfilter;render();});
+  const ch=$("clearHistory");if(ch)ch.onclick=()=>{S.historySearch="";S.historyFilter="all";render();};
+  const ex=$("exportAll");if(ex)ex.onclick=()=>toast("Menu/customers/orders CSV export is a preview seam — connects with the backend.");
+  bindOrderCards();
+}
+
+/* ============ 10+11 · Settings ============ */
+function switchRow(label,sub,key){
+  return `<div class="switch-row"><span class="grow"><strong>${label}</strong>${sub?`<br><span class="muted small">${sub}</span>`:""}</span>
+  <button class="switch" role="switch" aria-checked="${!!S[key]}" data-switch="${key}" type="button" aria-label="${label}"></button></div>`;
+}
+function viewSettings(){
+  const paused=S.pausedUntil>Date.now();
+  let html=`<h1>Settings</h1><p class="sub">Everyday fixes first. ${S.role==="owner"?"Owner business rules below.":"Business rules need Owner mode."}</p>
+  <div class="card" style="margin-top:16px"><h2 style="font-size:17px">Status</h2>
+    <p style="margin-top:10px"><span class="badge ${S.online?"green":"red"}">${S.online?"Online":"Internet down"}</span>
+    <span class="badge ${S.printer?"green":"amber"}">Printer ${S.printer?"ready":"not connected"}</span>
+    <span class="badge">${paused?"Orders paused":"Open · till "+S.todayClose}</span></p>
+    <div class="controls" style="margin-bottom:0">
+      <button class="chip-btn" id="reconnectPrinter" type="button">Reconnect printer</button>
+      <button class="chip-btn" id="testPrint" type="button">Test print</button>
+      <button class="chip-btn" id="toggleOnline" type="button">${S.online?"Simulate internet down":"Reconnect internet"}</button>
+    </div></div>
+  <div class="card"><h2 style="font-size:17px">Everyday (staff)</h2>
+    <div class="field"><label for="volRange">Alert volume — ${S.volume}%</label>
+      <input id="volRange" type="range" min="0" max="100" value="${S.volume}"></div>
+    <button class="btn btn-secondary btn-small" id="testSound" type="button">Test sound</button>
+    <div class="switch-row" style="margin-top:8px"><span class="grow"><strong>Current prep time</strong><br><span class="muted small">Customer promise, raised when busy</span></span>
+      <span class="stepper"><button id="prepMinus" type="button">−</button><span>${S.prep} min</span><button id="prepPlus" type="button">+</button></span></div>
+    <div class="controls">${paused?`<button class="chip-btn" id="resumeBtn" type="button">Resume orders</button>`:[15,30,60].map(m=>`<button class="chip-btn" data-pause="${m}" type="button">Pause ${m} min</button>`).join("")}</div>
+    ${switchRow("Auto-send to delivery company","On: forwards at Accept (state says auto). Off: Forward per order. Staff can flip this.","autoSend")}
+    ${switchRow("Large text","Bigger text on this device. English only — no French.","largeText")}
+    <div class="field"><label for="todayClose">Today's closing time (today only)</label><input id="todayClose" type="text" value="${esc(S.todayClose)}"></div>
+    <button class="btn btn-secondary btn-small" id="saveToday" type="button" style="margin-top:12px">Save today's hours</button>
+    <div class="controls" style="margin-bottom:0">
+      <button class="chip-btn" id="testOrderBtn" type="button">Send test order (training)</button>
+      <button class="chip-btn" id="helpBtn" type="button">Help / support</button>
+    </div></div>`;
+  if(S.role!=="owner"){
+    html+=`<div class="empty"><strong>Owner business settings are locked.</strong><br>Hours, delivery zone and fee, tax, bank, subscription and manager access need the owner PIN.<br>
+    <button class="btn btn-primary btn-small" id="lockToOwner" type="button" style="margin-top:14px">Lock and sign in as Owner</button></div>`;
+    return html;
+  }
+  html+=`<div class="card"><h2 style="font-size:17px">Owner business</h2>
+    <div class="note note-info" style="margin-top:10px">Your Page holds logo, colours and font. <button class="text-button" id="gotoPage" type="button" style="min-height:0;padding:2px 4px">Open Your Page →</button></div>
+    <div class="field-row">
+      <div class="field"><label for="feeBase">Delivery fee base ($) — set by delivery company</label><input id="feeBase" type="number" min="0" step="0.5" value="${S.feeBase}"></div>
+      <div class="field"><label for="feeKm">Base covers (km)</label><input id="feeKm" type="number" min="0" step="0.5" value="${S.feeBaseKm}"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="feePerKm">Extra per km ($)</label><input id="feePerKm" type="number" min="0" step="0.25" value="${S.feePerKm}"></div>
+      <div class="field"><label for="minimum">Minimum order ($ food)</label><input id="minimum" type="number" min="0" step="1" value="${S.minimum}"></div>
+    </div>
+    <p class="muted small" id="feeExample" style="margin-top:8px"></p>
+    <div class="field-row">
+      <div class="field"><label for="taxRate">Tax rate (%)</label><input id="taxRate" type="number" min="0" step="0.5" value="${S.taxRate}"></div>
+      <div class="field"><label for="hstNum">Legal name / HST number (receipts)</label><input id="hstNum" type="text" placeholder="Sample Kitchen Inc. · HST 000000000"></div>
+    </div>
+    ${switchRow("Pickup tip option","Default off. If on, nothing preselected; money goes to the restaurant as its own Money line.","pickupTip")}
+    ${switchRow("Delivery connection","Owner on/off. Restaurant connects only to the delivery company, never directly to a driver. No connection until delivery-company software exists.","deliveryConnected")}
+    <button class="btn btn-primary btn-small" id="saveOwner" type="button" style="margin-top:14px">Save business rules</button>
+  </div>
+  <div class="card"><h2 style="font-size:17px">Manager access & codes</h2>
+    ${S.managers.map((m,i)=>`<div class="switch-row"><span class="grow"><strong>${esc(m.name)}</strong><br><span class="muted small">PIN ${esc(m.pin)} · refunds + daily summary</span></span>
+      <button class="chip-btn" data-remove-manager="${i}" type="button">Remove</button></div>`).join("")}
+    <div class="field"><label for="newManager">Give manager access to</label><input id="newManager" type="text" placeholder="Name (can be a staff member)"></div>
+    <div class="controls" style="margin-bottom:0">
+      <button class="chip-btn" id="addManager" type="button">Add manager + set PIN</button>
+      <button class="chip-btn" id="resetStaffCode" type="button">Reset staff code</button>
+      <button class="chip-btn" id="changeOwnerPin" type="button">Change owner PIN</button>
+    </div>
+    <p class="muted small" style="margin-top:8px">Codes are reset, never shown. Changing a code kills existing sessions. Enrolled devices only; revoke a lost tablet here in the connected build.</p></div>
+  <div class="card"><h2 style="font-size:17px">Bank, subscription, setup</h2>
+    <div style="margin-top:10px">
+      <div class="kv"><span>Payout bank</span><b>Not connected (demo)</b></div>
+      <div class="kv"><span>Subscription</span><b>$149/mo working price · autopay on</b></div>
+      <div class="kv"><span>Setup fee</span><b>$199, waived on 12-month commitment</b></div>
+    </div>
+    <div class="controls" style="margin-bottom:0">
+      <button class="chip-btn" id="bankBtn" type="button">Connect payout bank</button>
+      <button class="chip-btn" id="autopayBtn" type="button">Manage autopay</button>
+      <button class="chip-btn" id="setupBtn" type="button">Open setup wizard</button>
+      <button class="chip-btn" id="cancelBtn" type="button">Cancel / exit</button>
+    </div>
+    <p class="muted small" style="margin-top:8px">Demo go-live works without a bank and says so plainly; real paid orders need payout setup. Missed payment: 7-day grace, then new ordering pauses at next opening — never mid-service.</p></div>`;
+  return html;
+}
+function feeExampleText(){return `Example: 4 km = ${money(feeForKm(4))} · 6 km = ${money(feeForKm(6))}. Exact fee shows in the customer total before payment.`;}
+function bindSettings(){
+  $("reconnectPrinter").onclick=()=>{S.printer=true;render();toast("Printer reconnected (preview).");};
+  $("testPrint").onclick=()=>toast(S.printer?"Test ticket printed (preview).":"Printer not connected — reconnect first. Accepting orders is never blocked.");
+  $("toggleOnline").onclick=()=>{S.online=!S.online;render();toast(S.online?"Back online — queued updates synced (preview).":"Internet down: customer ordering paused politely, accepted orders stay visible.");};
+  $("volRange").addEventListener("input",e=>{S.volume=+e.target.value;e.target.previousElementSibling;render();const r=$("volRange");r.focus();});
+  $("testSound").onclick=()=>{beep();toast(`Alert sound at ${S.volume}% (preview).`);};
+  $("prepMinus").onclick=()=>{S.prep=Math.max(5,S.prep-5);render();};
+  $("prepPlus").onclick=()=>{S.prep=Math.min(90,S.prep+5);render();};
+  document.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{S.pausedUntil=Date.now()+ +b.dataset.pause*60000;render();toast(`Paused ${b.dataset.pause} min, auto-resume after.`);});
+  const rb=$("resumeBtn");if(rb)rb.onclick=()=>{S.pausedUntil=0;render();toast("Orders resumed.");};
+  document.querySelectorAll("[data-switch]").forEach(b=>b.onclick=()=>{
+    const k=b.dataset.switch;S[k]=!S[k];
+    if(k==="largeText")document.body.classList.toggle("large-text",S.largeText);
+    render();toast(`${k==="autoSend"?"Auto-send":k==="largeText"?"Large text":k==="pickupTip"?"Pickup tip":"Delivery connection"} ${S[k]?"on":"off"} (preview).`);
+  });
+  $("saveToday").onclick=()=>{S.todayClose=$("todayClose").value.trim()||S.todayClose;render();toast(`Today closes ${S.todayClose}. Permanent hours stay owner-only.`);};
+  $("testOrderBtn").onclick=()=>{
+    seq++;S.orders.unshift({id:"TEST"+seq,status:"test",type:"pickup",customer:"Training",phone:"—",items:[{name:"Butter Chicken",qty:1,price:18.99}],food:18.99,fee:0,tip:0,placed:"just now",driver:"",forwarded:false,messages:[],allergy:""});
+    S.screen="orders";S.orderTab="live";render();toast("TEST order in Live — never prints, forwards, or touches Money/History.");
+  };
+  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v0.3.0 preview · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
+    <p class="muted" style="margin-top:8px">Support contact and training videos connect here. For disputes, Noor helps clients and shows them how to handle them.</p>
+    <div class="actions"><button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
+  const lo=$("lockToOwner");if(lo){lo.onclick=()=>{lockNow();selectLockRole("owner");};return;}
+  if(S.role!=="owner")return;
+  $("feeExample").textContent=feeExampleText();
+  ["feeBase","feeKm","feePerKm"].forEach(id=>$(id).addEventListener("input",()=>{
+    S.feeBase=parseFloat($("feeBase").value)||0;S.feeBaseKm=parseFloat($("feeKm").value)||0;S.feePerKm=parseFloat($("feePerKm").value)||0;
+    $("feeExample").textContent=feeExampleText();
+  }));
+  $("saveOwner").onclick=()=>{S.minimum=parseFloat($("minimum").value)||0;S.taxRate=parseFloat($("taxRate").value)||0;render();toast("Business rules saved — customer page, checkout and money split follow immediately (preview).");};
+  $("gotoPage").onclick=()=>{S.screen="yourpage";render();window.scrollTo(0,0);};
+  document.querySelectorAll("[data-remove-manager]").forEach(b=>b.onclick=()=>{const m=S.managers.splice(+b.dataset.removeManager,1)[0];render();toast(`Manager access removed for ${m.name}.`,"Undo",()=>{S.managers.push(m);render();});});
+  $("addManager").onclick=()=>{const n=$("newManager").value.trim();if(!n){toast("Type a name first.");return;}
+    S.managers.push({name:n+" (manager)",pin:"set by owner"});render();toast(`Manager access given to ${n}; owner sets their PIN. Every refund carries their name.`);};
+  $("resetStaffCode").onclick=()=>toast("Staff code reset flow opens here — new code kills old sessions (preview seam).");
+  $("changeOwnerPin").onclick=()=>toast("Owner PIN change needs the current PIN first (preview seam).");
+  $("bankBtn").onclick=()=>seam("Payout bank + Stripe KYC");
+  $("autopayBtn").onclick=()=>openSheet(`<h2>Subscription autopay</h2><p class="muted" style="margin-top:8px">Card on file, separate from the payout bank. Manual pay by card link if autopay is off. A free month shifts the due date. Per-branch billing. Cancelling autopay alerts Noor's admin panel, where payments are watched manually.</p>
+    <div class="actions"><button class="btn btn-secondary" id="payLinkBtn" type="button">Send manual pay link</button>
+    <button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
+  document.addEventListener("click",function h(e){if(e.target.id==="payLinkBtn"){closeSheet();toast("Manual pay link ready (preview seam).");document.removeEventListener("click",h);}});
+  $("setupBtn").onclick=()=>{S.screen="setup";render();window.scrollTo(0,0);};
+  $("cancelBtn").onclick=()=>confirmSheet("Cancel / exit?","Data stays exportable 90 days; the ordering link shows a polite notice for 30 days. Live paid orders, refunds, disputes, Money and export keep working through any lockout.","See exit steps",()=>toast("Exit flow is a preview seam — agreement and data export connect with the backend."),true);
+}
+
+/* ============ 12 · Setup wizard ============ */
+const SETUP_STEPS=[
+  ["Owner phone + PIN","Verified by phone code, then set the owner PIN. No password. Staff code and manager codes are set here too.","Send phone code"],
+  ["Name, address, hours","The basics customers see, in the restaurant timezone.","Save basics"],
+  ["Menu","Paste a link or upload photo/PDF/scan — or add items manually. You confirm every price once before live.","Import / add menu"],
+  ["Delivery area + fee","Zone, minimum, and the delivery-company-set fee formula you enter here, with a plain example total.","Save delivery rules"],
+  ["Bank + printer","Skippable for demo; required for real paid orders, said plainly. Stripe verification status shows its fix step.","Connect / skip for demo"],
+  ["Your ordering link","Inside your website with its colours, or a Google-profile link. No website? We can build one.","Preview customer page"],
+  ["Test order + Go Live","See exactly what customers see, run a marked test order together, then go live.","Run test order"],
+];
+function viewSetup(){
+  const i=S.setupStep,[title,body,action]=SETUP_STEPS[i];
+  return `<button class="text-button" id="setupBack" type="button">← Back</button>
+  <h1>Setup</h1><p class="sub">One question per screen, big buttons, plain words. Progress saves at every step — stop and resume anytime. Done-for-you help offered; we never keep your credentials.</p>
+  <div class="progress"><div class="progress-fill" style="width:${Math.round((i+1)/SETUP_STEPS.length*100)}%"></div></div>
+  <p class="muted small">Step ${i+1} of ${SETUP_STEPS.length}</p>
+  <div class="card" style="margin-top:12px"><h2 style="font-size:19px">${title}</h2>
+    <p class="muted" style="margin-top:8px">${body}</p>
+    ${S.setupDone[i]?`<div class="note note-ok">Done (preview).</div>`:""}
+    <div style="display:grid;gap:10px;margin-top:16px">
+      <button class="btn btn-primary" id="setupAction" type="button">${action}</button>
+      ${i>0?`<button class="btn btn-secondary" id="setupPrev" type="button">Previous step</button>`:""}
+      ${i<SETUP_STEPS.length-1?`<button class="btn btn-secondary" id="setupNext" type="button">Next step</button>`:`<button class="btn btn-dark" id="setupLive" type="button">Go Live (preview)</button>`}
+    </div></div>
+  <div class="card"><h2 style="font-size:17px">Checklist</h2>
+    ${SETUP_STEPS.map((s,j)=>`<div class="switch-row"><span class="grow">${s[0]}</span><span class="badge ${S.setupDone[j]?"green":""}">${S.setupDone[j]?"Done":"To do"}</span></div>`).join("")}
+  </div>`;
+}
+function bindSetup(){
+  $("setupBack").onclick=()=>{if(S.role){S.screen="settings";render();}else{$("app").hidden=true;$("lockScreen").hidden=false;}};
+  $("setupAction").onclick=()=>{S.setupDone[S.setupStep]=true;render();toast(`Step done (preview): ${SETUP_STEPS[S.setupStep][0]}. Real setup writes to the database config.`);};
+  const prev=$("setupPrev");if(prev)prev.onclick=()=>{S.setupStep--;render();};
+  const next=$("setupNext");if(next)next.onclick=()=>{S.setupStep++;render();};
+  const live=$("setupLive");if(live)live.onclick=()=>toast("Go Live is a preview seam — ordering link activates when backend, SMS and Stripe connect.");
+}
+
+/* ============ init ============ */
+$("simAlertLock").addEventListener("click",()=>{
+  if(!S.orders.find(o=>o.status==="new"))simulateNewOrderLocked();
+  renderBanners();toast("New-order alert breaks through the lock screen — no order details shown.");
+});
+function simulateNewOrderLocked(){
+  seq++;S.orders.unshift({id:"QFC"+seq,status:"new",type:"delivery",customer:"Sample Customer",phone:"902-555-0142",address:"22 Quinpool Rd",notes:"",
+    items:[{name:"Butter Chicken",qty:1,price:18.99,opt:"Medium spice"},{name:"Garlic Naan",qty:2,price:4.49}],
+    food:27.97,fee:6,tip:4.2,placed:"just now",driver:"",forwarded:false,messages:[],allergy:""});
+}
+$("openSetupLock").addEventListener("click",()=>{
+  $("lockScreen").hidden=true;$("app").hidden=false;
+  if(!S.role){S.role="owner";const b=$("modeBadge");b.className="mode-badge owner";b.textContent="Owner mode (setup preview)";}
+  S.screen="setup";render();
+});
+$("resetSampleLock").addEventListener("click",()=>Store.reset());
+buildLock();renderBanners();
+</script>
+</body>
+</html>
