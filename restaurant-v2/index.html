@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#166534"><title>CounterDoor — Restaurant app</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--ink:#1c1917;--ink2:#57534e;--ink3:#8a8580;--line:#e7e2dc;--line2:#d6d0c8;--bg:#f7f6f4;--surface:#fff;--green:#166534;--green2:#14532d;--greenbg:#eef6f0;--amber:#92400e;--amberbg:#fdf3e3;--red:#b42318;--redbg:#fdf0ef;--r:16px;--rb:12px}
+*{box-sizing:border-box}html,body{margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit}button{cursor:pointer}
+.wrap{max-width:520px;margin:0 auto;padding:0 18px}
+.wrap.wide{max-width:860px}
+.top{display:flex;align-items:center;gap:10px;padding:18px 0 6px}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:800;font-size:19px;flex:none}
+.brand{font-size:19px;font-weight:750;letter-spacing:-.01em}.brand-sub{font-size:13px;color:var(--ink2)}
+.spacer{flex:1}.quiet{background:none;border:0;color:var(--green);font-weight:650;font-size:14.5px;padding:10px 4px;min-height:44px}
+h1{font-size:26px;line-height:1.15;margin:14px 0 6px;letter-spacing:-.02em}
+.sub{color:var(--ink2);font-size:15px;line-height:1.45;margin:0 0 16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin:14px 0}
+.card h2{font-size:18px;margin:0 0 4px}.card p{color:var(--ink2);font-size:14.5px;line-height:1.45}
+.progress{height:6px;background:#e9e5df;border-radius:99px;overflow:hidden;margin:8px 0 6px}.progress i{display:block;height:100%;background:var(--green);border-radius:99px;transition:width .25s}
+.step-label{font-size:13px;color:var(--ink2);font-weight:600}
+.tabs{display:flex;background:#efede9;border-radius:12px;padding:3px;gap:2px;margin:14px 0}
+.tab{flex:1;border:0;background:transparent;color:var(--ink2);font-size:14.5px;font-weight:650;padding:10px 6px;border-radius:9px;min-height:46px}
+.tab.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(28,25,23,.12)}
+.tab:disabled{opacity:.45;cursor:default}
+.field{margin:14px 0}.field label{display:block;font-size:14px;font-weight:650;margin-bottom:6px}
+.field .hint{font-size:13px;color:var(--ink2);font-weight:400}
+.field input,.field select,.field textarea{width:100%;min-height:52px;padding:0 14px;border:1px solid var(--line2);border-radius:var(--rb);background:#fff;font-size:16px;outline:none}
+.field textarea{padding:12px 14px;min-height:84px;resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(22,101,52,.14)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 22px;border-radius:var(--rb);border:1px solid transparent;font-size:16px;font-weight:700;text-decoration:none}
+.btn-p{background:var(--green);color:#fff}.btn-p:active{background:var(--green2)}
+.btn-s{background:#fff;border-color:var(--line2);color:var(--ink)}
+.btn-block{width:100%}.btn:disabled{opacity:.55;cursor:default}
+.btn-row{display:flex;gap:10px;margin-top:18px}.btn-row .btn-p{flex:1}
+.note{border-radius:var(--rb);padding:12px 14px;font-size:14px;line-height:1.45;margin:14px 0}
+.note-err{background:var(--redbg);color:var(--red)}.note-ok{background:var(--greenbg);color:var(--green2)}
+.note-amber{background:var(--amberbg);color:var(--amber)}.note-info{background:#f1efec;color:var(--ink2)}
+.account-row{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink2);padding:4px 0}
+.account-row b{color:var(--ink);font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.days{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
+.day{border:1px solid var(--line2);background:#fff;border-radius:99px;padding:9px 13px;font-size:14px;font-weight:650;min-height:42px}
+.day.on{background:var(--green);border-color:var(--green);color:#fff}
+.switch-row{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 0;border-bottom:1px solid var(--line)}
+.switch-row:last-child{border-bottom:0}.grow{flex:1}.switch-row .t{font-weight:650;font-size:15.5px}.switch-row .d{font-size:13.5px;color:var(--ink2)}
+.sw{width:54px;height:32px;border-radius:99px;border:0;background:#d8d2ca;position:relative;flex:none;padding:0}
+.sw i{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .18s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.sw.on{background:var(--green)}.sw.on i{left:25px}
+.menu-list{max-height:300px;overflow:auto;margin:10px -4px 0;padding:0 4px}
+.menu-group{font-size:13px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);margin:16px 0 4px}
+.menu-item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.menu-item:last-child{border-bottom:0}.menu-item .n{font-weight:600;font-size:15.5px}.menu-item .p{color:var(--ink2);font-size:14px}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;background:#efede9;color:var(--ink2)}
+.badge.green{background:var(--greenbg);color:var(--green2)}.badge.amber{background:var(--amberbg);color:var(--amber)}.badge.red{background:var(--redbg);color:var(--red)}
+.link-box{display:flex;gap:8px}.link-box input{flex:1;min-height:52px;padding:0 14px;border:1px solid var(--line2);border-radius:var(--rb);font-size:14.5px;background:#faf9f7}
+.checks{list-style:none;margin:12px 0;padding:0}.checks li{display:flex;gap:10px;padding:8px 0;font-size:15px;align-items:flex-start}
+.checks .ic{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:13px;font-weight:800;margin-top:1px}
+.ic.done{background:var(--green);color:#fff}.ic.todo{background:#efede9;color:var(--ink2)}
+/* PIN lock */
+.lock{max-width:420px;margin:0 auto;padding:0 18px}
+.dots{display:flex;gap:14px;justify-content:center;margin:22px 0 8px}
+.dot{width:15px;height:15px;border-radius:50%;border:2px solid var(--line2)}
+.dot.f{background:var(--ink);border-color:var(--ink)}.dot.e{background:var(--red);border-color:var(--red)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.key{min-height:68px;border:1px solid var(--line);background:#fff;border-radius:14px;font-size:26px;font-weight:600}
+.key:active{background:#f1efec}.key:disabled{opacity:.4}.key-blank{border:0;background:transparent}
+/* daily app */
+.app-head{position:sticky;top:0;background:rgba(247,246,244,.94);backdrop-filter:blur(10px);z-index:20;border-bottom:1px solid var(--line)}
+.app-head-in{max-width:860px;margin:0 auto;padding:12px 18px;display:flex;align-items:center;gap:10px}
+.app-name{font-size:17px;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{padding:6px 0 110px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chip{border:1px solid var(--line2);background:#fff;border-radius:99px;padding:9px 15px;font-size:14px;font-weight:650;white-space:nowrap;min-height:42px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.order{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0}
+.order .head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.order .num{font-size:17px;font-weight:800}.order .who{color:var(--ink2);font-size:14.5px}
+.order ul{list-style:none;margin:10px 0;padding:0}.order li{padding:3px 0;font-size:15px}
+.order li .opt{color:var(--ink2);font-size:13.5px}
+.order .act{display:flex;gap:10px;margin-top:12px}.order .act .btn{flex:1;min-height:50px;font-size:15px}
+.empty{text-align:center;color:var(--ink2);padding:44px 20px;font-size:15px}
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.97);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:30}
+.bottom-nav-in{max-width:640px;margin:0 auto;display:flex}
+.nav-btn{flex:1;background:none;border:0;padding:9px 2px 8px;font-size:12px;font-weight:650;color:var(--ink2);display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px;position:relative}
+.nav-btn svg{width:23px;height:23px}.nav-btn.on{color:var(--green)}
+.nav-badge{position:absolute;top:4px;right:calc(50% - 22px);background:var(--red);color:#fff;font-size:11px;font-weight:800;border-radius:99px;min-width:19px;height:19px;display:grid;place-items:center;padding:0 5px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.stat .v{font-size:24px;font-weight:800}.stat .l{font-size:13px;color:var(--ink2);margin-top:2px}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv:last-child{border-bottom:0}.kv .k{color:var(--ink2)}
+.sheet-bg{position:fixed;inset:0;background:rgba(28,25,23,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:22px 20px calc(22px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 6px;font-size:20px}
+.toast{position:fixed;left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;border-radius:13px;padding:14px 16px;font-size:14.5px;z-index:80;display:none;max-width:520px;margin:0 auto}
+footer{padding:22px 18px 34px;text-align:center;color:var(--ink3);font-size:12.5px}
+.banner{border-radius:var(--rb);padding:12px 14px;font-size:14px;font-weight:600;margin:12px 0}
+.banner-amber{background:var(--amberbg);color:var(--amber)}.banner-red{background:var(--redbg);color:var(--red)}
+@media(max-width:420px){.grid2{grid-template-columns:1fr 1fr}.grid2.stack{grid-template-columns:1fr}h1{font-size:24px}.card{padding:18px}}
+</style></head>
+<body>
+<div id="root"></div>
+<div id="sheet"></div>
+<div class="toast" id="toast" role="status"></div>
+<script>window.CounterDoorConfig={restaurantApp:true};</script>
+<script src="counterdoor-engine.js"></script>
+<script>
+"use strict";
+const VERSION="v2.0.0";
+const CD=window.CounterDoorEngine;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=c=>"$"+(Math.max(0,Math.round(c||0))/100).toFixed(2);
+const DAYS=[["mon","Mon"],["tue","Tue"],["wed","Wed"],["thu","Thu"],["fri","Fri"],["sat","Sat"],["sun","Sun"]];
+const ROLE_LABEL={staff:"Staff",manager:"Manager",owner:"Owner"};
+const S={screen:"boot",authMode:"login",step:2,role:null,lockRole:"staff",entry:"",lockBusy:false,
+  pinStatus:null,pinError:"",nav:"orders",orderTab:"live",menuSearch:"",moneyRange:"today",
+  historySearch:"",inviteMode:false,notice:"",error:"",busy:false,setupDone:false,lastKey:"",cooldownUntil:{}};
+let toastTimer=null;
+function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display="none",3800);}
+function status(){return CD?CD.status():{signedIn:false,memberRole:null,email:""};}
+function membership(){return CD&&CD.membership?CD.membership():null;}
+function shelf(){return CD&&CD.getShelf?CD.getShelf():null;}
+function rest(){const sh=shelf();return sh&&sh.restaurant?sh.restaurant:null;}
+function cfg(){const sh=shelf();return sh&&sh.config?sh.config:{};}
+function pinsReady(){const p=S.pinStatus;return !!(p&&p.staff_set&&p.manager_set&&p.owner_set);}
+function progressKey(){const m=membership();return "cd-v2-setup-"+((m&&(m.slug||m.restaurantId))||status().email||"new");}
+function loadProgress(){try{return JSON.parse(localStorage.getItem(progressKey())||"{}");}catch(e){return{};}}
+function saveProgress(patch){try{const p={...loadProgress(),...patch};localStorage.setItem(progressKey(),JSON.stringify(p));}catch(e){}}
+function setupComplete(){
+  const p=loadProgress();if(p.done)return true;
+  const r=rest(),sh=shelf();
+  return !!(r&&r.name&&r.address&&r.phone&&sh&&(sh.items||[]).length&&pinsReady());
+}
+function customerLink(){
+  const r=rest();const slug=r?r.slug:"";
+  const base=new URL("../",location.href).href;
+  return slug&&slug!=="punjabi-kitchen"?base+"?restaurant="+encodeURIComponent(slug):base;
+}
+function plain(e){return CD?CD.plainError(e&&e.message||e):String(e&&e.message||e);}
+
+/* ---------- state routing ---------- */
+async function refreshPinStatus(){
+  if(!status().signedIn||!status().memberRole){S.pinStatus=null;return;}
+  try{S.pinStatus=await CD.pinStatus();S.pinError="";}
+  catch(e){S.pinError=plain(e);}
+}
+function route(){
+  const st=status();
+  if(S.screen==="recovery")return render();
+  if(!st.signedIn){S.screen="auth";S.role=null;}
+  else if(!st.memberRole){S.screen="setup";S.step=2;}
+  else if(st.memberRole!=="owner"&&!pinsReady()){S.screen="waiting";}
+  else if(!setupComplete()||(loadProgress().step&&!loadProgress().done)){
+    S.screen="setup";
+    const p=loadProgress();
+    if(p.step&&p.step>=2&&p.step<=7)S.step=p.step;
+    else{const r=rest(),sh=shelf();
+      S.step=!(r&&r.address&&r.phone)?2:!(sh&&(sh.items||[]).length)?4:!pinsReady()?6:7;}
+  }
+  else if(!S.role){S.screen="lock";}
+  else{S.screen="app";}
+  render();
+}
+function stateKey(){
+  const st=status(),r=rest();
+  return [st.signedIn,st.memberRole,r?r.slug:"",pinsReady(),S.screen,S.step,S.role].join("|");
+}
+function captureForm(){
+  const vals={};let focus=null;
+  document.querySelectorAll("#root input,#root textarea,#root select").forEach(el=>{
+    if(el.id){vals[el.id]=el.type==="checkbox"?el.checked:el.value;
+      if(document.activeElement===el)focus=el.id;}});
+  return{vals,focus};
+}
+function restoreForm(c){
+  if(!c)return;
+  Object.entries(c.vals).forEach(([id,v])=>{const el=$(id);if(!el)return;
+    if(el.type==="checkbox")el.checked=!!v;else if(el.value!==v)el.value=v;});
+  if(c.focus&&$(c.focus)){const el=$(c.focus);el.focus();
+    try{el.setSelectionRange(el.value.length,el.value.length);}catch(e){}}
+}
+function render(){
+  const cap=captureForm();
+  const r=$("root");
+  if(S.screen==="boot")r.innerHTML=`<div class="wrap">${brand()}<p class="sub" style="margin-top:24px">Loading…</p></div>`;
+  else if(S.screen==="auth")r.innerHTML=viewAuth();
+  else if(S.screen==="recovery")r.innerHTML=viewRecovery();
+  else if(S.screen==="waiting")r.innerHTML=viewWaiting();
+  else if(S.screen==="setup")r.innerHTML=viewSetup();
+  else if(S.screen==="lock")r.innerHTML=viewLock();
+  else r.innerHTML=viewApp();
+  bind();
+  restoreForm(cap);
+  S.lastKey=stateKey();
+}
+function brand(sub){
+  return `<div class="top"><div class="logo" aria-hidden="true">C</div>
+    <div><div class="brand">CounterDoor</div><div class="brand-sub">${esc(sub||"Restaurant app")}</div></div></div>`;
+}
+function accountRow(){
+  const st=status();
+  return `<div class="account-row"><span>Signed in as <b>${esc(st.email||"owner")}</b></span><span class="spacer"></span>
+    <button class="quiet" id="signOutBtn" type="button">Sign out</button></div>`;
+}
+function errNote(){return S.error?`<div class="note note-err" role="alert">${esc(S.error)}</div>`:"";}
+function okNote(){return S.notice?`<div class="note note-ok">${esc(S.notice)}</div>`:"";}
+
+/* ---------- 1 · Account ---------- */
+function viewAuth(){
+  const create=S.authMode==="create";
+  return `<div class="wrap">${brand()}
+  <h1>${create?"Create your account":"Welcome back"}</h1>
+  <p class="sub">${create?"Set up your own restaurant in a few short steps.":"Log in to your restaurant."}</p>
+  <div class="tabs" role="tablist">
+    <button class="tab ${!create?"on":""}" id="tabLogin" type="button">Log in</button>
+    <button class="tab ${create?"on":""}" id="tabCreate" type="button">Create account</button>
+  </div>
+  ${errNote()}${okNote()}
+  <div class="field"><label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" inputmode="email" placeholder="owner@example.com"></div>
+  <div class="field"><label for="password">Password</label>
+    <input id="password" type="password" autocomplete="${create?"new-password":"current-password"}" placeholder="Password"></div>
+  <button class="btn btn-p btn-block" id="authBtn" type="button" ${S.busy?"disabled":""}>${S.busy?"Please wait…":create?"Create account":"Log in"}</button>
+  <button class="btn btn-s btn-block" id="googleBtn" type="button" style="margin-top:10px">Continue with Google</button>
+  ${create?"":`<div style="text-align:center;margin-top:6px"><button class="quiet" id="forgotBtn" type="button">Forgot password?</button></div>`}
+  <footer>CounterDoor restaurant app · ${VERSION}</footer></div>`;
+}
+function viewRecovery(){
+  return `<div class="wrap">${brand()}${accountRow()}
+  <h1>Choose a new password</h1><p class="sub">Use at least 8 characters.</p>
+  ${errNote()}${okNote()}
+  <div class="field"><label for="newPassword">New password</label>
+    <input id="newPassword" type="password" autocomplete="new-password" placeholder="New password"></div>
+  <button class="btn btn-p btn-block" id="savePasswordBtn" type="button">Save new password</button>
+  <footer>CounterDoor restaurant app · ${VERSION}</footer></div>`;
+}
+function viewWaiting(){
+  const r=rest();
+  return `<div class="wrap">${brand(r?r.name:"Restaurant app")}${accountRow()}
+  <div class="card"><h2>Setup is not finished yet</h2>
+  <p>The owner needs to finish setup and create the staff PINs before this device can open the order app.</p></div>
+  <footer>CounterDoor restaurant app · ${VERSION}</footer></div>`;
+}
+
+/* ---------- 2–7 · Setup cards ---------- */
+const STEP_TITLES={2:"Restaurant identity",3:"Hours",4:"Menu",5:"Ordering basics",6:"Staff access",7:"Your ordering link"};
+function viewSetup(){
+  const step=S.step;
+  const body=step===2?setupIdentity():step===3?setupHours():step===4?setupMenu():
+    step===5?setupOrdering():step===6?setupPins():setupLink();
+  return `<div class="wrap">${brand("Set up your restaurant")}${accountRow()}
+  <div class="step-label" style="margin-top:10px">Step ${step} of 7 · ${STEP_TITLES[step]}</div>
+  <div class="progress"><i style="width:${Math.round(step/7*100)}%"></i></div>
+  ${errNote()}${okNote()}${body}
+  <footer>Progress saves as you go · ${VERSION}</footer></div>`;
+}
+function setupNav(nextLabel,opts){
+  opts=opts||{};
+  return `<div class="btn-row">
+    ${S.step>2?`<button class="btn btn-s" id="backBtn" type="button">Back</button>`:""}
+    <button class="btn btn-p" id="nextBtn" type="button" ${S.busy?"disabled":""}>${S.busy?"Saving…":esc(nextLabel)}</button></div>
+    ${opts.skip?`<div style="text-align:center"><button class="quiet" id="skipBtn" type="button">${esc(opts.skip)}</button></div>`:""}`;
+}
+function setupIdentity(){
+  const r=rest()||{},sh=cfg().shelf||{};
+  const noRest=!status().memberRole;
+  return `<h1>Your restaurant</h1>
+  <p class="sub">The basics customers see. Logo and GST/HST can wait.</p>
+  <div class="card">
+    <div class="field"><label for="rName">Restaurant name</label>
+      <input id="rName" type="text" autocomplete="organization" placeholder="e.g. Punjabi Kitchen" value="${esc(r.name||"")}"></div>
+    <div class="field"><label for="rAddress">Address</label>
+      <input id="rAddress" type="text" autocomplete="street-address" placeholder="Street, city, province" value="${esc(r.address||"")}"></div>
+    <div class="field"><label for="rPhone">Restaurant phone</label>
+      <input id="rPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="902-555-0100" value="${esc(r.phone||"")}"></div>
+    <div class="grid2 stack">
+      <div class="field"><label for="rLogo">Logo link <span class="hint">optional</span></label>
+        <input id="rLogo" type="url" placeholder="https://…" value="${esc(cfg().logo_url||"")}"></div>
+      <div class="field"><label for="rGst">GST/HST number <span class="hint">optional</span></label>
+        <input id="rGst" type="text" placeholder="Add later if unsure" value="${esc(sh.gst_hst||"")}"></div>
+    </div>
+  </div>
+  ${noRest?`<div class="note note-info">Joining a restaurant that already exists?
+    <button class="quiet" id="inviteToggle" type="button" style="min-height:0;padding:2px">Use an invite code</button></div>
+    ${S.inviteMode?`<div class="card"><div class="field"><label for="inviteCode">Invite code</label>
+      <input id="inviteCode" type="text" autocapitalize="characters" spellcheck="false" placeholder="CD-XXXXX-XXXXX"></div>
+      <button class="btn btn-s btn-block" id="inviteBtn" type="button">Join with invite code</button></div>`:""}`:""}
+  ${setupNav("Save and continue")}`;
+}
+function hoursPrefill(){
+  const h=cfg().hours||{};
+  const first=DAYS.map(([d])=>h[d]).find(x=>x&&x.open&&x.close)||{open:"11:00",close:"22:00"};
+  const openDays=DAYS.filter(([d])=>h[d]&&h[d].open&&!h[d].closed).map(([d])=>d);
+  return{open:first.open,close:first.close,days:openDays.length?openDays:DAYS.map(([d])=>d)};
+}
+function setupHours(){
+  const hp=hoursPrefill();
+  return `<h1>Opening hours</h1>
+  <p class="sub">One set of hours for now. Holiday changes live in Settings later.</p>
+  <div class="card">
+    <div class="grid2">
+      <div class="field"><label for="openTime">Opens</label><input id="openTime" type="time" value="${esc(hp.open)}"></div>
+      <div class="field"><label for="closeTime">Closes</label><input id="closeTime" type="time" value="${esc(hp.close)}"></div>
+    </div>
+    <div class="field"><label>Open on</label>
+      <div class="days">${DAYS.map(([d,label])=>
+        `<button class="day ${hp.days.includes(d)?"on":""}" data-day="${d}" type="button" aria-pressed="${hp.days.includes(d)}">${label}</button>`).join("")}</div></div>
+  </div>
+  ${setupNav("Save and continue")}`;
+}
+function menuGroups(){const sh=shelf();return sh&&sh.groups?sh.groups:[];}
+function menuItems(){const sh=shelf();return sh&&sh.items?sh.items:[];}
+function setupMenu(){
+  const groups=menuGroups(),items=menuItems();
+  const gname={};groups.forEach(g=>gname[g.id]=g.name);
+  const list=groups.map(g=>{
+    const gi=items.filter(i=>i.group_id===g.id);
+    if(!gi.length)return"";
+    return `<div class="menu-group">${esc(g.name)}</div>`+gi.map(i=>
+      `<div class="menu-item"><span class="grow"><span class="n">${esc(i.name)}</span></span><span class="p">${money(i.price_cents)}</span></div>`).join("");
+  }).join("");
+  const ungrouped=items.filter(i=>!gname[i.group_id]);
+  return `<h1>Your menu</h1>
+  <p class="sub">Items and prices are enough to start. Photos and deals come later in the app.</p>
+  <div class="card">
+    ${items.length?`<p style="margin-top:0"><b>${items.length} item${items.length===1?"":"s"}</b> on the menu.</p>
+      <div class="menu-list">${list}${ungrouped.length?`<div class="menu-group">Menu</div>`+ungrouped.map(i=>
+        `<div class="menu-item"><span class="grow"><span class="n">${esc(i.name)}</span></span><span class="p">${money(i.price_cents)}</span></div>`).join(""):""}</div>`
+      :`<p style="margin-top:0">No items yet. Add your first item below, or paste a list.</p>`}
+  </div>
+  <div class="card"><h2>Add an item</h2>
+    <div class="field"><label for="itemName">Item name</label><input id="itemName" type="text" placeholder="e.g. Butter Chicken"></div>
+    <div class="grid2">
+      <div class="field"><label for="itemPrice">Price ($)</label><input id="itemPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="16.99"></div>
+      <div class="field"><label for="itemGroup">Group</label>
+        <input id="itemGroup" type="text" list="groupList" placeholder="Mains">
+        <datalist id="groupList">${groups.map(g=>`<option value="${esc(g.name)}">`).join("")}</datalist></div>
+    </div>
+    <button class="btn btn-s btn-block" id="addItemBtn" type="button">Add item</button>
+    <div class="field" style="margin-top:18px"><label for="pasteMenu">Or paste a list <span class="hint">one per line: Name | price | group</span></label>
+      <textarea id="pasteMenu" placeholder="Butter Chicken | 16.99 | Mains&#10;Garlic Naan | 4.49 | Breads"></textarea></div>
+    <button class="btn btn-s btn-block" id="pasteBtn" type="button">Add pasted items</button>
+  </div>
+  ${setupNav(items.length?"Save and continue":"Add at least one item to continue")}`;
+}
+function switchRow(id,title,desc,on){
+  return `<div class="switch-row"><span class="grow"><span class="t">${esc(title)}</span>
+    ${desc?`<br><span class="d">${esc(desc)}</span>`:""}</span>
+    <button class="sw ${on?"on":""}" id="${id}" type="button" role="switch" aria-checked="${!!on}" aria-label="${esc(title)}"><i></i></button></div>`;
+}
+function setupOrdering(){
+  const c=cfg();
+  const pickup=c.pickup_enabled!==false,delivery=c.delivery_enabled!==false;
+  const zone=c.delivery_zone||{};
+  return `<h1>Ordering basics</h1>
+  <p class="sub">How customers can order, and what they pay.</p>
+  <div class="card">
+    ${switchRow("swPickup","Pickup","Customers collect at the counter",pickup)}
+    ${switchRow("swDelivery","Delivery","Orders go out with a delivery company",delivery)}
+    <div class="grid2">
+      <div class="field"><label for="prepMin">Prep time (minutes)</label>
+        <input id="prepMin" type="number" min="1" max="180" inputmode="numeric" value="${esc(c.prep_default_min||25)}"></div>
+      <div class="field"><label for="taxRate">Tax rate (%)</label>
+        <input id="taxRate" type="number" min="0" max="30" step="0.01" inputmode="decimal" value="${esc(((c.tax_rate_bp||0)/100).toFixed(2).replace(/\.?0+$/,"")||"0")}"></div>
+    </div>
+    <div class="field"><label for="minimum">Minimum order ($) <span class="hint">0 for none</span></label>
+      <input id="minimum" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(((c.minimum_order_cents||0)/100).toFixed(2))}"></div>
+  </div>
+  <div class="card" id="deliveryCard" ${delivery?"":"hidden"}><h2>Delivery area and fee</h2>
+    <div class="field"><label for="zoneLabel">Area you deliver to</label>
+      <input id="zoneLabel" type="text" placeholder="e.g. Halifax peninsula and nearby" value="${esc(zone.label||"")}"></div>
+    <div class="grid2">
+      <div class="field"><label for="feeBase">Base fee ($)</label>
+        <input id="feeBase" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(((c.fee_base_cents||500)/100).toFixed(2))}"></div>
+      <div class="field"><label for="feeKm">Covers up to (km)</label>
+        <input id="feeKm" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(c.fee_base_km||3)}"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="feePerKm">Extra per km ($)</label>
+        <input id="feePerKm" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(((c.fee_per_km_cents||100)/100).toFixed(2))}"></div>
+      <div class="field"><label for="zoneMax">Farthest delivery (km)</label>
+        <input id="zoneMax" type="number" min="1" step="1" inputmode="numeric" value="${esc(zone.max_km||20)}"></div>
+    </div>
+  </div>
+  ${setupNav("Save and continue")}`;
+}
+function setupPins(){
+  const p=S.pinStatus||{};
+  const row=(role,set)=>`<div class="field"><label for="pin-${role}">${ROLE_LABEL[role]} PIN
+    ${set?`<span class="badge green">already set</span>`:""}</label>
+    <input id="pin-${role}" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6"
+      placeholder="${set?"Leave blank to keep":"6 digits"}"></div>`;
+  return `<h1>Staff access</h1>
+  <p class="sub">Three different 6-digit PINs for the shared tablet. Staff see orders and stock; managers can refund; the owner sees everything.</p>
+  <div class="card">
+    ${row("staff",p.staff_set)}${row("manager",p.manager_set)}${row("owner",p.owner_set)}
+    <div class="field"><label for="ownerPhone">Owner recovery phone <span class="hint">optional, for a forgotten owner PIN</span></label>
+      <input id="ownerPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="902-555-0100"></div>
+    <p style="margin-bottom:0">PINs are stored hashed on the server, never on this device. Five wrong tries pause that login.</p>
+  </div>
+  ${setupNav("Save PINs and continue")}`;
+}
+function setupLink(){
+  const r=rest()||{},link=customerLink();
+  const items=menuItems().length;
+  return `<h1>Your ordering link</h1>
+  <p class="sub">This is the link customers order from. Put it inside your website, or share it on its own.</p>
+  <div class="card">
+    <div class="link-box"><input id="orderLink" type="text" readonly value="${esc(link)}">
+      <button class="btn btn-s" id="copyLinkBtn" type="button">Copy</button></div>
+    <div class="btn-row">
+      <a class="btn btn-s" href="${esc(link)}" target="_blank" rel="noopener" style="flex:1">Preview customer page</a>
+      <button class="btn btn-s" id="shareLinkBtn" type="button" style="flex:1">Share link</button>
+    </div>
+    <ul class="checks">
+      <li><span class="ic done">✓</span><span><b>${esc(r.name||"Restaurant")}</b> identity and hours saved</span></li>
+      <li><span class="ic ${items?"done":"todo"}">${items?"✓":"!"}</span><span>${items} menu item${items===1?"":"s"} with prices</span></li>
+      <li><span class="ic ${pinsReady()?"done":"todo"}">${pinsReady()?"✓":"!"}</span><span>Staff, Manager and Owner PINs</span></li>
+      <li><span class="ic todo">!</span><span><b>Bank and payouts</b> — add later in Settings → Payments. Paid orders stay off until then.</span></li>
+    </ul>
+  </div>
+  ${setupNav("Finish setup and enter app")}`;
+}
+
+/* ---------- Daily PIN lock ---------- */
+function viewLock(){
+  const r=rest();
+  const tabs=["staff","manager","owner"].map(role=>{
+    const allowed=CD.roleAllowed(role);
+    return `<button class="tab ${S.lockRole===role?"on":""}" data-lock-role="${role}" type="button"
+      ${allowed?"":"disabled"}>${ROLE_LABEL[role]}</button>`;}).join("");
+  const keys=["1","2","3","4","5","6","7","8","9","","0","back"].map(k=>{
+    if(k==="")return`<span class="key key-blank"></span>`;
+    if(k==="back")return`<button class="key" data-key="back" type="button" aria-label="Delete last digit">⌫</button>`;
+    return`<button class="key" data-key="${k}" type="button">${k}</button>`;}).join("");
+  return `<div class="lock">${brand(r?r.name:"Restaurant app")}${accountRow()}
+  <h1 style="text-align:center">${ROLE_LABEL[S.lockRole]} login</h1>
+  <p class="sub" style="text-align:center;margin-bottom:0">Enter the 6-digit ${ROLE_LABEL[S.lockRole].toLowerCase()} PIN.</p>
+  ${errNote()}${okNote()}
+  <div class="tabs" role="tablist">${tabs}</div>
+  <div class="dots">${Array.from({length:6},(_,i)=>`<span class="dot ${i<S.entry.length?"f":""}"></span>`).join("")}</div>
+  <div class="pad">${keys}</div>
+  ${S.lockRole==="owner"?`<div style="text-align:center;margin-top:10px">
+    <button class="quiet" id="forgotPinBtn" type="button">Forgot owner PIN?</button></div>`:""}
+  <footer>${esc(r?r.name:"")} · ${VERSION}</footer></div>`;
+}
+
+/* ---------- Daily app ---------- */
+const NAV=[
+  ["orders","Orders",'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8h6M9 12h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'],
+  ["menu","Menu",'<path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'],
+  ["money","Money",'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 6v12M15.5 9.2c-.7-1-2-1.4-3.5-1.4-1.9 0-3.2 1-3.2 2.3 0 3.2 6.9 1.6 6.9 4.4 0 1.4-1.5 2.3-3.7 2.3-1.6 0-3-.6-3.7-1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'],
+  ["history","History",'<path d="M4 12a8 8 0 1 1 2.3 5.6M4 12H2m2 0 1.5-3M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ["settings","Settings",'<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'],
+];
+function orders(){return CD?CD.listOrders():[];}
+function newCount(){return orders().filter(o=>o.status==="new").length;}
+function viewApp(){
+  const r=rest(),st=status();
+  const body=S.nav==="orders"?viewOrders():S.nav==="menu"?viewMenu():
+    S.nav==="money"?viewMoney():S.nav==="history"?viewHistory():viewSettings();
+  const nav=NAV.filter(([id])=>id!=="money"||S.role!=="staff").map(([id,label,icon])=>
+    `<button class="nav-btn ${S.nav===id?"on":""}" data-nav="${id}" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${label}
+      ${id==="orders"&&newCount()?`<span class="nav-badge">${newCount()}</span>`:""}</button>`).join("");
+  return `<div class="app-head"><div class="app-head-in">
+    <div class="logo" style="width:34px;height:34px;font-size:16px" aria-hidden="true">C</div>
+    <span class="app-name">${esc(r?r.name:"Restaurant")}</span>
+    <span class="badge ${st.lastError?"red":"green"}">${st.lastError?"Connection problem":"Online"}</span>
+    <span class="spacer"></span><span class="badge">${ROLE_LABEL[S.role]||""}</span>
+    <button class="quiet" id="lockBtn" type="button">Lock</button></div></div>
+  <div class="wrap wide"><main>
+    ${st.lastError?`<div class="banner banner-red">${esc(st.lastError)}
+      <button class="quiet" id="retryBtn" type="button" style="color:inherit;text-decoration:underline">Try again</button></div>`:""}
+    ${errNote()}${okNote()}${body}
+    <footer>${esc(r?r.name:"")} · ${VERSION}</footer>
+  </main></div>
+  <nav class="bottom-nav"><div class="bottom-nav-in">${nav}</div></nav>`;
+}
+const STATUS_LABEL={awaiting_payment:"Awaiting payment",new:"New order",scheduled:"Scheduled",
+  preparing:"Being prepared",ready:"Ready",delivery:"Being delivered",delivered:"Delivered",
+  rejected:"Rejected",cancelled:"Cancelled",noshow:"No-show",expired:"Expired"};
+function orderAction(o){
+  if(o.status==="new")return`<button class="btn btn-p" data-act="accept" data-id="${esc(o.id)}" type="button">Accept order</button>
+    <button class="btn btn-s" data-act="reject" data-id="${esc(o.id)}" type="button">Reject</button>`;
+  if(o.status==="scheduled")return`<button class="btn btn-p" data-act="accept" data-id="${esc(o.id)}" type="button">Start cooking</button>`;
+  if(o.status==="preparing")return`<button class="btn btn-p" data-act="ready" data-id="${esc(o.id)}" type="button">Mark ready</button>`;
+  if(o.status==="ready"&&o.fulfilment==="pickup")return`<button class="btn btn-p" data-act="handed" data-id="${esc(o.id)}" type="button">Handed to customer</button>`;
+  if(o.status==="ready")return`<button class="btn btn-p" data-act="pickedup" data-id="${esc(o.id)}" type="button">Driver picked up · code ${esc(String(o.id).slice(-3))}</button>`;
+  if(o.status==="delivery")return`<button class="btn btn-p" data-act="delivered" data-id="${esc(o.id)}" type="button">Mark delivered</button>`;
+  return"";
+}
+function orderCard(o,full){
+  const when=o.placedAt?new Date(o.placedAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
+  return `<article class="order"><div class="head">
+    <span class="num">${esc(o.id)}</span>
+    <span class="badge ${o.status==="new"?"amber":o.status==="delivered"?"green":""}">${STATUS_LABEL[o.status]||esc(o.status)}</span>
+    <span class="badge">${o.fulfilment==="delivery"?"Delivery":"Pickup"}</span>
+    <span class="spacer"></span><span class="who">${esc(when)} · ${money(o.totalCents)}</span></div>
+    <div class="who" style="margin-top:4px">${esc(o.customer||"Customer")}${o.phone?" · "+esc(o.phone):""}</div>
+    ${full?`<ul>${(o.items||[]).map(i=>`<li>${i.qty} × ${esc(i.name)}${i.opt?` <span class="opt">(${esc(i.opt)})</span>`:""}</li>`).join("")}</ul>
+    ${o.allergy?`<div class="note note-amber" style="margin:8px 0">Allergy: ${esc(o.allergy)}</div>`:""}
+    ${o.notes?`<div class="who">Note: ${esc(o.notes)}</div>`:""}`:""}
+    <div class="act">${orderAction(o)}
+      <button class="btn btn-s" data-open-order="${esc(o.id)}" type="button">Details</button></div>
+  </article>`;
+}
+function viewOrders(){
+  const all=orders().slice().reverse();
+  const tabs=[["live","Live"],["ready","Ready"],["delivery","In delivery"],["all","All"]];
+  const inTab=o=>S.orderTab==="live"?["new","preparing","scheduled","awaiting_payment"].includes(o.status)
+    :S.orderTab==="ready"?o.status==="ready"
+    :S.orderTab==="delivery"?o.status==="delivery"
+    :o.status!=="awaiting_payment";
+  const list=all.filter(inTab);
+  const paused=CD.getConfig().pausedUntil>Date.now();
+  return `<h1>Orders</h1>
+  ${paused?`<div class="banner banner-amber">Orders are paused until ${new Date(CD.getConfig().pausedUntil).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}.
+    <button class="quiet" id="resumeBtn" type="button" style="color:inherit;text-decoration:underline">Resume now</button></div>`:""}
+  <div class="chips">${tabs.map(([id,label])=>{
+    const n=all.filter(o=>id==="live"?["new","preparing","scheduled","awaiting_payment"].includes(o.status)
+      :id==="ready"?o.status==="ready":id==="delivery"?o.status==="delivery":o.status!=="awaiting_payment").length;
+    return`<button class="chip ${S.orderTab===id?"on":""}" data-order-tab="${id}" type="button">${label}${n?" · "+n:""}</button>`;}).join("")}</div>
+  ${list.length?list.map(o=>orderCard(o,S.orderTab==="live")).join("")
+    :`<div class="empty">No orders here right now.</div>`}`;
+}
+function viewMenu(){
+  const groups=menuGroups(),items=menuItems(),stock=CD.getStock();
+  const q=S.menuSearch.trim().toLowerCase();
+  const match=i=>!q||i.name.toLowerCase().includes(q);
+  const section=(title,gi)=>gi.length?`<div class="menu-group">${esc(title)}</div>`+gi.map(i=>{
+    const on=stock[i.client_key]!==undefined?stock[i.client_key]:i.in_stock;
+    return `<div class="menu-item"><span class="grow"><span class="n">${esc(i.name)}</span>
+      ${i.is_offer?` <span class="badge amber">Deal</span>`:""}<br><span class="p">${money(i.price_cents)}${on?"":" · Out of stock"}</span></span>
+      ${S.role==="owner"?`<button class="quiet" data-edit-item="${esc(i.id)}" type="button">Edit</button>`:""}
+      <button class="sw ${on?"on":""}" data-stock="${esc(i.client_key)}" type="button" role="switch"
+        aria-checked="${!!on}" aria-label="${esc(i.name)} in stock"><i></i></button></div>`;}).join(""):"";
+  const gname={};groups.forEach(g=>gname[g.id]=g.name);
+  return `<h1>Menu</h1><p class="sub">Switch an item off when it runs out. Deals switched off disappear from the customer page.</p>
+  <div class="field"><input id="menuSearch" type="search" placeholder="Search menu" value="${esc(S.menuSearch)}"></div>
+  <div class="card">${groups.map(g=>section(g.name,items.filter(i=>i.group_id===g.id&&match(i)))).join("")}
+    ${section("Menu",items.filter(i=>!gname[i.group_id]&&match(i)))}
+    ${!items.length?`<p>No menu items yet.</p>`:""}</div>
+  ${S.role==="owner"?`<button class="btn btn-p btn-block" id="addItemDailyBtn" type="button">Add menu item</button>`:""}`;
+}
+function moneyOrders(){
+  const now=Date.now(),span=S.moneyRange==="today"?1:S.moneyRange==="week"?7:30;
+  return orders().filter(o=>o.status==="delivered"&&o.placedAt&&
+    now-new Date(o.placedAt).getTime()<=span*86400000);
+}
+function viewMoney(){
+  if(S.role==="staff")return`<h1>Money</h1><div class="card"><p>Money needs manager or owner access. Lock the app and use the manager or owner PIN.</p></div>`;
+  const list=moneyOrders();
+  const food=list.reduce((s,o)=>s+(o.foodCents||0)-(o.discountCents||0),0);
+  const fees=list.reduce((s,o)=>s+(o.feeCents||0)+(o.tipCents||0),0);
+  const refunds=list.reduce((s,o)=>s+(o.refund?o.refund.amountCents:0),0);
+  const counts={};list.forEach(o=>(o.items||[]).forEach(i=>counts[i.name]=(counts[i.name]||0)+i.qty));
+  const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  return `<h1>Money</h1>
+  ${S.role==="owner"?`<div class="chips">${[["today","Today"],["week","7 days"],["month","30 days"]].map(([id,label])=>
+    `<button class="chip ${S.moneyRange===id?"on":""}" data-money-range="${id}" type="button">${label}</button>`).join("")}</div>`:""}
+  <div class="stat-grid">
+    <div class="stat"><div class="v">${money(food)}</div><div class="l">Food sales</div></div>
+    <div class="stat"><div class="v">${list.length}</div><div class="l">Delivered orders</div></div>
+    <div class="stat"><div class="v">${list.length?money(food/list.length):"$0.00"}</div><div class="l">Average order</div></div>
+    <div class="stat"><div class="v">${money(refunds)}</div><div class="l">Refunds recorded</div></div>
+  </div>
+  ${S.role==="owner"?`<div class="card"><h2>Payouts</h2>
+    <div class="kv"><span class="k">Delivery fees + tips to delivery side</span><span>${money(fees)}</span></div>
+    <div class="kv"><span class="k">Bank and payouts</span><span class="badge amber">Not connected</span></div>
+    <p>Add bank and payout details in Settings → Payments. Paid orders stay off until then; no payout date is promised before connection.</p></div>
+  ${top.length?`<div class="card"><h2>Best sellers</h2>${top.map(([n,c])=>
+    `<div class="kv"><span>${esc(n)}</span><span>${c} sold</span></div>`).join("")}</div>`:""}`:""}`;
+}
+function viewHistory(){
+  const q=S.historySearch.trim().toLowerCase();
+  const list=orders().filter(o=>["delivered","rejected","cancelled","noshow","expired"].includes(o.status))
+    .filter(o=>!q||[o.id,o.customer,o.phone,o.address].join(" ").toLowerCase().includes(q))
+    .slice().reverse();
+  return `<h1>History</h1>
+  <div class="field"><input id="historySearch" type="search" placeholder="Search order, customer, phone, address" value="${esc(S.historySearch)}"></div>
+  ${list.length?list.map(o=>orderCard(o,false)).join(""):`<div class="empty">No past orders match.</div>`}`;
+}
+function viewSettings(){
+  const c=CD.getConfig(),r=rest()||{};
+  const owner=S.role==="owner";
+  return `<h1>Settings</h1>
+  <div class="card"><h2>Today</h2>
+    ${switchRow("setPause","Pause new orders","Customers see when ordering returns",c.pausedUntil>Date.now())}
+    <div class="field"><label for="setPrep">Prep time (minutes)</label>
+      <input id="setPrep" type="number" min="1" max="180" inputmode="numeric" value="${esc(c.prepMinutes||25)}"></div>
+    <button class="btn btn-s btn-block" id="saveTodayBtn" type="button">Save today’s settings</button>
+    <p>Printer: <span class="badge amber">Not connected</span> Orders still work without a printer.</p>
+  </div>
+  ${owner?`<div class="card"><h2>Restaurant</h2>
+    <p>${esc(r.name||"")} · ${esc(r.address||"")} · ${esc(r.phone||"")}</p>
+    <button class="btn btn-s btn-block" id="editSetupBtn" type="button">Edit identity, hours, menu and ordering</button>
+    <div class="field" style="margin-top:16px"><label>Customer ordering link</label>
+      <div class="link-box"><input id="orderLink2" type="text" readonly value="${esc(customerLink())}">
+      <button class="btn btn-s" id="copyLinkBtn2" type="button">Copy</button></div></div>
+  </div>
+  <div class="card"><h2>Payments</h2>
+    <div class="kv"><span class="k">Bank and payouts</span><span class="badge amber">Not connected</span></div>
+    <p>Bank setup happens with the payment provider, never by typing bank details into CounterDoor. Paid orders stay off until payouts are connected.</p>
+    <button class="btn btn-s btn-block" id="bankBtn" type="button">Connect bank and payouts</button>
+  </div>
+  <div class="card"><h2>More connections</h2>
+    <div class="kv"><span class="k">WhatsApp updates</span><span class="badge amber">Not connected</span></div>
+    <div class="kv"><span class="k">Delivery company</span><span class="badge amber">Not connected</span></div>
+    <div class="kv"><span class="k">Logo, colours, deals, promotions</span><span class="badge">Add in Menu / setup</span></div>
+  </div>`:""}
+  <div class="card"><h2>Account</h2>
+    <p>Signed in as ${esc(status().email||"")} · ${ROLE_LABEL[S.role]||""} access on this device.</p>
+    <button class="btn btn-s btn-block" id="signOutBtn2" type="button">Sign out of restaurant account</button>
+  </div>`;
+}
+
+/* ---------- Sheets ---------- */
+function closeSheet(){$("sheet").innerHTML="";}
+function openSheet(html){$("sheet").innerHTML=`<div class="sheet-bg" id="sheetBg"><div class="sheet">${html}</div></div>`;
+  $("sheetBg").addEventListener("click",e=>{if(e.target.id==="sheetBg")closeSheet();});}
+function itemSheet(item){
+  const groups=menuGroups();
+  openSheet(`<h2>${item?"Edit item":"Add menu item"}</h2>
+  <div class="field"><label for="eiName">Name</label><input id="eiName" type="text" value="${esc(item?item.name:"")}"></div>
+  <div class="grid2">
+    <div class="field"><label for="eiPrice">Price ($)</label>
+      <input id="eiPrice" type="number" min="0" step="0.01" inputmode="decimal" value="${item?(item.price_cents/100).toFixed(2):""}"></div>
+    <div class="field"><label for="eiGroup">Group</label>
+      <input id="eiGroup" type="text" list="eiGroups" value="${esc(item?(groups.find(g=>g.id===item.group_id)||{}).name||"":"")}">
+      <datalist id="eiGroups">${groups.map(g=>`<option value="${esc(g.name)}">`).join("")}</datalist></div>
+  </div>
+  <div class="field"><label for="eiDesc">Description <span class="hint">optional</span></label>
+    <input id="eiDesc" type="text" value="${esc(item?item.description||"":"")}"></div>
+  <div id="eiError"></div>
+  <button class="btn btn-p btn-block" id="eiSave" type="button">Save item</button>
+  ${item?`<button class="btn btn-s btn-block" id="eiArchive" type="button" style="margin-top:10px">Remove from menu</button>`:""}
+  <button class="quiet btn-block" id="eiClose" type="button">Close</button>`);
+  $("eiClose").onclick=closeSheet;
+  $("eiSave").onclick=async()=>{
+    try{await saveMenuItem($("eiName").value,$("eiPrice").value,$("eiGroup").value,$("eiDesc").value,item);
+      closeSheet();toast("Menu item saved.");render();}
+    catch(e){$("eiError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
+  if(item)$("eiArchive").onclick=async()=>{
+    try{await CD.archiveMenuItem(item.id);closeSheet();toast("Item removed from the menu.");render();}
+    catch(e){$("eiError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
+}
+function orderSheet(o){
+  const canRefund=S.role==="manager"||S.role==="owner";
+  openSheet(`<h2>${esc(o.id)} · ${STATUS_LABEL[o.status]||esc(o.status)}</h2>
+  <p class="sub">${o.fulfilment==="delivery"?"Delivery":"Pickup"} · ${esc(o.customer||"Customer")}${o.phone?" · "+esc(o.phone):""}</p>
+  ${o.address?`<p>${esc(o.address)}</p>`:""}
+  <ul style="list-style:none;margin:10px 0;padding:0">${(o.items||[]).map(i=>
+    `<li style="padding:4px 0">${i.qty} × ${esc(i.name)}${i.opt?` <span style="color:var(--ink2)">(${esc(i.opt)})</span>`:""}
+     <span style="float:right">${money(i.priceCents*i.qty)}</span></li>`).join("")}</ul>
+  <div class="kv"><span class="k">Food</span><span>${money((o.foodCents||0)-(o.discountCents||0))}</span></div>
+  ${o.feeCents?`<div class="kv"><span class="k">Delivery fee</span><span>${money(o.feeCents)}</span></div>`:""}
+  ${o.tipCents?`<div class="kv"><span class="k">Tip</span><span>${money(o.tipCents)}</span></div>`:""}
+  <div class="kv"><span class="k">Tax</span><span>${money(o.taxCents)}</span></div>
+  <div class="kv"><span class="k"><b>Total</b></span><span><b>${money(o.totalCents)}</b></span></div>
+  ${o.refund?`<div class="kv"><span class="k">Refunded</span><span>${money(o.refund.amountCents)}</span></div>`:""}
+  ${o.allergy?`<div class="note note-amber">Allergy: ${esc(o.allergy)}</div>`:""}
+  ${o.notes?`<p>Note: ${esc(o.notes)}</p>`:""}
+  <h2 style="font-size:16px;margin-top:20px">Messages</h2>
+  ${(o.messages||[]).length?o.messages.map(m=>`<p style="margin:6px 0"><b>${m.from==="restaurant"?"Restaurant":"Customer"}:</b> ${esc(m.text)}</p>`).join("")
+    :`<p style="color:var(--ink2)">No messages on this order.</p>`}
+  <div class="field"><label for="msgText">Message the customer</label>
+    <input id="msgText" type="text" placeholder="e.g. Your order is being prepared"></div>
+  <button class="btn btn-s btn-block" id="sendMsgBtn" type="button">Send message</button>
+  ${canRefund?`<h2 style="font-size:16px;margin-top:20px">Refund</h2>
+  <div class="grid2">
+    <div class="field"><label for="refundAmt">Amount ($)</label>
+      <input id="refundAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>
+    <div class="field"><label for="refundReason">Reason</label>
+      <input id="refundReason" type="text" placeholder="Required"></div>
+  </div>
+  <button class="btn btn-s btn-block" id="refundBtn" type="button">Record refund</button>
+  <p style="color:var(--ink2);font-size:13.5px">Refunds are recorded here and shown to the owner. Card refund sending connects with payouts in Settings → Payments.</p>`
+  :`<p style="color:var(--ink2)">Refunds need manager or owner access.</p>`}
+  <div id="sheetError"></div>
+  <button class="quiet btn-block" id="sheetClose" type="button">Close</button>`);
+  $("sheetClose").onclick=closeSheet;
+  $("sendMsgBtn").onclick=async()=>{
+    const text=$("msgText").value.trim();if(!text)return;
+    try{CD.addMessage(o.id,"restaurant",text);await CD.whenSynced(o.id);
+      toast("Message sent.");closeSheet();render();}
+    catch(e){$("sheetError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
+  if(canRefund)$("refundBtn").onclick=async()=>{
+    const amt=Math.round(parseFloat($("refundAmt").value||"0")*100);
+    const reason=$("refundReason").value.trim();
+    if(!amt||!reason){$("sheetError").innerHTML=`<div class="note note-err">Enter a refund amount and a reason.</div>`;return;}
+    try{CD.refund(o.id,amt,reason,S.role);await CD.whenSynced(o.id);
+      toast("Refund recorded.");closeSheet();render();}
+    catch(e){$("sheetError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
+}
+function rejectSheet(o){
+  const reasons=["Kitchen is closed","Too busy right now","Item unavailable","Outside delivery area","Other"];
+  openSheet(`<h2>Reject ${esc(o.id)}?</h2>
+  <p class="sub">The customer gets a full refund record and a polite message. Pick the reason first — rejecting is never one accidental tap.</p>
+  ${reasons.map(r=>`<button class="btn btn-s btn-block" data-reject-reason="${esc(r)}" type="button" style="margin-top:8px">${esc(r)}</button>`).join("")}
+  <button class="quiet btn-block" id="sheetClose" type="button">Keep the order</button>`);
+  $("sheetClose").onclick=closeSheet;
+  document.querySelectorAll("[data-reject-reason]").forEach(b=>b.onclick=async()=>{
+    try{CD.transition(o.id,"rejected","Rejected: "+b.dataset.rejectReason,S.role);
+      await CD.whenSynced(o.id);closeSheet();toast("Order rejected. Full refund recorded.");render();}
+    catch(e){S.error=plain(e);closeSheet();render();}});
+}
+function forgotPinSheet(){
+  openSheet(`<h2>Forgot owner PIN?</h2>
+  <p class="sub">We send a code to the owner recovery phone on file. Codes reset the PIN — PINs are never shown.</p>
+  <div id="fpError"></div>
+  <button class="btn btn-p btn-block" id="fpStart" type="button">Send code to owner phone</button>
+  <div class="field"><label for="fpCode">Code from the message</label>
+    <input id="fpCode" type="text" inputmode="numeric" autocomplete="one-time-code"></div>
+  <div class="field"><label for="fpPin">New owner PIN (6 digits)</label>
+    <input id="fpPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div>
+  <button class="btn btn-s btn-block" id="fpReset" type="button">Reset owner PIN</button>
+  <button class="quiet btn-block" id="sheetClose" type="button">Close</button>`);
+  $("sheetClose").onclick=closeSheet;
+  const fail=e=>{$("fpError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;};
+  $("fpStart").onclick=async()=>{try{await CD.ownerRecoveryStart();toast("Code sent to the owner phone on file.");}catch(e){fail(e);}};
+  $("fpReset").onclick=async()=>{
+    try{await CD.ownerRecoveryReset($("fpCode").value.trim(),$("fpPin").value.trim());
+      closeSheet();toast("Owner PIN reset. Use the new PIN to log in.");}
+    catch(e){fail(e);}};
+}
+
+/* ---------- Actions ---------- */
+async function guard(fn){
+  S.busy=true;S.error="";render();
+  try{await fn();}
+  catch(e){S.error=plain(e);}
+  finally{S.busy=false;route();}
+}
+function signOut(){
+  CD.signOut();S.role=null;S.entry="";S.pinStatus=null;S.nav="orders";S.authMode="login";
+  S.error="";S.notice="";closeSheet();route();
+}
+async function saveMenuItem(name,price,groupName,desc,existing){
+  name=String(name||"").trim();
+  const cents=Math.round(parseFloat(price||"0")*100);
+  if(!name)throw new Error("Type the item name first.");
+  if(!(cents>0))throw new Error("Type a price above $0.");
+  let groupId=existing?existing.group_id:null;
+  const gname=String(groupName||"").trim();
+  if(gname){
+    const found=menuGroups().find(g=>g.name.toLowerCase()===gname.toLowerCase());
+    if(found)groupId=found.id;
+    else{const g=await CD.upsertMenuGroup({name:gname,sort_order:menuGroups().length});groupId=g.id;}
+  }
+  await CD.upsertMenuItem({id:existing?existing.id:undefined,
+    client_key:existing?existing.client_key:undefined,group_id:groupId,
+    name,description:desc||"",price_cents:cents,
+    photo_url:existing?existing.photo_url||"":"",is_offer:existing?!!existing.is_offer:false,
+    offer:existing?existing.offer||{}:{},tags:existing?existing.tags||[]:[],
+    allergen_tags:existing?existing.allergen_tags||[]:[],
+    in_stock:existing?!!existing.in_stock:true,sort_order:existing?existing.sort_order||0:menuItems().length});
+}
+function trivialPin(pin){
+  if(!/^\d{6}$/.test(pin))return true;
+  if(/^(\d)\1{5}$/.test(pin))return true;
+  const seq="0123456789",rev="9876543210";
+  return seq.includes(pin)||rev.includes(pin);
+}
+async function setupNext(){
+  const step=S.step;
+  if(step===2){
+    const name=$("rName").value.trim(),address=$("rAddress").value.trim(),phone=$("rPhone").value.trim();
+    if(name.length<2)throw new Error("Type your restaurant name.");
+    if(address.length<5)throw new Error("Type your restaurant address.");
+    if(phone.replace(/\D/g,"").length<10)throw new Error("Type a valid restaurant phone number.");
+    if(!status().memberRole)await CD.createOwnRestaurant(name,phone);
+    await CD.updateRestaurantContent({name,address,phone,
+      logo_url:$("rLogo").value.trim()||null,
+      shelf:{gst_hst:$("rGst").value.trim()}});
+  }else if(step===3){
+    const open=$("openTime").value,close=$("closeTime").value;
+    if(!open||!close)throw new Error("Pick opening and closing times.");
+    const days=[...document.querySelectorAll("[data-day].on")].map(b=>b.dataset.day);
+    if(!days.length)throw new Error("Pick at least one open day.");
+    const hours={};DAYS.forEach(([d])=>{hours[d]=days.includes(d)?{open,close}:{closed:true};});
+    await CD.updateRestaurantContent({hours});
+  }else if(step===4){
+    if(!menuItems().length)throw new Error("Add at least one menu item with a price to continue.");
+  }else if(step===5){
+    const pickup=$("swPickup").classList.contains("on");
+    const delivery=$("swDelivery").classList.contains("on");
+    if(!pickup&&!delivery)throw new Error("Turn on pickup, delivery, or both.");
+    const patch={pickup_enabled:pickup,delivery_enabled:delivery,
+      prep_default_min:Math.min(180,Math.max(1,parseInt($("prepMin").value,10)||25)),
+      tax_rate_bp:Math.round((parseFloat($("taxRate").value)||0)*100),
+      minimum_order_cents:Math.round((parseFloat($("minimum").value)||0)*100)};
+    if(delivery){
+      patch.fee_base_cents=Math.round((parseFloat($("feeBase").value)||0)*100);
+      patch.fee_base_km=parseFloat($("feeKm").value)||0;
+      patch.fee_per_km_cents=Math.round((parseFloat($("feePerKm").value)||0)*100);
+      const zone={...(cfg().delivery_zone||{}),label:$("zoneLabel").value.trim(),
+        max_km:parseFloat($("zoneMax").value)||20};
+      patch.delivery_zone=zone;
+    }
+    await CD.updateRestaurantContent(patch);
+  }else if(step===6){
+    const p=S.pinStatus||{};
+    const pins={staff:$("pin-staff").value.trim(),manager:$("pin-manager").value.trim(),
+      owner:$("pin-owner").value.trim()};
+    const set={staff:p.staff_set,manager:p.manager_set,owner:p.owner_set};
+    for(const role of["staff","manager","owner"]){
+      if(!pins[role]&&!set[role])throw new Error("Create the "+ROLE_LABEL[role]+" PIN (6 digits).");
+      if(pins[role]&&trivialPin(pins[role]))
+        throw new Error(ROLE_LABEL[role]+" PIN must be 6 digits, not repeated or a simple sequence.");
+    }
+    const entered=Object.values(pins).filter(Boolean);
+    if(new Set(entered).size!==entered.length)
+      throw new Error("Staff, Manager and Owner PINs must all be different.");
+    for(const role of["staff","manager","owner"])
+      if(pins[role])await CD.setPin(role,pins[role]);
+    const phone=$("ownerPhone").value.trim();
+    if(phone)await CD.setOwnerPhone(phone);
+    await refreshPinStatus();
+    if(!pinsReady())throw new Error("PINs did not save. Check the connection and try again.");
+  }else if(step===7){
+    saveProgress({done:true,step:7});S.role=null;S.lockRole="staff";S.entry="";
+    S.notice="Setup finished. Use the Staff, Manager or Owner PIN for daily use.";
+    return;
+  }
+  S.step=Math.min(7,step+1);saveProgress({step:S.step});
+}
+
+function bind(){
+  const on=(id,fn)=>{const el=$(id);if(el)el.onclick=fn;};
+  on("signOutBtn",signOut);on("signOutBtn2",signOut);
+  on("tabLogin",()=>{S.authMode="login";S.error="";render();});
+  on("tabCreate",()=>{S.authMode="create";S.error="";render();});
+  on("authBtn",()=>guard(async()=>{
+    const email=$("email").value.trim(),pw=$("password").value;
+    if(!email||!pw)throw new Error("Type your email and password first.");
+    if(S.authMode==="create"){
+      if(pw.length<8)throw new Error("Use a password of at least 8 characters.");
+      const out=await CD.signUp(email,pw,location.href.split("#")[0]);
+      if(out.needsConfirm){S.notice="Account created. Open the confirmation link in your email, then log in.";S.authMode="login";return;}
+      S.step=2;
+    }else await CD.signIn(email,pw);
+    await refreshPinStatus();
+  }));
+  on("googleBtn",()=>guard(async()=>{await CD.googleSignIn(location.href.split("#")[0]);}));
+  on("forgotBtn",()=>guard(async()=>{
+    const email=$("email").value.trim();
+    if(!email)throw new Error("Type your email first, then tap Forgot password.");
+    await CD.resetPassword(email,location.href.split("#")[0]);
+    S.notice="Password reset email sent to "+email+".";
+  }));
+  on("savePasswordBtn",()=>guard(async()=>{
+    const pw=$("newPassword").value;
+    if(pw.length<8)throw new Error("Use a password of at least 8 characters.");
+    await CD.updatePassword(pw);S.screen="boot";S.notice="Password saved.";
+    await refreshPinStatus();
+  }));
+  on("inviteToggle",()=>{S.inviteMode=!S.inviteMode;render();});
+  on("inviteBtn",()=>guard(async()=>{
+    const code=$("inviteCode").value.trim();
+    if(!code)throw new Error("Type your invite code first.");
+    await CD.redeemInvite(code);await refreshPinStatus();
+    S.notice="Invite accepted. Finish setup for your restaurant.";
+  }));
+  on("backBtn",()=>{S.step=Math.max(2,S.step-1);saveProgress({step:S.step});S.error="";render();});
+  on("nextBtn",()=>guard(setupNext));
+  document.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{
+    b.classList.toggle("on");b.setAttribute("aria-pressed",b.classList.contains("on"));});
+  ["swPickup","swDelivery","setPause"].forEach(id=>on(id,()=>{
+    const el=$(id);el.classList.toggle("on");
+    el.setAttribute("aria-checked",el.classList.contains("on"));
+    if(id==="swDelivery"){const card=$("deliveryCard");if(card)card.hidden=!el.classList.contains("on");}}));
+  on("addItemBtn",()=>guard(async()=>{
+    await saveMenuItem($("itemName").value,$("itemPrice").value,$("itemGroup").value,"",null);
+    S.notice="Item added to the menu.";}));
+  on("pasteBtn",()=>guard(async()=>{
+    const lines=$("pasteMenu").value.split(/\n/).map(l=>l.trim()).filter(Boolean);
+    if(!lines.length)throw new Error("Paste at least one line: Name | price | group.");
+    let added=0;
+    for(const line of lines){
+      const parts=line.split("|").map(x=>x.trim());
+      if(parts.length<2)throw new Error("Each line needs a name and price: "+line);
+      await saveMenuItem(parts[0],parts[1].replace(/^\$/,""),parts[2]||"","",null);added++;
+    }
+    S.notice=added+" item"+(added===1?"":"s")+" added to the menu.";
+  }));
+  const copyLink=async id=>{
+    const el=$(id);if(!el)return;
+    try{await navigator.clipboard.writeText(el.value);toast("Ordering link copied.");}
+    catch(e){el.select();toast("Link selected — copy it now.");}};
+  on("copyLinkBtn",()=>copyLink("orderLink"));
+  on("copyLinkBtn2",()=>copyLink("orderLink2"));
+  on("shareLinkBtn",async()=>{
+    const link=customerLink(),r=rest();
+    if(navigator.share){try{await navigator.share({title:(r?r.name:"Restaurant")+" — order direct",url:link});}catch(e){}}
+    else copyLink("orderLink");});
+  /* lock */
+  document.querySelectorAll("[data-lock-role]").forEach(b=>b.onclick=()=>{
+    S.lockRole=b.dataset.lockRole;S.entry="";S.error="";render();});
+  document.querySelectorAll("[data-key]").forEach(b=>b.onclick=()=>pressKey(b.dataset.key));
+  on("forgotPinBtn",forgotPinSheet);
+  on("lockBtn",()=>{S.role=null;S.entry="";S.lockRole="staff";route();});
+  on("retryBtn",()=>guard(async()=>{await CD.syncNow();await refreshPinStatus();}));
+  /* daily nav + orders */
+  document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{S.nav=b.dataset.nav;S.error="";render();});
+  document.querySelectorAll("[data-order-tab]").forEach(b=>b.onclick=()=>{S.orderTab=b.dataset.orderTab;render();});
+  document.querySelectorAll("[data-money-range]").forEach(b=>b.onclick=()=>{S.moneyRange=b.dataset.moneyRange;render();});
+  document.querySelectorAll("[data-open-order]").forEach(b=>b.onclick=()=>{
+    const o=CD.getOrder(b.dataset.openOrder);if(o)orderSheet(o);});
+  document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>orderAct(b.dataset.act,b.dataset.id));
+  on("resumeBtn",()=>guard(async()=>{CD.setConfig({pausedUntil:0});await CD.whenSettled();}));
+  const ms=$("menuSearch");if(ms)ms.oninput=()=>{S.menuSearch=ms.value;render();};
+  const hs=$("historySearch");if(hs)hs.oninput=()=>{S.historySearch=hs.value;render();};
+  document.querySelectorAll("[data-stock]").forEach(b=>b.onclick=async()=>{
+    const key=b.dataset.stock,onNow=!b.classList.contains("on");
+    CD.setStock(key,onNow);render();
+    try{await CD.whenSettled();toast(onNow?"Item back in stock.":"Item marked out of stock.");}
+    catch(e){S.error=plain(e);render();}});
+  document.querySelectorAll("[data-edit-item]").forEach(b=>b.onclick=()=>{
+    const item=menuItems().find(i=>i.id===b.dataset.editItem);if(item)itemSheet(item);});
+  on("addItemDailyBtn",()=>itemSheet(null));
+  on("saveTodayBtn",()=>guard(async()=>{
+    const pause=$("setPause").classList.contains("on");
+    CD.setConfig({pausedUntil:pause?Date.now()+30*60000:0,
+      prepMinutes:Math.min(180,Math.max(1,parseInt($("setPrep").value,10)||25))});
+    await CD.whenSettled();S.notice=pause?"Orders paused for 30 minutes.":"Today’s settings saved.";
+  }));
+  on("editSetupBtn",()=>{saveProgress({done:false,step:2});S.step=2;S.screen="setup";render();});
+  on("bankBtn",()=>{S.notice="Bank and payout connection is not switched on yet. It will open with the payment provider from here — never type bank details into CounterDoor.";render();});
+}
+async function orderAct(act,id){
+  const o=CD.getOrder(id);if(!o)return;
+  if(act==="reject"){rejectSheet(o);return;}
+  const map={accept:["preparing","Accepted"],ready:["ready","Mark ready"],
+    handed:["delivered","Handed to customer"],pickedup:["delivery","Driver picked up"],
+    delivered:["delivered","Delivered"]};
+  const m=map[act];if(!m)return;
+  try{
+    CD.transition(id,m[0],m[1],S.role,act==="accept"?{prepMinutes:CD.getConfig().prepMinutes||25}:null);
+    render();await CD.whenSynced(id);toast(m[1]+" — saved.");
+  }catch(e){S.error=plain(e);render();}
+}
+async function pressKey(k){
+  if(S.lockBusy)return;
+  if(k==="back"){S.entry=S.entry.slice(0,-1);render();return;}
+  if(S.entry.length>=6)return;
+  S.entry+=k;render();
+  if(S.entry.length<6)return;
+  S.lockBusy=true;const pin=S.entry,role=S.lockRole;S.entry="";
+  try{
+    const out=await CD.verifyPin(role,pin);
+    if(out&&(out.ok===false||out.valid===false))throw new Error("That PIN is not right. Check it and try again.");
+    S.role=role;S.nav="orders";S.error="";S.notice="";
+    toast(ROLE_LABEL[role]+" access open.");
+  }catch(e){S.error=plain(e);}
+  finally{S.lockBusy=false;route();}
+}
+
+/* ---------- Init ---------- */
+(async function init(){
+  render();
+  try{
+    const cb=await CD.handleAuthCallback();
+    if(cb&&cb.type==="recovery"){S.screen="recovery";render();return;}
+  }catch(e){S.error=plain(e);}
+  await refreshPinStatus();
+  route();
+  CD.subscribe(async()=>{
+    const before=S.lastKey;
+    if(status().signedIn&&status().memberRole&&!S.pinStatus)await refreshPinStatus();
+    if(stateKey()!==before||S.screen==="app"||S.screen==="lock"){
+      if(S.screen==="setup"||S.screen==="auth"){
+        if(stateKey()!==before)route();
+      }else route();
+    }
+  });
+  setInterval(()=>{if(S.screen==="app"&&S.nav==="orders")render();},30000);
+  if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body></html>
