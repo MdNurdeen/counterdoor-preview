@@ -922,3 +922,29 @@ fieldset.panel legend + .field{margin-top:20px}
 .diet-filter::-webkit-scrollbar{display:none}
 .diet-filter .chip-btn{flex:none;white-space:nowrap}
 .category-nav{margin-top:8px}
+
+/* ===== v1.18.3 (Noor, Dec 18): filter tabs become small chips =====
+   Compact pill chips instead of whole buttons; row keeps its one
+   permanent home above the category tabs and never moves. */
+.diet-filter{gap:6px;margin-top:8px}
+.diet-filter .chip-btn{
+  min-height:36px;padding:5px 11px;font-size:13px;font-weight:600;
+  line-height:1.25;border-radius:999px;
+}
+.diet-filter .chip-btn.is-active{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#largeTextToggle.is-active{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+
+/* Design refinement (Dec 18 glitch/design hunt): one filled row only.
+   Category tabs go quiet — bold ink + green underline when active —
+   so they stop competing with the filled filter chips above them. */
+.category-nav{gap:2px}
+.category-link{background:transparent;border-color:transparent;border-radius:0;
+  padding:8px 10px;min-height:44px;box-shadow:inset 0 -2px 0 transparent}
+.category-link:hover{border-color:transparent;color:var(--ink)}
+.category-link.is-active{background:transparent;border-color:transparent;
+  color:var(--ink);box-shadow:inset 0 -2px 0 var(--green)}
+/* Time promise: quiet line, not a second green box under the open pill. */
+.time-promise{background:transparent;padding:0 2px;font-weight:550;color:var(--ink-2)}
+/* Float label of the first field must clear the panel heading. */
+fieldset.panel legend + .field:first-of-type{margin-top:20px}
+.panel .field:first-of-type{margin-top:18px}

@@ -1,6 +1,6 @@
 # CounterDoor customer ordering — Restaurant
 
-Real ordering page **v1.18.2**, local build. It is not published yet:
+Real ordering page **v1.18.3**, local build. It is not published yet:
 the parent agent publishes through the browser route and live-verifies
 the footer version after. WhatsApp not-connected and Stripe test-mode
 states are labelled upfront in checkout.
