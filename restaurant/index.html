@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Restaurant app</title>
+<meta name="theme-color" content="#fafaf9">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
 /* All tokens from design-bible.md. No invented colours. */
 :root{
@@ -44,10 +50,15 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.015em}p{margin:0}
 .top-actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .open-badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:650;color:var(--ok-ink);background:var(--ok-bg);border-radius:8px;padding:4px 9px}
 .open-badge .dot7{width:7px;height:7px;border-radius:50%;background:var(--green)}
-.open-badge.paused{color:var(--amber-ink);background:var(--amber-bg)}.open-badge.paused .dot7{background:#9a5b00}
+.open-badge.paused,.open-badge.closed{color:var(--amber-ink);background:var(--amber-bg)}.open-badge.paused .dot7,.open-badge.closed .dot7{background:#9a5b00}
+body.app-on .ribbon{display:none}
+@media(max-width:560px){.topbar-in{flex-wrap:nowrap;gap:8px}.brand-name{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.open-badge{font-size:11.5px;padding:4px 7px;white-space:nowrap}.open-badge .prep-part{display:none}.mode-badge{font-size:11.5px;padding:5px 6px;white-space:nowrap}.top-actions{flex-wrap:nowrap;gap:6px}.top-actions .chip-btn{padding:0 9px;white-space:nowrap;font-size:13px}}
+@media(max-width:430px){.topbar .brand-mark{display:none}.brand-name{max-width:88px}}
+@media(max-width:360px){.brand-name{max-width:54px}}
 
 /* banners */
-.banner{display:none;width:100%;border:0;text-align:left;padding:12px 16px;font-size:14.5px;font-weight:600;align-items:center;gap:10px}
+.banner{display:none;width:100%;border:0;text-align:left;padding:12px 16px;font-size:14.5px;font-weight:600;align-items:center;gap:10px;white-space:normal;flex-wrap:wrap}
+.banner>span:first-child{flex:1 1 220px;min-width:0}
 .banner.is-on{display:flex}
 .banner small{display:block;font-size:13px;font-weight:550;opacity:.85}
 .banner-alert{background:var(--green);color:#fff}
@@ -128,10 +139,11 @@ main{padding:18px 0 120px}
 .switch-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--line)}
 .switch-row:last-child{border-bottom:0}
 .switch-row .grow{flex:1;min-width:0}
-.switch{position:relative;width:56px;height:34px;flex:none;border:0;border-radius:10px;background:var(--skeleton);transition:background .15s}
-.switch::after{content:"";position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:8px;background:#fff;box-shadow:0 1px 4px rgba(28,25,23,.25);transition:left .15s}
-.switch[aria-checked="true"]{background:var(--green)}
-.switch[aria-checked="true"]::after{left:25px}
+.switch{position:relative;width:60px;height:44px;min-height:44px;flex:none;border:0;border-radius:10px;background:transparent;padding:0}
+.switch::before{content:"";position:absolute;top:5px;left:2px;right:2px;height:34px;border-radius:10px;background:var(--skeleton);transition:background .15s}
+.switch::after{content:"";position:absolute;top:8px;left:5px;width:28px;height:28px;border-radius:8px;background:#fff;box-shadow:0 1px 4px rgba(28,25,23,.25);transition:left .15s}
+.switch[aria-checked="true"]::before{background:var(--green)}
+.switch[aria-checked="true"]::after{left:27px}
 .stepper{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line-strong);border-radius:var(--r-chip);background:var(--surface)}
 .stepper button{width:46px;height:48px;border:0;background:transparent;font-size:19px;font-weight:600;color:var(--green);border-radius:9px}
 .stepper span{min-width:52px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
@@ -139,13 +151,15 @@ main{padding:18px 0 120px}
 /* menu */
 .menu-group{font-size:22px;font-weight:750;letter-spacing:-.02em;margin:26px 0 12px}
 .menu-row{display:flex;gap:14px;align-items:center}
-.thumb{width:64px;height:64px;flex:none;border-radius:12px;background:var(--green-tint);color:var(--green-deep);display:grid;place-items:center;font-weight:750;font-size:17px}
+.thumb{width:64px;height:64px;flex:none;border-radius:12px;background:var(--green-tint);color:var(--green-deep);display:grid;place-items:center;font-weight:750;font-size:17px;position:relative;overflow:hidden}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .thumb.deal{background:var(--amber-bg);color:var(--amber-ink)}
 .menu-row .grow{flex:1;min-width:0}
 .item-name{font-size:16px;font-weight:650;line-height:1.3}
 .item-desc{font-size:14px;color:var(--ink-2);margin-top:2px}
 .item-price{font-size:15.5px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
 .stock-label{font-size:12.5px;font-weight:700;text-align:center;margin-top:4px}
+.back-row{flex-wrap:wrap}.back-row .grow{flex:1 1 150px}
 .stock-label.on{color:var(--ok-ink)}.stock-label.off{color:var(--red)}
 
 /* money */
@@ -264,7 +278,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
         <div id="recoveryCard" style="text-align:left"></div>
       </div>
     </div>
-    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app</div><div class="version">v1.3.0</div></footer>
+    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app</div><div class="version">v1.3.1</div></footer>
   </div>
 </section>
 
@@ -280,7 +294,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
     </div>
   </div></header>
   <main class="wrap" id="main"></main>
-  <footer><div>CounterDoor restaurant app</div><div class="version">v1.3.0</div></footer>
+  <footer><div>CounterDoor restaurant app</div><div class="version">v1.3.1</div></footer>
   <nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in" id="bottomNav"></div></nav>
 </div>
 
@@ -308,13 +322,87 @@ const S={
   online:navigator.onLine, printer:false, printerBanner:false,
   volume:80, largeText:false, pickupTip:false, feeBase:0, feeBaseKm:0, feePerKm:0, minimum:0, taxRate:0,
   todayClose:"", restaurantName:"Restaurant", restaurantAddress:"", restaurantPhone:"", hours:{}, groups:[], contentLoaded:false,
+  timezone:"America/Halifax", holidayOverrides:[], backTodayDismissed:{}, statusAt:{}, callLog:{},
+  pageDirty:false, dirtyBusiness:{}, orderReturn:"orders",
   setupStep:0, setupDone:{}, moneyRange:"today", menuSearch:"",
   pageBlocks:[], pageColour:"#166534", pageLayout:"Signature", pageToggles:{strip:true,pairs:true,chips:true,chef:false,countdown:false}, logoUrl:"", heroUrl:"", font:"", cuisine:"", city:"",
   orders:[],
   menu:[],
 };
 const STATUS_LABEL={awaiting_payment:"Awaiting payment",new:"New order",preparing:"Being Prepared",ready:"Ready",delivery:"Being Delivered",scheduled:"Upcoming",delivered:"Delivered",rejected:"Rejected",cancelled:"Cancelled",noshow:"No-show",expired:"Expired unpaid"};
-function orderTotals(o){const tax=(o.food+o.fee)*S.taxRate/100;return{tax,total:o.food+tax+o.fee+o.tip,cardFee:(o.food+tax+o.fee+o.tip)*0.029+0.30};}
+function orderTotals(o){
+  const tax=o.taxCents!=null?o.taxCents/100:(o.food+o.fee)*S.taxRate/100;
+  const total=o.totalCents!=null?o.totalCents/100:o.food+tax+o.fee+o.tip;
+  return{tax,total,cardFee:total*0.029+0.30,stored:o.totalCents!=null};
+}
+/* ---- real open/closed from owner hours (restaurant timezone) ---- */
+function restaurantNow(d){
+  try{
+    const parts=new Intl.DateTimeFormat("en-CA",{timeZone:S.timezone||"America/Halifax",
+      year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(d||new Date());
+    const v={};parts.forEach(x=>{v[x.type]=Number(x.value);});
+    return new Date(v.year,v.month-1,v.day,v.hour%24,v.minute,v.second);
+  }catch(e){return d||new Date();}
+}
+function fmtHour(hm){
+  if(!hm)return"";
+  const[h,m]=String(hm).split(":").map(Number);
+  const d=new Date();d.setHours(h||0,m||0,0,0);
+  return d.toLocaleTimeString("en-CA",{hour:"numeric",minute:m?"2-digit":undefined})
+    .replace(/\s?a\.m\./i," a.m.").replace(/\s?p\.m\./i," p.m.");
+}
+function hoursForDate(date){
+  const keys=["sun","mon","tue","wed","thu","fri","sat"];
+  const iso=date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
+  const holiday=(S.holidayOverrides||[]).find(h=>h&&h.date===iso);
+  if(holiday)return holiday.closed?null:holiday;
+  const h=(S.hours||{})[keys[date.getDay()]];
+  if(!h||h.closed||!h.open||!h.close)return null;
+  return h;
+}
+function openClose(date){
+  const h=hoursForDate(date);if(!h)return null;
+  const parse=v=>{const[a,b]=String(v).split(":").map(Number);return(a||0)+(b||0)/60;};
+  return{open:parse(h.open),close:parse(h.close),openLabel:fmtHour(h.open),closeLabel:fmtHour(h.close),raw:h};
+}
+function isOpenAt(date){
+  const oc=openClose(date);if(!oc)return false;
+  const h=date.getHours()+date.getMinutes()/60;
+  return oc.close>oc.open?(h>=oc.open&&h<oc.close):(h>=oc.open||h<oc.close);
+}
+function openState(){
+  if(S.pausedUntil>Date.now())return{state:"paused",label:"Paused",short:"Paused"};
+  if(!S.contentLoaded||!S.hours||!Object.keys(S.hours).length)
+    return{state:"unknown",label:"Hours not loaded yet",short:"Hours?"};
+  const now=restaurantNow();
+  if(isOpenAt(now)){
+    const oc=openClose(now);
+    return{state:"open",label:"Open · till "+(oc?oc.closeLabel:""),short:"Open"};
+  }
+  for(let add=0;add<8;add++){
+    const day=new Date(now);day.setDate(day.getDate()+add);
+    const oc=openClose(day);if(!oc)continue;
+    const open=new Date(day);open.setHours(Math.floor(oc.open),Math.round((oc.open%1)*60),0,0);
+    if(open>now){
+      const when=add===0?"today":add===1?"tomorrow":open.toLocaleDateString("en-CA",{weekday:"long"});
+      return{state:"closed",label:"Closed · opens "+when+" "+oc.openLabel,short:"Closed"};
+    }
+  }
+  return{state:"closed",label:"Closed",short:"Closed"};
+}
+function todayKey(){const n=restaurantNow();return n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0");}
+/* Sync confirmation: queued wording first, failure always shown. */
+function successToast(msg){
+  /* Never replace a toast carrying an Undo/action with a plain
+     sync-confirmation toast — the action must stay tappable. */
+  if(msg&&$("toastAction").hidden)toast(msg);
+}
+function watchSync(label,orderId,successMsg){
+  if(!CD)return;
+  const p=orderId&&CD.whenSynced?CD.whenSynced(orderId):CD.whenSettled();
+  p.then(()=>successToast(successMsg))
+   .catch(e=>{toast(label+" did not sync: "+CD.plainError(e&&e.message||e));if(S.role)render();});
+}
 function toast(text,actionLabel,actionFn){
   $("toastText").textContent=text;const b=$("toastAction");
   if(actionLabel){b.hidden=false;b.textContent=actionLabel;b.onclick=()=>{hideToast();actionFn&&actionFn();};}
@@ -341,7 +429,7 @@ function confirmSheet(title,body,confirmLabel,fn,danger){
    never persists — reload returns to the lock screen. */
 const Store={
   KEY:"counterdoor-restaurant-v1",
-  PERSIST:["volume","largeText","setupDone"],
+  PERSIST:["volume","largeText","setupDone","backTodayDismissed","statusAt","callLog"],
   load(){
     try{const raw=localStorage.getItem(this.KEY);if(!raw)return false;
       const data=JSON.parse(raw);this.PERSIST.forEach(k=>{if(k in data)S[k]=data[k];});
@@ -362,6 +450,7 @@ const Engine={
     Store.save();},
 };
 Store.load();
+if(S.largeText)document.body.classList.add("large-text");
 /* ===== shared platform engine sync (customer <-> restaurant) ===== */
 const CD=window.CounterDoorEngine||null;
 const seenNewOrders=new Set();
@@ -372,9 +461,10 @@ function mapEngineOrder(eo){
     food:eo.foodCents/100,fee:eo.feeCents/100,tip:eo.tipCents/100,
     placed:new Date(eo.placedAt).toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit"}),
     scheduledFor:eo.scheduledFor?new Date(eo.scheduledFor).toLocaleString("en-CA",{weekday:"short",hour:"numeric",minute:"2-digit"}):"",
-    readyIn:eo.prepMinutes||S.prep,readyWait:0,forwarded:!!eo.forwarded,driver:eo.driver||"",
+    readyIn:eo.prepMinutes||S.prep,forwarded:!!eo.forwarded,driver:eo.driver||"",
     messages:(eo.messages||[]).map(m=>({from:m.from,text:m.text,read:m.from==="restaurant"})),
-    placedAt:eo.placedAt,totalCents:eo.totalCents,
+    placedAt:eo.placedAt,updatedAt:eo.updatedAt||"",totalCents:eo.totalCents,
+    taxCents:eo.taxCents,discountCents:eo.discountCents,
     refund:eo.refund?{amount:eo.refund.amountCents/100,by:eo.refund.by,reason:eo.refund.reason}:undefined,
     rating:eo.rating||undefined,events:eo.events||[]};
 }
@@ -383,7 +473,7 @@ function syncFromEngine(announce){
   const st=CD.load();
   S.pausedUntil=st.config.pausedUntil||0;
   S.autoSend=st.config.autoSend!==false;
-  S.pickupTip=!!st.config.pickupTipEnabled;
+  if(!S.dirtyBusiness.pickupTip)S.pickupTip=!!st.config.pickupTipEnabled;
   if(st.config.prepMinutes)S.prep=st.config.prepMinutes;
   const shelf=CD.getShelf?CD.getShelf():null;
   if(shelf&&shelf.restaurant&&shelf.config){
@@ -391,22 +481,24 @@ function syncFromEngine(announce){
     S.contentLoaded=true;S.restaurantName=r.name||"Restaurant";
     S.restaurantAddress=r.address||"";S.restaurantPhone=r.phone||"";
     S.hours=c.hours||{};S.groups=shelf.groups||[];
-    const dayKeys=["sun","mon","tue","wed","thu","fri","sat"];
-    const today=S.hours[dayKeys[new Date().getDay()]];
-    S.todayClose=today&&today.close?today.close:"";
+    S.timezone=r.timezone||S.timezone;S.holidayOverrides=c.holiday_overrides||[];
+    const todayH=hoursForDate(restaurantNow());
+    S.todayClose=todayH&&todayH.close?todayH.close:"";
     S.feeBase=(c.fee_base_cents||0)/100;S.feeBaseKm=Number(c.fee_base_km)||0;
     S.feePerKm=(c.fee_per_km_cents||0)/100;S.minimum=(c.minimum_order_cents||0)/100;
-    S.taxRate=(c.tax_rate_bp||0)/100;S.deliveryConnected=!!c.delivery_connection_on;
-    S.pageBlocks=Array.isArray(sh.blocks)?sh.blocks:[];
-    S.pageColour=(c.colour_theme&&c.colour_theme.primary)||S.pageColour;
-    S.pageLayout=sh.layout||S.pageLayout;S.pageToggles=sh.toggles||S.pageToggles;
-    S.logoUrl=c.logo_url||"";S.heroUrl=sh.hero_url||"";S.font=c.font||"";
-    S.cuisine=sh.cuisine||"";S.city=sh.city||"";
+    S.taxRate=(c.tax_rate_bp||0)/100;if(!S.dirtyBusiness.deliveryConnected)S.deliveryConnected=!!c.delivery_connection_on;
+    if(!S.pageDirty){
+      S.pageBlocks=Array.isArray(sh.blocks)?sh.blocks:[];
+      S.pageColour=(c.colour_theme&&c.colour_theme.primary)||S.pageColour;
+      S.pageLayout=sh.layout||S.pageLayout;S.pageToggles=sh.toggles||S.pageToggles;
+      S.logoUrl=c.logo_url||"";S.heroUrl=sh.hero_url||"";S.font=c.font||"";
+      S.cuisine=sh.cuisine||"";S.city=sh.city||"";
+    }
     const groupName={};S.groups.forEach(g=>groupName[g.id]=g.name);
     const opts={};(shelf.options||[]).forEach(o=>{(opts[o.item_id]=opts[o.item_id]||[]).push(o);});
     S.menu=(shelf.items||[]).map(i=>({id:i.id,groupId:i.group_id,group:groupName[i.group_id]||"Menu",
       cid:i.client_key||i.id,name:i.name,desc:i.description||"",price:i.price_cents/100,
-      stock:!!i.in_stock,overnight:!i.in_stock,deal:!!i.is_offer,offer:i.offer||{},photo:i.photo_url||"",
+      stock:!!i.in_stock,overnight:!i.in_stock&&(S.backTodayDismissed||{})[i.client_key||i.id]!==todayKey(),deal:!!i.is_offer,offer:i.offer||{},photo:i.photo_url||"",
       tags:(i.tags||[]).join(", "),tagList:i.tags||[],allergenTags:i.allergen_tags||[],
       options:opts[i.id]||[],initials:i.name.split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase()}));
     document.title=S.restaurantName+" — Restaurant app";
@@ -414,11 +506,30 @@ function syncFromEngine(announce){
     const an=$("appRestaurantName");if(an)an.textContent=S.restaurantName;
   }
   const engineOrders=st.orders.map(mapEngineOrder);
+  const prevById={};S.orders.forEach(o=>prevById[o.id]=o);
+  engineOrders.forEach(o=>{
+    const key=o.id+":"+o.status;
+    const ev=(o.events||[]).filter(e=>e.status===o.status&&e.at).pop();
+    if(ev)S.statusAt[key]=ev.at;
+    else if(!S.statusAt[key]||(prevById[o.id]&&prevById[o.id].status!==o.status&&!prevById[o.id].engine))
+      S.statusAt[key]=o.updatedAt||o.placedAt||new Date().toISOString();
+    else if(prevById[o.id]&&prevById[o.id].status!==o.status&&o.updatedAt&&
+            new Date(o.updatedAt)>new Date(S.statusAt[key]||0))
+      S.statusAt[key]=o.updatedAt;
+  });
   S.orders=[...engineOrders.reverse()];
   seq=Math.max(seq,...S.orders.map(o=>parseInt(String(o.id).replace(/\D/g,""))||0));
   if(announce&&S.role){
     const fresh=engineOrders.find(o=>o.status==="new"&&!seenNewOrders.has(o.id));
-    if(fresh){seenNewOrders.add(fresh.id);showNewOrder(S.orders.find(o=>o.id===fresh.id));return;}
+    if(fresh){
+      seenNewOrders.add(fresh.id);
+      if($("takeover").classList.contains("is-on")){
+        const q=$("alertQueue");
+        if(q)q.textContent=S.orders.filter(o=>o.status==="new").length+" new orders waiting — this one first.";
+        beep();
+      }else showNewOrder(S.orders.find(o=>o.id===fresh.id));
+      return;
+    }
   }
   engineOrders.forEach(o=>{if(o.status!=="new")seenNewOrders.add(o.id);});
 }
@@ -444,8 +555,9 @@ function renderBanners(){
   else off.className="banner banner-offline";
   if(S.printerBanner&&S.role){pr.className="banner banner-printer is-on";pr.innerHTML=`<span>Printer not connected<small>Accepting orders is never blocked. Reprint from the order once a printer is connected.</small></span><span class="go">Dismiss</span>`;}
   else pr.className="banner banner-printer";
-  const ls=$("lockStatus");if(ls)ls.innerHTML=`<span class="open-badge ${S.pausedUntil>Date.now()?"paused":""}"><span class="dot7"></span>${S.pausedUntil>Date.now()?"Paused":"Open · till "+esc(S.todayClose)}</span> &nbsp;${S.online?"Online":"Connection problem"} · Printer ${S.printer?"ready":"not connected"}`;
-  const ob=$("openBadge");if(ob){const paused=S.pausedUntil>Date.now();ob.className="open-badge"+(paused?" paused":"");ob.innerHTML=`<span class="dot7"></span>${paused?"Paused":"Open"} · prep ${S.prep} min`;}
+  const os=openState();
+  const ls=$("lockStatus");if(ls)ls.innerHTML=`<span class="open-badge ${os.state==="open"?"":os.state}"><span class="dot7"></span>${esc(os.label)}</span> &nbsp;${S.online?"Online":"Connection problem"} · Printer ${S.printer?"ready":"not connected"}`;
+  const ob=$("openBadge");if(ob){ob.className="open-badge"+(os.state==="open"?"":" "+os.state);ob.innerHTML=`<span class="dot7"></span>${esc(os.short||os.label)}<span class="prep-part">${os.state==="open"?" · till "+esc(fmtHour(S.todayClose)):""} · prep ${S.prep} min</span>`;}
 }
 $("alertBanner").addEventListener("click",()=>{document.querySelector("#lockScreen .card").scrollIntoView({behavior:"smooth",block:"center"});});
 $("printerBanner").addEventListener("click",()=>{S.printerBanner=false;renderBanners();});
@@ -573,8 +685,7 @@ function renderMemberCard(){
       : esc(S.restaurantName)+" — restaurant app <span>· sign in to connect</span>";
   card.hidden=false;
   if(st.signedIn){
-    card.innerHTML=`<h2 style="font-size:17px">Restaurant sign-in</h2>
-      <p class="muted small" style="margin-top:8px">Signed in as <strong>${esc(st.email||"member")}</strong> · membership role <strong>${esc(st.memberRole||"—")}</strong>. PIN tabs above your role stay locked.</p>
+    card.innerHTML=`<p class="muted small">Signed in as <strong>${esc(st.email||"member")}</strong> · membership role <strong>${esc(st.memberRole||"—")}</strong>. PIN tabs above your role stay locked.</p>
       <p class="muted small" style="margin-top:6px">${esc(syncLine())}</p>
       ${S.pinStatusError?`<div class="note note-error" style="margin-top:10px">Could not check PIN setup: ${esc(S.pinStatusError)}</div>
       <div class="controls"><button class="chip-btn" id="pinStatusRetry" type="button">Try again</button></div>`:""}
@@ -626,20 +737,22 @@ function maybeBuildLock(){
 function buildLock(){
   lastLockKey=lockStateKey();
   try{renderMemberCard();}catch(e){/* tabs + pad below still render */}
-  if(CD&&!CD.roleAllowed(S.lockRole))S.lockRole=CD.maxRole()||"staff";
+  const signedIn=cdStatus().signedIn;
+  if(CD&&signedIn&&!CD.roleAllowed(S.lockRole))S.lockRole=CD.maxRole()||"staff";
+  if(!signedIn&&S.lockRole!=="owner")S.lockRole="staff";
   $("lockTabs").innerHTML=["staff","manager","owner"].map(r=>{
     const allowed=!!CD&&CD.roleAllowed(r)&&pinsReady();
-    return `<button class="tab ${r===S.lockRole?"is-active":""}" role="tab" aria-selected="${r===S.lockRole}" data-role="${r}" type="button" ${allowed?"":"disabled aria-disabled=\"true\" title=\"Locked by your membership role\""} style="${allowed?"":"opacity:.45"}">${ROLE_LABEL[r]} login</button>`;
+    /* Owner tab stays selectable signed-out so Forgot/recovery is
+       reachable on a fresh device; the pad itself stays locked. */
+    const selectable=allowed||(!signedIn&&r==="owner");
+    const reason=allowed?"":!signedIn
+      ?(r==="owner"?"Select to see owner recovery — sign in first to use the PIN":"Sign in with the restaurant account first")
+      :!pinsReady()?"PINs are not set yet":"Locked by your membership role";
+    return `<button class="tab ${r===S.lockRole?"is-active":""}" role="tab" aria-selected="${r===S.lockRole}" data-role="${r}" type="button" ${selectable?"":"disabled"} aria-disabled="${!selectable}" title="${esc(reason)}" style="${allowed?"":"opacity:.55"}">${ROLE_LABEL[r]} login</button>`;
   }).join("");
   document.querySelectorAll("#lockTabs .tab").forEach(t=>t.onclick=()=>{
-    if(!CD||!CD.roleAllowed(t.dataset.role)||!pinsReady()){
-      pinMsg("amber",!cdStatus().signedIn
-        ? "Sign in with the restaurant account first — then the PIN tabs unlock."
-        : !pinsReady()
-          ? (cdStatus().memberRole==="owner" ? "Set the PINs above first — then the PIN tabs unlock." : "The owner must finish setup first — PINs are not set yet.")
-          : "Your membership role does not include "+ROLE_LABEL[t.dataset.role]+" mode.");
-      return;
-    }
+    /* Selectable tabs always select (incl. Owner signed-out, so
+       Forgot/recovery shows); selectLockRole explains the lock. */
     selectLockRole(t.dataset.role);
   });
   $("pad").innerHTML=["1","2","3","4","5","6","7","8","9","","0","back"].map(k=>{
@@ -672,7 +785,9 @@ function selectLockRole(r){
   document.querySelectorAll("#lockTabs .tab").forEach(t=>{const on=t.dataset.role===r;t.classList.toggle("is-active",on);t.setAttribute("aria-selected",on);});
   $("modeLine").innerHTML=ROLE_INFO[r].mode;$("forgotHint").textContent="";const rc=$("recoveryCard");if(rc)rc.innerHTML="";
   renderDots();
-  if(!cdStatus().signedIn)pinMsg("amber","Sign in with the restaurant account first — then use the PIN.");
+  if(!cdStatus().signedIn)pinMsg("amber",r==="owner"
+    ? "Owner recovery: tap Forgot code? below. To use the owner PIN, sign in with the restaurant account first."
+    : "Sign in with the restaurant account first — then use the PIN.");
   else if(S.pinStatusError)pinMsg("error","Could not check PIN setup: "+S.pinStatusError+" Use Try again above.");
   else if(!pinsReady())pinMsg("amber",cdStatus().memberRole==="owner"?"Set the PINs above first.":"The owner must finish setup first — PINs are not set yet.");
   else pinMsg("","");
@@ -735,7 +850,7 @@ function unlock(r,codeVersion){lastActivity=Date.now();
   S.role=r;S.entry="";S.tries[r]=0;S.lockBusy=false;
   S.pinCodeVersion=codeVersion!=null?codeVersion:(S.pinStatus?S.pinStatus.code_version:null);
   try{sessionStorage.setItem("counterdoor-pin-version",String(S.pinCodeVersion));}catch(e){}
-  $("lockScreen").hidden=true;$("app").hidden=false;
+  $("lockScreen").hidden=true;$("app").hidden=false;document.body.classList.add("app-on");
   const badge=$("modeBadge");badge.className="mode-badge "+r;badge.textContent=ROLE_LABEL[r]+" mode";
   S.screen="orders";renderBanners();render();
   const pending=S.orders.find(o=>o.status==="new");
@@ -743,6 +858,8 @@ function unlock(r,codeVersion){lastActivity=Date.now();
   else toast(`Signed in as ${ROLE_LABEL[r]}.`);
 }
 function lockNow(){
+  stopAlertRepeat();
+  document.body.classList.remove("app-on");
   S.role=null;S.pinCodeVersion=null;S.lockRole="staff";
   try{sessionStorage.removeItem("counterdoor-pin-version");}catch(e){}
   closeSheet();$("takeover").classList.remove("is-on");
@@ -804,6 +921,8 @@ $("forgotBtn").addEventListener("click",()=>{
 $("lockNowBtn").addEventListener("click",lockNow);
 document.addEventListener("keydown",e=>{
   if(S.role)return;
+  const tg=e.target;
+  if(tg&&(/INPUT|SELECT|TEXTAREA/.test(tg.tagName)||tg.isContentEditable))return;
   if(/^[0-9]$/.test(e.key))pressKey(e.key);
   else if(e.key==="Backspace")pressKey("back");
 });
@@ -843,7 +962,35 @@ function notifyCustomer(o,kind){
     if(S.role)render();
   });
 }
+let lastRenderedScreen=null;
+function captureForm(){
+  const main=$("main");if(!main)return null;
+  const vals={};
+  main.querySelectorAll("input[id],select[id],textarea[id]").forEach(el=>{
+    if(el.type==="password"||el.type==="file")return;
+    vals[el.id]=(el.type==="checkbox"||el.type==="radio")?{checked:el.checked}:{value:el.value};
+  });
+  const ae=document.activeElement;
+  return{vals,scrollY:window.scrollY,
+    focusId:ae&&main.contains(ae)&&ae.id?ae.id:"",
+    selStart:ae&&typeof ae.selectionStart==="number"?ae.selectionStart:null,
+    selEnd:ae&&typeof ae.selectionEnd==="number"?ae.selectionEnd:null};
+}
+function restoreForm(cap){
+  if(!cap)return;
+  Object.entries(cap.vals).forEach(([id,v])=>{
+    const el=$(id);if(!el)return;
+    if("checked" in v)el.checked=v.checked;else if(el.value!==v.value)el.value=v.value;
+  });
+  if(cap.focusId&&$(cap.focusId)){
+    const el=$(cap.focusId);el.focus({preventScroll:true});
+    if(cap.selStart!=null&&el.setSelectionRange){try{el.setSelectionRange(cap.selStart,cap.selEnd);}catch(e){}}
+  }
+  window.scrollTo(0,cap.scrollY);
+}
 function render(){
+  const sameScreen=S.screen===lastRenderedScreen;
+  const cap=sameScreen?captureForm():null;
   Store.save();renderNav();renderBanners();
   const m=$("main");
   if(S.screen==="orders")m.innerHTML=viewOrders(),bindOrders();
@@ -855,11 +1002,33 @@ function render(){
   else if(S.screen==="phone")m.innerHTML=viewPhone(),bindPhone();
   else if(S.screen==="setup")m.innerHTML=viewSetup(),bindSetup();
   else if(S.screen.startsWith("order:"))m.innerHTML=viewFullOrder(S.screen.slice(6)),bindFullOrder(S.screen.slice(6));
+  lastRenderedScreen=S.screen;
+  if(cap)restoreForm(cap);
+}
+/* Timers + open/closed stay true without a poll: refresh banners
+   every 30s, and the Orders list (waiting / minutes-left) with it. */
+setInterval(()=>{
+  renderBanners();
+  if(S.role&&S.screen==="orders"&&!$("takeover").classList.contains("is-on")){
+    const ae=document.activeElement;
+    if(!(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)))render();
+  }
+},30000);
+function statusSince(o){
+  const ev=(o.events||[]).filter(e=>e.status===o.status&&e.at).pop();
+  const raw=(ev&&ev.at)||S.statusAt[o.id+":"+o.status]||o.updatedAt||o.placedAt;
+  const ms=raw?new Date(raw).getTime():NaN;
+  return isNaN(ms)?null:ms;
+}
+function readyWaitMin(o){const s=statusSince(o);return s==null?0:Math.max(0,Math.floor((Date.now()-s)/60000));}
+function prepLeftMin(o){
+  const s=statusSince(o);if(s==null)return o.readyIn;
+  return Math.ceil(o.readyIn-(Date.now()-s)/60000);
 }
 
 /* ============ 2 · Orders ============ */
 function tabOrders(tab){
-  if(tab==="live")return S.orders.filter(o=>["preparing","scheduled"].includes(o.status));
+  if(tab==="live")return S.orders.filter(o=>["preparing","scheduled","awaiting_payment"].includes(o.status));
   if(tab==="ready")return S.orders.filter(o=>o.status==="ready");
   if(tab==="delivery")return S.orders.filter(o=>o.status==="delivery");
   return S.orders.filter(o=>o.status!=="new");
@@ -882,8 +1051,9 @@ function orderCard(o,full){
   else if(o.status==="ready"&&o.type==="delivery")action=`<button class="btn btn-secondary" data-act="pickedup" data-id="${o.id}" type="button">Driver picked up (“${o.id.slice(-3)}”)</button>`;
   else if(o.status==="delivery")action=`<button class="btn btn-secondary" data-act="delivered" data-id="${o.id}" type="button">Mark Delivered</button>`;
   else if(o.status==="scheduled")action=`<button class="btn btn-secondary" data-act="startcook" data-id="${o.id}" type="button">Start cooking now</button>`;
-  const wait=o.status==="preparing"?`<span class="wait">${o.readyIn} min left</span>`
-    :o.status==="ready"?`<span class="wait ${o.readyWait>=10?"late":""}">waiting ${o.readyWait} min${o.readyWait>=10?" — over 10":""}</span>`
+  const rw=readyWaitMin(o),pl=prepLeftMin(o);
+  const wait=o.status==="preparing"?`<span class="wait ${pl<0?"late":""}">${pl>0?pl+" min left":pl===0?"due now":Math.abs(pl)+" min over"}</span>`
+    :o.status==="ready"?`<span class="wait ${rw>=10?"late":""}">waiting ${rw} min${rw>=10?" — over 10":""}</span>`
     :o.status==="scheduled"?`<span class="wait">${esc(o.scheduledFor)}</span>`:"";
   return `<article class="card order-card ${o.status==="delivered"?"is-done":""}" data-open="${o.id}" tabindex="0" role="button" aria-label="Open order ${o.id}">
     <div class="order-top"><span class="order-num">${o.id}</span>${statusBadge(o)}
@@ -891,7 +1061,7 @@ function orderCard(o,full){
       ${o.source==="phone"?'<span class="badge">Phone order</span>':""}
       ${unread?`<span class="msg-badge" aria-label="${unread} unread messages">${unread}</span>`:""}
       <span style="margin-left:auto">${wait}</span></div>
-    <p class="order-meta">${esc(o.customer)} · placed ${esc(o.placed)} · <span class="num">${money(t.total)}</span> ${o.status==="awaiting_payment"?"awaiting payment — kitchen does not start yet":"paid online"}${o.type==="delivery"&&o.forwarded?" · forwarded to delivery company (auto)":""}</p>
+    <p class="order-meta">${esc(o.customer)} · placed ${esc(o.placed)} · <span class="num">${money(t.total)}</span> ${o.status==="awaiting_payment"?"awaiting payment — kitchen does not start yet":"paid online"}${o.type==="delivery"&&o.forwarded?(S.deliveryConnected?" · marked for delivery forwarding":" · forwarding marked earlier — delivery connection is off now"):""}</p>
     ${full?`<ul class="order-items">${o.items.map(i=>`<li><strong>${i.qty} ×</strong> ${esc(i.name)}${i.opt?` <span class="opt">— ${esc(i.opt)}</span>`:""}</li>`).join("")}
       ${o.allergy?`<li class="allergy">Allergy: ${esc(o.allergy)}</li>`:""}</ul>`:""}
     ${action?`<div class="order-foot">${action}</div>`:""}
@@ -901,19 +1071,20 @@ function viewOrders(){
   const paused=S.pausedUntil>Date.now();
   const tabs=[["live","Live"],["ready","Ready"],["delivery","In Delivery"],["all","All"]];
   const list=tabOrders(S.orderTab);
-  return `<div class="head-row"><div><h1>Orders</h1><p class="sub">${paused?"Paused — customer page shows return time. Scheduled paid orders still alert.":"Live is the opening view, sorted by urgency."}</p></div>
+  const os=openState();
+  return `<div class="head-row"><div><h1>Orders</h1><p class="sub">${paused?"Paused — customer page shows the pause once sync confirms. Scheduled paid orders still alert.":os.state==="closed"?"Closed now — scheduled orders for opening time can still arrive.":"Live is the opening view, sorted by urgency."}</p></div>
     <button class="btn btn-primary btn-small" id="phoneOrderBtn" type="button">New phone delivery order</button></div>
   <div class="controls">
-    <span class="badge ${paused?"amber":"green"}">${paused?"Paused":"Open"} · till ${esc(S.todayClose)}</span>
+    <span class="badge ${os.state==="open"?"green":"amber"}">${esc(os.label)}</span>
     <span class="muted small">Prep time</span>
     <span class="stepper"><button id="prepMinus" type="button" aria-label="Lower prep time">−</button><span>${S.prep} min</span><button id="prepPlus" type="button" aria-label="Raise prep time">+</button></span>
     <span class="spacer"></span>
     ${paused?`<button class="chip-btn" id="resumeBtn" type="button">Resume orders</button>`
       :[15,30,60].map(m=>`<button class="chip-btn" data-pause="${m}" type="button">Pause ${m} min</button>`).join("")}
   </div>
-  <div class="tabs" role="tablist" aria-label="Order lists">${tabs.map(([id,label])=>`<button class="tab ${S.orderTab===id?"is-active":""}" data-tab="${id}" type="button">${label} <span class="count">${tabOrders(id).length}</span></button>`).join("")}</div>
+  <div class="tabs" role="tablist" aria-label="Order lists">${tabs.map(([id,label])=>`<button class="tab ${S.orderTab===id?"is-active":""}" data-tab="${id}" type="button" role="tab" aria-selected="${S.orderTab===id}">${label} <span class="count">${tabOrders(id).length}</span></button>`).join("")}</div>
   <div style="margin-top:16px" class="${S.orderTab==="live"?"":"grid2"}">
-    ${list.length?list.map(o=>orderCard(o,S.orderTab==="live")).join(""):`<div class="empty"><strong>No ${S.orderTab==="live"?"live":S.orderTab} orders.</strong><br>New orders will appear here with a loud alert.</div>`}
+    ${list.length?list.map(o=>orderCard(o,S.orderTab==="live")).join(""):`<div class="empty"><strong>${{live:"No live orders right now.",ready:"Nothing waiting for pickup or delivery.",delivery:"No orders out for delivery.",all:"No orders yet."}[S.orderTab]}</strong><br>New paid orders will appear here with a loud alert.</div>`}
   </div>
   ${S.textNote?`<div class="note note-error" style="margin-top:16px">${esc(S.textNote)}</div>`:""}
   ${cdStatus().lastError?`<div class="note note-error" style="margin-top:16px">Can't reach the restaurant system: ${esc(cdStatus().lastError)} <button class="chip-btn" id="retrySync" type="button">Try again</button></div>`:""}
@@ -921,43 +1092,66 @@ function viewOrders(){
 }
 function bindOrders(){
   document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.orderTab=b.dataset.tab;render();});
-  $("prepMinus").onclick=()=>{S.prep=Math.max(5,S.prep-5);pushConfig();render();toast(`Prep promise now ${S.prep} min — customer page updates immediately.`);};
-  $("prepPlus").onclick=()=>{S.prep=Math.min(90,S.prep+5);pushConfig();render();toast(`Prep promise now ${S.prep} min — customer page updates immediately.`);};
-  document.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{S.pausedUntil=Date.now()+ +b.dataset.pause*60000;pushConfig();render();toast(`Orders paused ${b.dataset.pause} min, then auto-resume. Customer page shows the return time.`);});
-  const rb=$("resumeBtn");if(rb)rb.onclick=()=>{S.pausedUntil=0;pushConfig();render();toast("Orders resumed.");};
+  const setPrep=d=>{S.prep=Math.max(5,Math.min(90,S.prep+d));pushConfig();render();
+    toast(`Prep promise set to ${S.prep} min here — syncing.`);
+    watchSync("Prep promise",null,`Prep promise ${S.prep} min synced — customer page now shows it.`);};
+  $("prepMinus").onclick=()=>setPrep(-5);
+  $("prepPlus").onclick=()=>setPrep(5);
+  document.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{S.pausedUntil=Date.now()+ +b.dataset.pause*60000;pushConfig();render();
+    toast(`Pause set here for ${b.dataset.pause} min — syncing.`);
+    watchSync("Pause",null,`Orders paused ${b.dataset.pause} min and synced — customer page shows the pause.`);});
+  const rb=$("resumeBtn");if(rb)rb.onclick=()=>{S.pausedUntil=0;pushConfig();render();
+    toast("Resume set here — syncing.");
+    watchSync("Resume",null,"Orders resumed and synced.");};
   $("phoneOrderBtn").onclick=()=>{S.screen="phone";render();window.scrollTo(0,0);};
   const rs=$("retrySync");if(rs)rs.onclick=async()=>{rs.disabled=true;rs.textContent="Trying…";try{await CD.syncNow();}catch(e){}render();};
   bindOrderCards();
 }
 function bindOrderCards(){
   document.querySelectorAll("[data-open]").forEach(card=>{
-    card.addEventListener("click",e=>{if(e.target.closest("[data-act]"))return;S.screen="order:"+card.dataset.open;render();window.scrollTo(0,0);});
-    card.addEventListener("keydown",e=>{if(e.key==="Enter"){S.screen="order:"+card.dataset.open;render();}});
+    card.addEventListener("click",e=>{if(e.target.closest("[data-act]"))return;S.orderReturn=S.screen;S.screen="order:"+card.dataset.open;render();window.scrollTo(0,0);});
+    card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();S.orderReturn=S.screen;S.screen="order:"+card.dataset.open;render();}});
   });
   document.querySelectorAll("[data-act]").forEach(b=>b.onclick=e=>{e.stopPropagation();orderAction(b.dataset.act,b.dataset.id);});
 }
 function orderAction(act,id){
   const o=S.orders.find(x=>x.id===id);if(!o)return;
   if(act==="ready"){
-    const prev={status:o.status,readyIn:o.readyIn};Engine.transition(o,"ready","Mark Ready");o.readyWait=0;render();
+    const prev={status:o.status,readyIn:o.readyIn};Engine.transition(o,"ready","Mark Ready");S.statusAt[o.id+":ready"]=new Date().toISOString();render();
     if(o.type==="pickup")notifyCustomer(o,"ready");
-    toast(`${o.id} ready${o.type==="pickup"?" — WhatsApp pickup update queued":" — driver assignment next"}.`,"Undo",()=>{Object.assign(o,prev);if(o.engine&&CD)CD.transition(o.id,prev.status,"Mark Ready undone",S.role);render();toast("Mark Ready undone.");});
+    watchSync("Mark Ready",o.id);
+    toast(`${o.id} ready${o.type==="pickup"?" — WhatsApp pickup update requested":" — ready for delivery handoff"}.`,"Undo",()=>{Object.assign(o,prev);if(o.engine&&CD)CD.transition(o.id,prev.status,"Mark Ready undone",S.role);render();toast("Mark Ready undone here — syncing.");watchSync("Mark Ready undo",o.id,"Mark Ready undone and synced.");});
   }
-  else if(act==="handed"){Engine.transition(o,"delivered","Handed to customer");o.driver="Handed to customer at counter";notifyCustomer(o,"delivered");render();toast(`${o.id} handed over. Customer gets the rating prompt.`);}
-  else if(act==="noshow")confirmSheet("Mark pickup no-show?","Food is held till closing and staff try WhatsApp and phone first. No refund for food already made. This records the no-show evidence.", "Mark no-show",()=>{Engine.transition(o,"noshow","Pickup no-show, held till closing");render();toast(`${o.id} marked no-show, evidence recorded.`);});
-  else if(act==="pickedup"){Engine.transition(o,"delivery","Driver picked up");o.driver="Driver picked up — on the way (status synced to customer + delivery company)";notifyCustomer(o,"ready");render();toast(`${o.id} picked up. WhatsApp on-the-way update queued.`);}
-  else if(act==="delivered"){Engine.transition(o,"delivered","Delivered");o.driver="Delivered";notifyCustomer(o,"delivered");render();toast(`${o.id} delivered. WhatsApp delivered update queued.`);}
-  else if(act==="startcook"){Engine.transition(o,"preparing","Start cooking now");o.readyIn=S.prep;render();toast(`${o.id} moved to Being Prepared.`);}
+  else if(act==="handed"){Engine.transition(o,"delivered","Handed to customer");o.driver="Handed to customer at counter";notifyCustomer(o,"delivered");render();watchSync("Handed over",o.id);toast(`${o.id} handed over — recorded here, syncing.`);}
+  else if(act==="noshow")confirmSheet("Mark pickup no-show?","Food is held till closing and staff try WhatsApp and phone first. No refund for food already made. The no-show is recorded on the order.", "Mark no-show",()=>{Engine.transition(o,"noshow","Pickup no-show, held till closing");render();watchSync("No-show",o.id);toast(`${o.id} marked no-show here — syncing.`);});
+  else if(act==="pickedup"){Engine.transition(o,"delivery","Driver picked up");o.driver="Driver picked up — recorded here";notifyCustomer(o,"ready");render();watchSync("Driver picked up",o.id);toast(`${o.id} picked up — WhatsApp on-the-way update requested.`);}
+  else if(act==="delivered"){Engine.transition(o,"delivered","Delivered");o.driver="Delivered — recorded here";notifyCustomer(o,"delivered");render();watchSync("Delivered",o.id);toast(`${o.id} delivered — WhatsApp delivered update requested.`);}
+  else if(act==="startcook"){Engine.transition(o,"preparing","Start cooking now");o.readyIn=S.prep;S.statusAt[o.id+":preparing"]=new Date().toISOString();render();watchSync("Start cooking",o.id);toast(`${o.id} moved to Being Prepared — syncing.`);}
 }
 /* ============ 3 · New-order alert + pre-accept ============ */
-let alertPrep=25;
+let alertPrep=25,alertRepeatTimer=null,alertOrderId=null;
+function stopAlertRepeat(){clearInterval(alertRepeatTimer);alertRepeatTimer=null;alertOrderId=null;}
+function startAlertRepeat(o){
+  stopAlertRepeat();alertOrderId=o.id;beep();
+  alertRepeatTimer=setInterval(()=>{
+    const cur=S.orders.find(x=>x.id===alertOrderId);
+    if(!cur||cur.status!=="new"||!$("takeover").classList.contains("is-on")){stopAlertRepeat();return;}
+    beep();
+  },4000);
+}
+function closeTakeoverAndNext(){
+  stopAlertRepeat();$("takeover").classList.remove("is-on");
+  const next=S.orders.find(o=>o.status==="new");
+  if(next){seenNewOrders.add(next.id);showNewOrder(next);return true;}
+  return false;
+}
 function showNewOrder(o){
   alertPrep=S.prep;
   const t=orderTotals(o);
   $("takeover").innerHTML=`
   <div class="takeover-head"><p style="font-weight:700;letter-spacing:.04em;font-size:12.5px">NEW ORDER — PAID ONLINE</p>
     <h1>${o.id} · ${o.type==="delivery"?"Delivery":"Pickup"}</h1>
-    <p>${esc(o.customer)} · ${esc(o.phone)}${o.scheduledFor?" · scheduled "+esc(o.scheduledFor):""}</p></div>
+    <p>${esc(o.customer)} · ${esc(o.phone)}${o.scheduledFor?" · scheduled "+esc(o.scheduledFor):""}</p><p id="alertQueue" style="font-weight:650">${S.orders.filter(x=>x.status==="new").length>1?S.orders.filter(x=>x.status==="new").length+" new orders waiting — this one first.":""}</p></div>
   <div class="wrap" style="padding-top:18px;padding-bottom:40px;max-width:640px">
     <div class="card"><h2 style="font-size:17px">Items</h2>
       <ul class="order-items">${o.items.map(i=>`<li><strong>${i.qty} ×</strong> ${esc(i.name)}${i.opt?` <span class="opt">— ${esc(i.opt)}</span>`:""} <span class="num" style="float:right">${money(i.price*i.qty)}</span></li>`).join("")}
@@ -969,33 +1163,47 @@ function showNewOrder(o){
     ${!S.printer?`<div class="note note-amber">Printer not connected — Accept still works. Reprint later from the order screen.</div>`:""}
     <div class="card"><h2 style="font-size:17px">Prep time promise</h2>
       <div class="controls" style="margin-bottom:0"><span class="stepper"><button id="alMinus" type="button" aria-label="Lower prep time">−</button><span id="alPrep">${alertPrep} min</span><button id="alPlus" type="button" aria-label="Raise prep time">+</button></span>
-      <span class="muted small">Defaults to current prep time. Receipt prints on Accept, never before.</span></div></div>
+      <span class="muted small">Defaults to current prep time. No receipt prints until a printer is connected.</span></div></div>
     <div style="display:grid;gap:10px;margin-top:16px">
       <button class="btn btn-primary" id="acceptBtn" type="button">Accept order</button>
-      <button class="btn btn-secondary" id="oosBtn" type="button">Item out of stock — send for customer review</button>
+      <button class="btn btn-secondary" id="oosBtn" type="button">Item out of stock — cancel + call customer</button>
       <button class="btn btn-danger" id="rejectBtn" type="button">Reject order…</button>
-      <p class="muted small" style="text-align:center">No accept in 5 min alerts the owner; at 10 min the order auto-cancels with a full refund. Pause Orders is the busy tool.</p>
+      <p class="muted small" style="text-align:center">The alert repeats until you accept, reject or cancel. Pause Orders is the busy tool.</p>
     </div>
   </div>`;
   $("takeover").classList.add("is-on");
-  beep();
+  startAlertRepeat(o);
   $("alMinus").onclick=()=>{alertPrep=Math.max(5,alertPrep-5);$("alPrep").textContent=alertPrep+" min";};
   $("alPlus").onclick=()=>{alertPrep=Math.min(90,alertPrep+5);$("alPrep").textContent=alertPrep+" min";};
   $("acceptBtn").onclick=()=>{
-    o.readyIn=alertPrep;if(o.type==="delivery"&&S.autoSend&&S.deliveryConnected){o.forwarded=true;}Engine.transition(o,"preparing","Accepted",{prepMinutes:alertPrep,forwarded:!!o.forwarded,driver:o.forwarded?"Forwarded at Accept (auto) with ready time":""});
-    if(o.type==="delivery"&&S.autoSend&&S.deliveryConnected){o.forwarded=true;o.driver="Forwarded at Accept (auto) with ready time — driver assigned around ready time";}
-    $("takeover").classList.remove("is-on");S.screen="orders";S.orderTab="live";render();
-    toast(`${o.id} accepted, ${alertPrep} min promise.${S.printer?" Receipt printing.":" Printer offline — reprint from the order."}${o.forwarded?" Forwarded to delivery company (auto) with fee + tip reported.":""}`);
+    o.readyIn=alertPrep;
+    const canForward=o.type==="delivery"&&S.autoSend&&S.deliveryConnected;
+    o.forwarded=!!canForward;
+    Engine.transition(o,"preparing","Accepted",{prepMinutes:alertPrep,forwarded:!!o.forwarded,
+      driver:canForward?"Marked for delivery forwarding at Accept":""});
+    S.statusAt[o.id+":preparing"]=new Date().toISOString();
+    if(canForward)o.driver="Marked for delivery forwarding at Accept — no driver assigned in this app yet";
+    S.screen="orders";S.orderTab="live";
+    const hadNext=closeTakeoverAndNext();
+    if(!hadNext)render();
+    watchSync("Accept",o.id);
+    toast(`${o.id} accepted, ${alertPrep} min promise — syncing. Printer not connected, no receipt printed.${canForward?" Marked for delivery forwarding (connection on); fee + tip stay recorded on the order.":o.type==="delivery"?" Delivery connection is off — not forwarded; arrange delivery or call the customer.":""}`);
   };
   $("oosBtn").onclick=()=>{
-    openSheet(`<h2>Item out of stock</h2><p class="muted" style="margin-top:8px">Pick the item. The order goes back to the customer to approve a substitute or remove it — before you accept. No reply in 5 minutes: call them, then finalize here.</p>
+    openSheet(`<h2>Item out of stock</h2><p class="muted" style="margin-top:8px">Pick the item. There is no customer substitute-review step yet: this marks the item out of stock on the customer page, cancels this order before accept, and records a full refund. Call the customer about a substitute or a fresh order.</p>
     <div class="actions">${o.items.map((i,idx)=>`<button class="btn btn-secondary" data-oos="${idx}" type="button">${esc(i.name)} is out</button>`).join("")}
     <button class="btn btn-secondary" id="oosBack" type="button">Go back</button></div>`);
     document.querySelectorAll("[data-oos]").forEach(b=>b.onclick=()=>{
       const item=o.items[+b.dataset.oos];
-      const m=S.menu.find(x=>x.name===item.name);if(m)m.stock=false;
-      closeSheet();$("takeover").classList.remove("is-on");Engine.transition(o,"cancelled","Item out of stock — sent for customer review");S.screen="orders";render();
-      toast(`${item.name} marked out of stock. Order not accepted — call the customer about a substitute.`);
+      const m=S.menu.find(x=>x.name===item.name);
+      if(m){Engine.setStock(m,false);S.backTodayDismissed[m.cid||m.id||m.name]=todayKey();Store.save();}
+      closeSheet();
+      Engine.transition(o,"cancelled","Item out of stock: "+item.name+" — cancelled before accept, call customer");
+      S.screen="orders";
+      const hadNext=closeTakeoverAndNext();
+      if(!hadNext)render();
+      watchSync("Out-of-stock cancel",o.id);
+      toast(`${item.name} marked out of stock (syncing to customer page). ${o.id} cancelled — full refund recorded, not sent yet. Call the customer.`);
     });
     $("oosBack").onclick=closeSheet;
   };
@@ -1008,17 +1216,24 @@ function rejectProcess(o){
   <button class="btn btn-secondary" id="rejBack" type="button">Go back — keep order</button></div>`);
   document.querySelectorAll("[data-reason]").forEach(b=>b.onclick=()=>{
     const reason=b.dataset.reason;
-    openSheet(`<h2>Confirm rejection</h2><p class="muted" style="margin-top:8px">Reason: <strong>${esc(reason)}</strong>. The customer is refunded in full automatically (food, tax, fee and tip) and sent a polite message. This cannot be undone.</p>
-    <div class="actions"><button class="btn btn-danger" id="rejYes" type="button">Reject and refund in full</button>
+    openSheet(`<h2>Confirm rejection</h2><p class="muted" style="margin-top:8px">Reason: <strong>${esc(reason)}</strong>. A full refund (food, tax, fee and tip) is recorded on the order — the money itself returns through card processing, it is not sent instantly. Call or message the customer. This cannot be undone.</p>
+    <div class="actions"><button class="btn btn-danger" id="rejYes" type="button">Reject and record full refund</button>
     <button class="btn btn-secondary" id="rejNo" type="button">Go back</button></div>`);
-    $("rejYes").onclick=()=>{closeSheet();o.rejectReason=reason;Engine.transition(o,"rejected","Rejected: "+reason);$("takeover").classList.remove("is-on");S.screen="orders";render();toast(`${o.id} rejected — full refund sent automatically.`);};
+    $("rejYes").onclick=()=>{closeSheet();o.rejectReason=reason;Engine.transition(o,"rejected","Rejected: "+reason);S.screen="orders";const hadNext=closeTakeoverAndNext();if(!hadNext)render();watchSync("Reject",o.id);toast(`${o.id} rejected — full refund recorded, not sent yet. It returns through card processing.`);};
     $("rejNo").onclick=()=>rejectProcess(o);
   });
   $("rejBack").onclick=closeSheet;
 }
+let beepCtx=null;
 function beep(){
-  try{const ctx=new (window.AudioContext||window.webkitAudioContext)();const osc=ctx.createOscillator();const g=ctx.createGain();
-  osc.frequency.value=880;g.gain.value=(S.volume/100)*0.12;osc.connect(g);g.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+0.35);}catch(e){}
+  if(!S.volume)return;
+  try{
+    beepCtx=beepCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(beepCtx.state==="suspended")beepCtx.resume();
+    const osc=beepCtx.createOscillator();const g=beepCtx.createGain();
+    osc.frequency.value=880;g.gain.value=(S.volume/100)*0.12;
+    osc.connect(g);g.connect(beepCtx.destination);osc.start();osc.stop(beepCtx.currentTime+0.35);
+  }catch(e){}
 }
 
 /* ============ 4 · Full order ============ */
@@ -1028,7 +1243,8 @@ function viewFullOrder(id){
   o.messages.forEach(m=>m.read=true);
   const t=orderTotals(o);
   const canRefund=S.role==="manager"||S.role==="owner";
-  return `<button class="text-button" id="backBtn" type="button">← Back</button>
+  const backLabel={orders:"← Back to Orders",history:"← Back to History",money:"← Back to Money",menu:"← Back to Menu"}[S.orderReturn]||"← Back";
+  return `<button class="text-button" id="backBtn" type="button">${backLabel}</button>
   <div class="head-row"><div><h1>${o.id}</h1><p class="sub">${statusBadge(o)} <span class="badge">${o.type}</span> placed ${esc(o.placed)}${o.scheduledFor?" · scheduled "+esc(o.scheduledFor):""}</p></div>
   ${o.rating?`<span class="badge amber">${"★".repeat(o.rating)} rating</span>`:""}</div>
   <div class="grid2">
@@ -1038,12 +1254,12 @@ function viewFullOrder(id){
         ${o.allergy?`<li class="allergy">Allergy: ${esc(o.allergy)}</li>`:""}</ul>
         <div style="margin-top:14px">
           <div class="kv"><span>Food</span><b>${money(o.food)}</b></div>
-          <div class="kv"><span>Tax (${S.taxRate}% on food + delivery fee, never tips)</span><b>${money(t.tax)}</b></div>
+          <div class="kv"><span>${o.taxCents!=null?"Tax recorded on this order":"Tax ("+S.taxRate+"% on food + delivery fee, never tips)"}</span><b>${money(t.tax)}</b></div>
           ${o.fee?`<div class="kv"><span>Delivery fee → delivery side</span><b>${money(o.fee)}</b></div>`:""}
-          ${o.tip?`<div class="kv"><span>Delivery tip → driver (via delivery company)</span><b>${money(o.tip)}</b></div>`:""}
-          <div class="kv"><span>Card fee (split proportionally restaurant / delivery)</span><b>${money(t.cardFee)}</b></div>
+          ${o.tip?`<div class="kv"><span>${o.type==="pickup"?"Pickup tip → restaurant":"Delivery tip recorded on order (for the driver)"}</span><b>${money(o.tip)}</b></div>`:""}
+          <div class="kv"><span>Card fee estimate (2.9% + 30¢ — not a settled fee)</span><b>${money(t.cardFee)}</b></div>
           <div class="kv total"><span>${o.status==="awaiting_payment"?"Total awaiting payment":"Total paid online"}</span><b>${money(t.total)}</b></div>
-          ${o.refund?`<div class="kv"><span>Refund by ${esc(o.refund.by)} — ${esc(o.refund.reason)}</span><b>−${money(o.refund.amount)}</b></div>`:""}
+          ${o.refund?`<div class="kv"><span>Refund recorded${o.refund.by?" by "+esc(o.refund.by):""}${o.refund.reason?" — "+esc(o.refund.reason):" · reason not returned by the system"}</span><b>−${money(o.refund.amount)}</b></div>`:""}
         </div></div>
       <div class="card"><h2 style="font-size:17px">Customer</h2>
         <p style="margin-top:8px"><strong>${esc(o.customer)}</strong> · <span class="num">${esc(o.phone)}</span></p>
@@ -1053,7 +1269,8 @@ function viewFullOrder(id){
           <button class="chip-btn" id="printBtn" type="button">Print / Reprint</button>
           ${o.type==="delivery"&&!o.forwarded&&["preparing","ready"].includes(o.status)?`<button class="chip-btn" id="forwardBtn" type="button">Forward to Delivery Company</button>`:""}
         </div>
-        ${o.type==="delivery"?`<p class="muted small" style="margin-top:10px">Driver: ${esc(o.driver||"No driver yet — assigned around the ready time.")} Driver sees pay, tip and distance — never the food total. At pickup the driver says “${o.id.slice(-3)}”.</p>`:""}
+        ${o.type==="delivery"?`<p class="muted small" style="margin-top:10px">Driver: ${esc(o.driver||(S.deliveryConnected?"Not assigned in this app yet.":"Delivery connection is off — not forwarded. Arrange delivery or call the customer."))} At pickup the driver says “${o.id.slice(-3)}”.</p>`:""}
+        ${(S.callLog[o.id]||[]).length?`<p class="muted small" style="margin-top:8px">Call attempts recorded on this device: ${(S.callLog[o.id]||[]).map(c=>esc(new Date(c.at).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))+" by "+esc(c.by)).join(" · ")}</p>`:""}
       </div>
       ${o.dispute&&S.role==="owner"?`<div class="card"><h2 style="font-size:17px">Payment dispute</h2>
         <div class="note note-error" style="margin-top:10px">Chargeback ${money(o.dispute.amount)} on this order. Evidence deadline ${esc(o.dispute.deadline)} — act before it or lose automatically. Proof from this order is ready.</div>
@@ -1070,22 +1287,23 @@ function viewFullOrder(id){
       <div class="card"><h2 style="font-size:17px">Actions</h2>
         <div style="display:grid;gap:10px;margin-top:12px">
           ${o.status==="preparing"?`<button class="btn btn-primary" data-act="ready" data-id="${o.id}" type="button">Mark Ready</button>`:""}
-          ${o.status==="ready"&&o.type==="pickup"?`<button class="btn btn-primary" data-act="handed" data-id="${o.id}" type="button">Handed to Customer</button>`:""}
-          <button class="btn btn-secondary" id="substBtn" type="button">Substitution — text approve/decline link</button>
-          <button class="btn btn-secondary" id="changeBtn" type="button">Change order (add / remove / fix address)</button>
+          ${o.status==="ready"&&o.type==="pickup"?`<button class="btn btn-primary" data-act="handed" data-id="${o.id}" type="button">Handed to Customer</button><button class="btn btn-secondary" data-act="noshow" data-id="${o.id}" type="button">No-show</button>`:""}
+          ${o.status==="ready"&&o.type==="delivery"?`<button class="btn btn-secondary" data-act="pickedup" data-id="${o.id}" type="button">Driver picked up (“${o.id.slice(-3)}”)</button>`:""}
+          ${o.status==="delivery"?`<button class="btn btn-secondary" data-act="delivered" data-id="${o.id}" type="button">Mark Delivered</button>`:""}
+          ${["new","preparing","ready","scheduled"].includes(o.status)?`<button class="btn btn-secondary" id="substBtn" type="button">Substitution — text approve/decline link</button>
+          <button class="btn btn-secondary" id="changeBtn" type="button">Change order (add / remove / fix address)</button>`:""}
           ${canRefund?`<button class="btn btn-danger" id="refundBtn" type="button">Refund (Manager/Owner)</button>`
             :`<div class="note note-info" style="margin-top:0">Refunds need Manager or Owner mode. Lock now and sign in on the Manager tab — every refund carries a name.</div>`}
         </div>
-        <p class="muted small" style="margin-top:12px">Refund rules: before accept everything incl. fee/tip · after accept item + its tax · after delivery food only, driver tip never clawed back · post-payout refunds deduct from next payout.</p>
+        <p class="muted small" style="margin-top:12px">Refund rules: before accept everything incl. fee/tip · after accept item + its tax · after delivery food only, driver tip never clawed back. A refund here is recorded first — money returns through card processing, not instantly.</p>
       </div>
       <div class="card"><h2 style="font-size:17px">Timeline</h2>
         <ul class="timeline" style="margin-top:12px">
           <li>${o.status==="awaiting_payment"?"Placed, awaiting payment":"Placed and paid online"} — ${esc(o.placed)}</li>
-          <li>Accepted — receipt printed, promise sent</li>
-          ${o.forwarded?`<li>Forwarded to delivery company at Accept (fee + tip reported)</li>`:""}
-          ${["ready","delivery","delivered"].includes(o.status)?`<li>Ready for ${o.type==="pickup"?"pickup":"delivery"} — all parties notified</li>`:""}
-          ${["delivery","delivered"].includes(o.status)?`<li>Picked up by driver — on the way</li>`:""}
-          ${o.status==="delivered"?`<li>Delivered${o.type==="delivery"?" with proof photo (kept 90 days)":" at counter"}</li>`:""}
+          ${(o.events||[]).filter(e=>e.at).map(e=>`<li>${esc(STATUS_LABEL[e.status]||e.status)}${e.note?" — "+esc(e.note):""} · ${esc(new Date(e.at).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))}${e.by?" · "+esc(e.by):""}</li>`).join("")}
+          ${!(o.events||[]).length?`<li>Current status: ${esc(STATUS_LABEL[o.status]||o.status)}. Earlier status history is not returned by the system, so nothing is guessed here.</li>`:""}
+          ${o.refund?`<li>Refund recorded −${money(o.refund.amount)}${o.refund.by?" by "+esc(o.refund.by):""}${o.refund.reason?" — "+esc(o.refund.reason):""} (money returns through card processing)</li>`:""}
+          ${(S.callLog[o.id]||[]).map(c=>`<li>Call attempt recorded on this device · ${esc(new Date(c.at).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))} · ${esc(c.by)}</li>`).join("")}
           ${o.complaint?`<li>Complaint: ${esc(o.complaint)}</li>`:""}
         </ul></div>
     </div>
@@ -1093,24 +1311,43 @@ function viewFullOrder(id){
 }
 function bindFullOrder(id){
   const o=S.orders.find(x=>x.id===id);if(!o)return;
-  $("backBtn").onclick=()=>{S.screen="orders";render();};
+  $("backBtn").onclick=()=>{S.screen=["orders","history","money","menu"].includes(S.orderReturn)?S.orderReturn:"orders";render();};
   bindOrderCards();
   $("callBtn").onclick=()=>openSheet(`<h2>Call ${esc(o.customer)}</h2><p style="font-size:26px;font-weight:750;margin-top:12px" class="num">${esc(o.phone)}</p>
-    <p class="muted" style="margin-top:8px">Tap-to-call where the device supports it, or call from the restaurant phone and log the attempt.</p>
+    <p class="muted" style="margin-top:8px">Tap-to-call where the device supports it, or call from the restaurant phone and record the attempt here. The record stays on this device — it is not synced yet.</p>
     <div class="actions"><a class="btn btn-primary" href="tel:${esc(o.phone)}">Call now</a>
-    <button class="btn btn-secondary" id="logCall" type="button">Log call attempt</button>
+    <button class="btn btn-secondary" id="logCall" type="button">Record call attempt on this device</button>
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
-  document.addEventListener("click",function h(e){if(e.target.id==="logCall"){closeSheet();toast("Call attempt logged on "+o.id+".");document.removeEventListener("click",h);}});
+  document.addEventListener("click",function h(e){if(e.target.id==="logCall"){
+    S.callLog[o.id]=[...(S.callLog[o.id]||[]),{at:new Date().toISOString(),by:ROLE_LABEL[S.role]||"Staff"}];
+    Store.save();closeSheet();render();
+    toast("Call attempt recorded on this device for "+o.id+" — not synced yet.");
+    document.removeEventListener("click",h);}});
   $("printBtn").onclick=()=>{S.printerBanner=true;renderBanners();toast("Printer isn't connected yet — accepting is never blocked. Reprint from this order once a printer is connected.");};
-  const fb=$("forwardBtn");if(fb)fb.onclick=()=>{o.forwarded=true;if(o.engine&&CD)CD.transition(o.id,o.status,"Forwarded to delivery company",S.role,{forwarded:true});o.driver="Forwarded manually — delivery company assigning around ready time";render();toast(`${o.id} forwarded. Delivery app told fee ${money(o.fee)} + tip ${money(o.tip)} charged.`);};
-  const send=text=>{if(!text.trim())return;o.messages.push({from:"restaurant",text:text.trim(),read:true});if(o.engine&&CD)CD.addMessage(o.id,"restaurant",text.trim());render();toast("Message sent to customer on their tracking page.");};
+  const fb=$("forwardBtn");if(fb)fb.onclick=()=>{
+    if(!S.deliveryConnected){toast("Delivery connection is off — "+o.id+" was not forwarded. Owner turns it on in Settings → Owner business, or arrange delivery another way.");return;}
+    o.forwarded=true;
+    if(o.engine&&CD)CD.transition(o.id,o.status,"Marked for delivery forwarding",S.role,{forwarded:true});
+    o.driver="Marked for delivery forwarding — no driver assigned in this app yet";
+    render();watchSync("Delivery forwarding mark",o.id);
+    toast(`${o.id} marked for delivery forwarding (connection on) — syncing. Fee ${money(o.fee)} + tip ${money(o.tip)} stay recorded on the order; no driver assigned yet.`);
+  };
+  const send=text=>{if(!text.trim())return;
+    o.messages.push({from:"restaurant",text:text.trim(),read:true});
+    if(o.engine&&CD)CD.addMessage(o.id,"restaurant",text.trim());
+    render();
+    toast("Message recorded here — queued to sync to the customer's tracking page.");
+    if(CD&&o.engine)CD.whenSynced(o.id)
+      .then(()=>successToast("Message synced to the customer's tracking page."))
+      .catch(e=>toast("Message did not sync: "+CD.plainError(e&&e.message||e)));
+  };
   $("sendMsg").onclick=()=>send($("msgInput").value);
   document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>send(b.dataset.quick));
-  $("substBtn").onclick=()=>openSheet(`<h2>Substitution</h2><p class="muted" style="margin-top:8px">Text the customer an approve/decline link for the swap. No reply in 5 minutes: call ${esc(o.phone)}, then finalize swap, partial refund or cancellation here — recorded on the order.</p>
+  const sb=$("substBtn");if(sb)sb.onclick=()=>openSheet(`<h2>Substitution</h2><p class="muted" style="margin-top:8px">Text the customer an approve/decline link for the swap. No reply in 5 minutes: call ${esc(o.phone)}, then finalize swap, partial refund or cancellation here — recorded on the order.</p>
     <div class="actions"><button class="btn btn-primary" id="substSend" type="button">Text approve/decline link</button>
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
   document.addEventListener("click",function h(e){if(e.target.id==="substSend"){closeSheet();notConnected("Substitution WhatsApp link");document.removeEventListener("click",h);}});
-  $("changeBtn").onclick=()=>openSheet(`<h2>Change ${o.id}</h2><p class="muted" style="margin-top:8px">Add item (extra payment link), remove item (partial refund), fix address/phone, pickup↔delivery switch. Cutoffs apply before accept/ready/pickup; money changes need manager access.</p>
+  const cb2=$("changeBtn");if(cb2)cb2.onclick=()=>openSheet(`<h2>Change ${o.id}</h2><p class="muted" style="margin-top:8px">Add item (extra payment link), remove item (partial refund), fix address/phone, pickup↔delivery switch. Cutoffs apply before accept/ready/pickup; money changes need manager access.</p>
     <div class="actions"><button class="btn btn-secondary" id="chgAdd" type="button">Add item — send payment link</button>
     <button class="btn btn-secondary" id="chgFix" type="button">Fix address / phone</button>
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
@@ -1121,10 +1358,10 @@ function bindFullOrder(id){
   const db=$("disputeBtn");if(db)db.onclick=()=>notConnected("Dispute evidence submission");
   const rb=$("refundBtn");if(rb)rb.onclick=()=>{
     const t=orderTotals(o);
-    openSheet(`<h2>Refund ${o.id}</h2><p class="muted" style="margin-top:8px">Signed in as ${ROLE_LABEL[S.role]} — this refund carries your name on Money. Customer is told when the money lands.</p>
+    openSheet(`<h2>Refund ${o.id}</h2><p class="muted" style="margin-top:8px">Signed in as ${ROLE_LABEL[S.role]} — this refund carries your name on Money. It is recorded here first; the money returns through card processing, not instantly.</p>
     <div class="field"><label for="refundAmt">Amount (max ${money(t.total)})</label><input id="refundAmt" type="number" min="0" step="0.01" value="${o.food.toFixed(2)}"></div>
     <div class="field"><label for="refundReason">Reason (required)</label><input id="refundReason" type="text" placeholder="e.g. Missing item"></div>
-    <div class="actions"><button class="btn btn-danger" id="refundYes" type="button">Issue refund</button>
+    <div class="actions"><button class="btn btn-danger" id="refundYes" type="button">Record refund</button>
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
     $("refundYes").onclick=()=>{
       const amt=parseFloat($("refundAmt").value),reason=$("refundReason").value.trim();
@@ -1133,31 +1370,41 @@ function bindFullOrder(id){
       if(!(amt>0)||amt>cap){toast(o.status==="delivered"?"After delivery, refunds are food only — fee and driver tip stay. Max now "+money(Math.max(0,cap))+".":"Enter an amount up to the remaining "+money(Math.max(0,cap))+".");return;}
       if(!reason){toast("A reason is required for every refund.");return;}
       Engine.refund(o,amt,reason);
-      closeSheet();render();toast(`Refund ${money(amt)} issued by ${o.refund.by}. Shows on Money; post-payout refunds deduct from next payout.`);
+      closeSheet();render();watchSync("Refund",o.id);
+      toast(`Refund ${money(amt)} recorded by ${o.refund.by} — not sent yet. It returns through card processing and shows on Money.`);
     };
   };
 }
 
+/* Menu photos live with the customer page (images/… at site root);
+   from restaurant/ that is one level up. Absolute URLs pass through. */
+function photoSrc(photo){
+  const p=String(photo||"");
+  if(/^(https?:|data:|\/)/.test(p))return p;
+  return location.pathname.includes("/restaurant/")?"../"+p:p;
+}
 /* ============ 5 · Menu + offers ============ */
 function viewMenu(){
   if(!S.contentLoaded)return `<h1>Menu</h1><div class="empty"><strong>Menu unavailable right now.</strong><br>We could not load this restaurant from the ordering system. Check the connection and try again.</div>`;
-  const overnight=S.menu.filter(i=>i.overnight&&!i.stock);
-  const groups=[...new Set(S.menu.map(i=>i.group))];
   const q=S.menuSearch.toLowerCase();
-  return `<div class="head-row"><div><h1>Menu</h1><p class="sub">${S.role==="owner"?"Owner: tap an item to edit. Stock switches sync to the customer page immediately.":"Staff: stock switches only. Prices and editing need Owner mode."} Deals sit here as their own items.</p></div>
+  const overnight=S.menu.filter(i=>i.overnight&&!i.stock&&(!q||i.name.toLowerCase().includes(q)));
+  const groups=[...new Set(S.menu.map(i=>i.group))];
+  const matchCount=S.menu.filter(i=>!q||i.name.toLowerCase().includes(q)).length;
+  return `<div class="head-row"><div><h1>Menu</h1><p class="sub">${S.role==="owner"?"Owner: tap an item to edit. Stock switches sync to the customer page once the server confirms.":"Staff: stock switches only. Prices and editing need Owner mode."} Deals sit here as their own items.</p></div>
     ${S.role==="owner"?`<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary btn-small" id="importBtn" type="button">Import menu</button><button class="btn btn-primary btn-small" id="addItemBtn" type="button">Add item</button></span>`:""}</div>
   ${overnight.length?`<div class="card"><h2 style="font-size:17px">Back today?</h2><p class="muted small" style="margin-top:4px">Left out of stock overnight — one tap each.</p>
-    ${overnight.map(i=>`<div class="switch-row"><span class="grow"><strong>${esc(i.name)}</strong></span>
+    ${overnight.map(i=>`<div class="switch-row back-row"><span class="grow"><strong>${esc(i.name)}</strong></span>
       <button class="chip-btn" data-back="${esc(i.name)}" type="button">Yes, back in stock</button>
       <button class="chip-btn" data-stayout="${esc(i.name)}" type="button">No, still out</button></div>`).join("")}</div>`:""}
   <div class="search-box" style="margin-top:16px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
     <input id="menuSearch" type="text" placeholder="Search menu…" value="${esc(S.menuSearch)}"></div>
+  ${q&&!matchCount?`<div class="empty" style="margin-top:16px"><strong>No menu items match “${esc(S.menuSearch)}”.</strong><br>Check the spelling, or clear the search to see the whole menu.<br><button class="btn btn-secondary btn-small" id="clearMenuSearch" type="button" style="margin-top:12px">Clear search</button></div>`:""}
   ${groups.map(g=>{
     const items=S.menu.filter(i=>i.group===g&&(!q||i.name.toLowerCase().includes(q)));
     if(!items.length)return "";
     return `<h2 class="menu-group">${esc(g)}</h2><div class="grid2">${items.map(i=>`
       <article class="card menu-row" ${S.role==="owner"?`data-edit="${esc(i.name)}" tabindex="0" role="button" aria-label="Edit ${esc(i.name)}"`:""}>
-        <div class="thumb ${i.deal?"deal":""}">${esc(i.initials)}</div>
+        <div class="thumb ${i.deal?"deal":""}">${esc(i.initials)}${i.photo?`<img src="${esc(photoSrc(i.photo))}" alt="" loading="lazy" onerror="this.remove()">`:""}</div>
         <div class="grow"><p class="item-name">${esc(i.name)} ${i.deal?'<span class="badge amber">Deal</span>':""} ${i.tags?`<span class="badge">${esc(i.tags)}</span>`:""}</p>
         <p class="item-desc">${esc(i.desc)}</p><p class="item-price">${money(i.price)}</p>
         <p class="muted small">${i.stock?"On customer page":i.deal?"Out — deal removed from customer page entirely":"Out — shows “Sold out” on customer page"}</p></div>
@@ -1168,14 +1415,22 @@ function viewMenu(){
   ${S.role==="owner"?`<div class="note note-info">Your Page controls how this menu looks on the customer shelf. <button class="text-button" id="gotoPage" type="button" style="min-height:0;padding:2px 4px">Open Your Page →</button></div>`:""}`;
 }
 function bindMenu(){
-  $("menuSearch").addEventListener("input",e=>{S.menuSearch=e.target.value;const pos=e.target.selectionStart;render();const el=$("menuSearch");el.focus();el.setSelectionRange(pos,pos);});
+  $("menuSearch").addEventListener("input",e=>{S.menuSearch=e.target.value;render();});
+  const cms=$("clearMenuSearch");if(cms)cms.onclick=()=>{S.menuSearch="";render();const el=$("menuSearch");if(el)el.focus();};
   document.querySelectorAll("[data-stock]").forEach(b=>b.onclick=e=>{
     e.stopPropagation();const item=S.menu.find(i=>i.name===b.dataset.stock);
-    Engine.setStock(item,!item.stock);item.overnight=false;render();
-    toast(`${item.name} marked ${item.stock?"in stock":"out of stock"}.`,"Undo",()=>{Engine.setStock(item,!item.stock);render();});
+    Engine.setStock(item,!item.stock);
+    if(!item.stock)S.backTodayDismissed[item.cid||item.id||item.name]=todayKey();
+    item.overnight=false;Store.save();render();
+    toast(`${item.name} marked ${item.stock?"in stock":"out of stock"} here — syncing.`,"Undo",()=>{
+      Engine.setStock(item,!item.stock);render();
+      toast(`${item.name} ${item.stock?"back in stock":"out of stock"} here — syncing.`);
+      watchSync("Stock change",null,`${item.name} ${item.stock?"back in stock":"out of stock"} — synced to the customer page.`);
+    });
+    watchSync("Stock change",null,`${item.name} ${item.stock?"in stock":"out of stock"} — synced to the customer page.`);
   });
-  document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>{const i=S.menu.find(x=>x.name===b.dataset.back);Engine.setStock(i,true);i.overnight=false;render();toast(i.name+" back in stock.");});
-  document.querySelectorAll("[data-stayout]").forEach(b=>b.onclick=()=>{const i=S.menu.find(x=>x.name===b.dataset.stayout);i.overnight=false;render();toast(i.name+" stays out of stock.");});
+  document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>{const i=S.menu.find(x=>x.name===b.dataset.back);Engine.setStock(i,true);i.overnight=false;render();toast(i.name+" back in stock here — syncing.");watchSync("Stock change",null,i.name+" back in stock — synced to the customer page.");});
+  document.querySelectorAll("[data-stayout]").forEach(b=>b.onclick=()=>{const i=S.menu.find(x=>x.name===b.dataset.stayout);S.backTodayDismissed[i.cid||i.id||i.name]=todayKey();i.overnight=false;Store.save();render();toast(i.name+" stays out of stock. We will ask again tomorrow if it is still out.");});
   document.querySelectorAll("[data-edit]").forEach(card=>card.addEventListener("click",e=>{if(e.target.closest("[data-stock]"))return;editItem(card.dataset.edit);}));
   const ab=$("addItemBtn");if(ab)ab.onclick=()=>editItem(null);
   const ib=$("importBtn");if(ib)ib.onclick=()=>openSheet(`<h2>Import menu</h2><p class="muted" style="margin-top:8px">Paste a menu link or upload a photo/PDF/scan. The system builds the menu, then you confirm every price, allergen tag, option rule and photo before anything goes live. Unconfirmed allergens import as “not confirmed”. Never auto-published.</p>
@@ -1199,9 +1454,9 @@ function editItem(name){
     <div class="field"><label for="eiTags">Tags (comma separated)</label><input id="eiTags" type="text" value="${esc(item.tags||"")}" placeholder="Vegetarian, Spicy option"></div>
     <div class="switch-row"><span class="grow"><strong>Offer / deal item</strong><br><span class="muted small">Out of stock removes it from the customer page entirely.</span></span>
       <button class="switch" id="eiDeal" role="switch" aria-checked="${!!item.deal}" type="button" aria-label="Offer item"></button></div>
-    <div class="note note-info">Save writes to the live database record and goes live on the customer page immediately. Options/extras already on this item are kept.</div>
+    <div class="note note-info">Save writes to the live database record; the customer page picks it up on its next refresh. Options/extras already on this item are kept.</div>
     <div id="eiError" aria-live="polite"></div>
-    <div class="actions"><button class="btn btn-primary" id="eiSave" type="button">Save — goes live immediately</button>
+    <div class="actions"><button class="btn btn-primary" id="eiSave" type="button">Save to live menu</button>
     ${name?`<button class="btn btn-secondary" id="eiArchive" type="button">Archive item</button>`:""}
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
   let deal=!!item.deal;
@@ -1216,9 +1471,9 @@ function editItem(name){
         price_cents:Math.round(price*100),photo_url:$("eiPhoto").value.trim(),
         is_offer:deal,offer:item.offer||{},tags:$("eiTags").value.split(",").map(x=>x.trim()).filter(Boolean),
         allergen_tags:item.allergenTags||[],in_stock:item.stock!==false});
-      syncFromEngine(false);closeSheet();render();toast(`“${n}” saved to the live menu.`);
+      syncFromEngine(false);closeSheet();render();toast(`“${n}” saved to the live menu record — customer page picks it up on refresh.`);
     }catch(e){$("eiError").innerHTML=`<div class="note note-error">${esc(CD.plainError(e&&e.message||e))}</div>`;
-      $("eiSave").disabled=false;$("eiSave").textContent="Save — goes live immediately";}
+      $("eiSave").disabled=false;$("eiSave").textContent="Save to live menu";}
   };
   const ar=$("eiArchive");if(ar)ar.onclick=async()=>{
     try{await CD.archiveMenuItem(item.id);syncFromEngine(false);closeSheet();render();toast("Item archived from the live menu.");}
@@ -1249,9 +1504,9 @@ function viewPhone(){
     <div class="field"><label for="phAllergy">Allergy note (optional)</label><input id="phAllergy" type="text" placeholder="e.g. peanut allergy"></div>
     <div style="margin-top:14px">
       <div class="kv"><span>Food subtotal</span><b id="phSub">${money(subtotal)}</b></div>
-      <div class="kv"><span>Delivery fee</span><b id="phFee">${money(feeForKm(4))}</b></div>
-      <div class="kv"><span>Tax (${S.taxRate}%)</span><b id="phTax">${money((subtotal+feeForKm(4))*S.taxRate/100)}</b></div>
-      <div class="kv total"><span>Total before tip</span><b id="phTotal">${money(subtotal+feeForKm(4)+(subtotal+feeForKm(4))*S.taxRate/100)}</b></div>
+      <div class="kv"><span>Delivery fee</span><b id="phFee">${money(subtotal?feeForKm(4):0)}</b></div>
+      <div class="kv"><span>Tax (${S.taxRate}%)</span><b id="phTax">${money(subtotal?(subtotal+feeForKm(4))*S.taxRate/100:0)}</b></div>
+      <div class="kv total"><span>Total before tip</span><b id="phTotal">${money(subtotal?subtotal+feeForKm(4)+(subtotal+feeForKm(4))*S.taxRate/100:0)}</b></div>
       <p class="muted small">Minimum order ${money(S.minimum)} on food. We send a WhatsApp payment link; the customer pays by Apple Pay / Google Pay / card. Link valid 30 minutes. The kitchen starts only once payment is confirmed.</p>
       <label class="switch-row" style="align-items:flex-start;cursor:pointer"><input id="phWhatsappConsent" type="checkbox" style="width:21px;height:21px;flex:none;margin-top:2px;accent-color:var(--green)"><span class="grow"><strong>Customer agreed to WhatsApp</strong><br><span class="muted small">Ask first: “Can I send the payment link and essential order updates to this number on WhatsApp?”</span></span></label>
     </div>
@@ -1262,8 +1517,9 @@ function viewPhone(){
 function feeForKm(km){return S.feeBase+Math.max(0,Math.ceil(km-S.feeBaseKm))*S.feePerKm;}
 function bindPhone(){
   $("backBtn").onclick=()=>{S.screen="orders";render();};
-  const rerender=()=>{const vals={n:$("phName").value,p:$("phPhone").value,a:$("phAddr").value,k:$("phKm").value,al:$("phAllergy").value};
-    render();$("phName").value=vals.n;$("phPhone").value=vals.p;$("phAddr").value=vals.a;$("phKm").value=vals.k;$("phAllergy").value=vals.al;updatePhoneTotals();};
+  const rerender=()=>{const y=window.scrollY;
+    render(); /* same-screen render preserves fields incl. consent */
+    updatePhoneTotals();window.scrollTo(0,y);};
   document.querySelectorAll("[data-phone-plus]").forEach(b=>b.onclick=()=>{phoneCart[b.dataset.phonePlus]=(phoneCart[b.dataset.phonePlus]||0)+1;rerender();});
   document.querySelectorAll("[data-phone-minus]").forEach(b=>b.onclick=()=>{const n=b.dataset.phoneMinus;phoneCart[n]=Math.max(0,(phoneCart[n]||0)-1);if(!phoneCart[n])delete phoneCart[n];rerender();});
   $("phKm").addEventListener("input",updatePhoneTotals);
@@ -1361,7 +1617,7 @@ function watchPhonePayment(){
 }
 function updatePhoneTotals(){
   const subtotal=Object.entries(phoneCart).reduce((s,[n,q])=>s+S.menu.find(i=>i.name===n).price*q,0);
-  const fee=feeForKm(parseFloat($("phKm").value)||0),tax=(subtotal+fee)*S.taxRate/100;
+  const fee=subtotal?feeForKm(parseFloat($("phKm").value)||0):0,tax=subtotal?(subtotal+fee)*S.taxRate/100:0;
   $("phSub").textContent=money(subtotal);$("phFee").textContent=money(fee);
   $("phTax").textContent=money(tax);$("phTotal").textContent=money(subtotal+fee+tax);
 }
@@ -1370,7 +1626,7 @@ function updatePhoneTotals(){
 function viewYourPage(){
   if(S.role!=="owner")return `<h1>Your Page</h1><div class="empty"><strong>Owner mode only.</strong><br>The shelf designer, logo, colours and font live behind the owner PIN.<br><button class="btn btn-primary btn-small" id="lockToOwner" type="button" style="margin-top:14px">Lock and sign in as Owner</button></div>`;
   return `<button class="text-button" id="backSettings" type="button">← Back</button>
-  <h1>Your Page</h1><p class="sub">The customer shelf is empty until your setup fills it. Arrange blocks inside guardrails — always readable, fast and professional on a phone. Save goes live immediately.</p>
+  <h1>Your Page</h1><p class="sub">The customer shelf is empty until your setup fills it. Arrange blocks inside guardrails — always readable, fast and professional on a phone. Save writes the live record; the customer page picks it up on refresh.</p>
   <div class="grid2" style="margin-top:16px"><div>
     <div class="card"><h2 style="font-size:17px">Blocks (top to bottom)</h2>
       ${S.pageBlocks.map((b,i)=>`<div class="switch-row"><span class="grow"><strong>${esc(b)}</strong></span>
@@ -1410,11 +1666,11 @@ function viewYourPage(){
 function bindYourPage(){
   const lo=$("lockToOwner");if(lo){lo.onclick=()=>{lockNow();selectLockRole("owner");};return;}
   $("backSettings").onclick=()=>{S.screen="settings";render();};
-  document.querySelectorAll("[data-block-up]").forEach(b=>b.onclick=()=>{const i=+b.dataset.blockUp;[S.pageBlocks[i-1],S.pageBlocks[i]]=[S.pageBlocks[i],S.pageBlocks[i-1]];render();});
-  document.querySelectorAll("[data-block-down]").forEach(b=>b.onclick=()=>{const i=+b.dataset.blockDown;[S.pageBlocks[i+1],S.pageBlocks[i]]=[S.pageBlocks[i],S.pageBlocks[i+1]];render();});
-  document.querySelectorAll("[data-colour]").forEach(b=>b.onclick=()=>{S.pageColour=b.dataset.colour;render();});
-  $("layoutSel").onchange=e=>{S.pageLayout=e.target.value;render();};
-  document.querySelectorAll("[data-page-toggle]").forEach(b=>b.onclick=()=>{S.pageToggles[b.dataset.pageToggle]=!S.pageToggles[b.dataset.pageToggle];render();});
+  document.querySelectorAll("[data-block-up]").forEach(b=>b.onclick=()=>{const i=+b.dataset.blockUp;[S.pageBlocks[i-1],S.pageBlocks[i]]=[S.pageBlocks[i],S.pageBlocks[i-1]];S.pageDirty=true;render();});
+  document.querySelectorAll("[data-block-down]").forEach(b=>b.onclick=()=>{const i=+b.dataset.blockDown;[S.pageBlocks[i+1],S.pageBlocks[i]]=[S.pageBlocks[i],S.pageBlocks[i+1]];S.pageDirty=true;render();});
+  document.querySelectorAll("[data-colour]").forEach(b=>b.onclick=()=>{S.pageColour=b.dataset.colour;S.pageDirty=true;render();});
+  $("layoutSel").onchange=e=>{S.pageLayout=e.target.value;S.pageDirty=true;render();};
+  document.querySelectorAll("[data-page-toggle]").forEach(b=>b.onclick=()=>{S.pageToggles[b.dataset.pageToggle]=!S.pageToggles[b.dataset.pageToggle];S.pageDirty=true;render();});
   $("pageSave").onclick=async()=>{
     $("pageSave").disabled=true;$("pageSave").textContent="Saving…";
     try{
@@ -1422,23 +1678,25 @@ function bindYourPage(){
         colour_theme:{primary:S.pageColour},
         shelf:{blocks:S.pageBlocks,layout:S.pageLayout,toggles:S.pageToggles,
                hero_url:$("pageHero").value.trim(),cuisine:$("pageCuisine").value.trim(),city:$("pageCity").value.trim()}});
-      syncFromEngine(false);render();toast("Your Page saved to the live customer shelf.");
+      S.pageDirty=false;syncFromEngine(false);render();toast("Your Page saved to the live record — customer page picks it up on refresh.");
     }catch(e){toast(CD.plainError(e&&e.message||e));$("pageSave").disabled=false;$("pageSave").textContent="Save arrangement";}
   };
 }
 
 /* ============ 8 · Money ============ */
-function moneyOrders(){
+function moneyOrders(range){
+  const r=range||S.moneyRange;
   const now=new Date();const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-  const from=S.moneyRange==="week"?new Date(start-6*864e5):S.moneyRange==="month"?new Date(start-29*864e5):start;
+  const from=r==="week"?new Date(start-6*864e5):r==="month"?new Date(start-29*864e5):start;
   return S.orders.filter(o=>o.status==="delivered"&&o.placedAt&&new Date(o.placedAt)>=from);
 }
 function viewMoney(){
   if(S.role==="staff")return `<h1>Money</h1><div class="empty"><strong>Manager or Owner mode needed.</strong><br>Staff never see aggregate money. Managers see today's summary; the owner sees everything.<br><button class="btn btn-primary btn-small" id="lockToManager" type="button" style="margin-top:14px">Lock and sign in as Manager</button></div>`;
-  const done=moneyOrders();
+  const effRange=S.role==="manager"?"today":S.moneyRange;
+  const done=moneyOrders(effRange);
   const sales=done.reduce((sum,o)=>sum+o.food,0);
   const count=done.length;
-  const rangeLabel=S.moneyRange==="today"?"today":S.moneyRange==="week"?"last 7 days":"last 30 days";
+  const rangeLabel=effRange==="today"?"today":effRange==="week"?"last 7 days":"last 30 days";
   const statCards=`
     <div class="stat"><p class="v">${money(sales)}</p><p class="l">Food sales (${rangeLabel})</p></div>
     <div class="stat"><p class="v">${count}</p><p class="l">Delivered orders</p></div>
@@ -1471,7 +1729,7 @@ function viewMoney(){
       <p class="muted small" style="margin-top:8px">Once connected: normal payouts about 3 business days; the first payout typically lands 7–14 days after the first live payment. Never quote 3-day money for week one.</p></div>
   </div><div>
     <div class="card"><h2 style="font-size:17px">Refunds & disputes</h2>
-      ${refunds.map(o=>`<div class="switch-row"><span class="grow"><strong>${o.id}</strong> · −${money(o.refund.amount)}<br><span class="muted small">by ${esc(o.refund.by)} — ${esc(o.refund.reason)}</span></span>
+      ${refunds.map(o=>`<div class="switch-row"><span class="grow"><strong>${o.id}</strong> · −${money(o.refund.amount)}<br><span class="muted small">Refund recorded${o.refund.by?" by "+esc(o.refund.by):""}${o.refund.reason?" — "+esc(o.refund.reason):" · reason not returned by the system"}</span></span>
         <button class="chip-btn" data-open-order="${o.id}" type="button">Open</button></div>`).join("")||'<p class="muted" style="margin-top:8px">No refunds.</p>'}
       ${disputes.map(o=>`<div class="note note-error">Dispute ${money(o.dispute.amount)} on ${o.id} — evidence deadline ${esc(o.dispute.deadline)}. <button class="text-button" data-open-order="${o.id}" type="button" style="min-height:0;padding:2px 4px">Open order →</button></div>`).join("")}
     </div>
@@ -1483,7 +1741,7 @@ function viewMoney(){
 function bindMoney(){
   const lm=$("lockToManager");if(lm){lm.onclick=()=>{lockNow();selectLockRole("manager");};return;}
   document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{S.moneyRange=b.dataset.range;render();});
-  document.querySelectorAll("[data-open-order]").forEach(b=>b.onclick=()=>{S.screen="order:"+b.dataset.openOrder;render();window.scrollTo(0,0);});
+  document.querySelectorAll("[data-open-order]").forEach(b=>b.onclick=()=>{S.orderReturn="money";S.screen="order:"+b.dataset.openOrder;render();window.scrollTo(0,0);});
   document.querySelectorAll("[data-goto-menu]").forEach(b=>b.onclick=()=>{S.menuSearch=b.dataset.gotoMenu;S.screen="menu";render();});
 }
 /* ============ 9 · History ============ */
@@ -1630,7 +1888,7 @@ function viewSettings(){
   <div class="card" style="margin-top:16px"><h2 style="font-size:17px">Status</h2>
     <p style="margin-top:10px"><span class="badge ${S.online?"green":"red"}">${S.online?"Online":"Internet down"}</span>
     <span class="badge ${S.printer?"green":"amber"}">Printer ${S.printer?"ready":"not connected"}</span>
-    <span class="badge">${paused?"Orders paused":"Open · till "+esc(S.todayClose)}</span></p>
+    <span class="badge ${openState().state==="open"?"green":"amber"}">${esc(openState().label)}</span></p>
     <p class="muted small" id="syncStatusLine" style="margin-top:10px">${esc(syncLine())}</p>
     <div class="controls" style="margin-bottom:0">
       ${cdStatus().signedIn?`<button class="chip-btn" id="settingsSignOut" type="button">Sign out of restaurant account</button>`:""}
@@ -1646,7 +1904,7 @@ function viewSettings(){
     <div class="controls">${paused?`<button class="chip-btn" id="resumeBtn" type="button">Resume orders</button>`:[15,30,60].map(m=>`<button class="chip-btn" data-pause="${m}" type="button">Pause ${m} min</button>`).join("")}</div>
     ${switchRow("Auto-send to delivery company","On: forwards at Accept (state says auto). Off: Forward per order. Staff can flip this.","autoSend")}
     ${switchRow("Large text","Bigger text on this device. English only — no French.","largeText")}
-    <div class="field"><label for="todayClose">Today's closing time (today only)</label><input id="todayClose" type="text" value="${esc(S.todayClose)}"></div>
+    <div class="field"><label for="todayClose">Today's closing time (today only, this device)</label><input id="todayClose" type="time" value="${esc(S.todayClose)}"></div>
     <button class="btn btn-secondary btn-small" id="saveToday" type="button" style="margin-top:12px">Save today's hours</button>
     <div class="controls" style="margin-bottom:0">
       <button class="chip-btn" id="helpBtn" type="button">Help / support</button>
@@ -1678,7 +1936,7 @@ function viewSettings(){
     <p class="muted small" id="feeExample" style="margin-top:8px"></p>
     <div class="field-row">
       <div class="field"><label for="taxRate">Tax rate (%)</label><input id="taxRate" type="number" min="0" step="0.5" value="${S.taxRate}"></div>
-      <div class="field"><label for="hstNum">Legal name / HST number (receipts)</label><input id="hstNum" type="text" placeholder="Legal name · HST number"></div>
+      <div class="field"><label for="hstNum">Legal name / HST number (receipts) — not saved yet</label><input id="hstNum" type="text" placeholder="Billing setup not connected" disabled></div>
     </div>
     ${switchRow("Pickup tip option","Default off. If on, nothing preselected; money goes to the restaurant as its own Money line.","pickupTip")}
     ${switchRow("Delivery connection","Owner on/off. Restaurant connects only to the delivery company, never directly to a driver. No connection until delivery-company software exists.","deliveryConnected")}
@@ -1687,12 +1945,12 @@ function viewSettings(){
   <div class="card"><h2 style="font-size:17px">Bank, subscription, setup</h2>
     <div style="margin-top:10px">
       <div class="kv"><span>Payout bank</span><b>Not connected yet</b></div>
-      <div class="kv"><span>Subscription</span><b>$149/mo working price · autopay on</b></div>
-      <div class="kv"><span>Setup fee</span><b>$199, waived on 12-month commitment</b></div>
+      <div class="kv"><span>Subscription</span><b>$149/mo working price · billing/autopay not connected</b></div>
+      <div class="kv"><span>Setup fee</span><b>$199 working terms, waived on 12-month commitment · not billed yet</b></div>
     </div>
     <div class="controls" style="margin-bottom:0">
       <button class="chip-btn" id="bankBtn" type="button">Connect payout bank</button>
-      <button class="chip-btn" id="autopayBtn" type="button">Manage autopay</button>
+      <button class="chip-btn" id="autopayBtn" type="button">Billing / autopay (not connected)</button>
       <button class="chip-btn" id="setupBtn" type="button">Open setup wizard</button>
       <button class="chip-btn" id="cancelBtn" type="button">Cancel / exit</button>
     </div>
@@ -1765,19 +2023,43 @@ function bindSettings(){
   bindPinSettings();
   $("retrySyncSettings").onclick=async()=>{try{await CD.syncNow();toast("Connected.");}catch(e){toast("Still can't connect: "+CD.plainError(e&&e.message||e));}render();};
   $("checkPrinter").onclick=()=>{S.printerBanner=true;renderBanners();toast("Printer isn't connected yet. Accepting orders is never blocked.");};
-  $("volRange").addEventListener("input",e=>{S.volume=+e.target.value;e.target.previousElementSibling;render();const r=$("volRange");r.focus();});
+  $("volRange").addEventListener("input",e=>{
+    S.volume=+e.target.value;
+    const lab=document.querySelector('label[for="volRange"]');
+    if(lab)lab.textContent="Alert volume — "+S.volume+"%";
+    Store.save();
+  });
   $("testSound").onclick=()=>{beep();toast(`Alert sound at ${S.volume}%.`);};
-  $("prepMinus").onclick=()=>{S.prep=Math.max(5,S.prep-5);pushConfig();render();};
-  $("prepPlus").onclick=()=>{S.prep=Math.min(90,S.prep+5);pushConfig();render();};
-  document.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{S.pausedUntil=Date.now()+ +b.dataset.pause*60000;pushConfig();render();toast(`Paused ${b.dataset.pause} min, auto-resume after.`);});
-  const rb=$("resumeBtn");if(rb)rb.onclick=()=>{S.pausedUntil=0;pushConfig();render();toast("Orders resumed.");};
+  const setPrepS=d=>{S.prep=Math.max(5,Math.min(90,S.prep+d));pushConfig();render();
+    toast(`Prep promise set to ${S.prep} min here — syncing.`);
+    watchSync("Prep promise",null,`Prep promise ${S.prep} min synced — customer page now shows it.`);};
+  $("prepMinus").onclick=()=>setPrepS(-5);
+  $("prepPlus").onclick=()=>setPrepS(5);
+  document.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{S.pausedUntil=Date.now()+ +b.dataset.pause*60000;pushConfig();render();
+    toast(`Pause set here for ${b.dataset.pause} min — syncing.`);
+    watchSync("Pause",null,`Orders paused ${b.dataset.pause} min and synced — customer page shows the pause.`);});
+  const rb=$("resumeBtn");if(rb)rb.onclick=()=>{S.pausedUntil=0;pushConfig();render();
+    toast("Resume set here — syncing.");watchSync("Resume",null,"Orders resumed and synced.");};
   document.querySelectorAll("[data-switch]").forEach(b=>b.onclick=()=>{
     const k=b.dataset.switch;S[k]=!S[k];
-    if(k==="largeText")document.body.classList.toggle("large-text",S.largeText);
-    pushConfig();render();toast(`${k==="autoSend"?"Auto-send":k==="largeText"?"Large text":k==="pickupTip"?"Pickup tip":"Delivery connection"} ${S[k]?"on":"off"}.`);
+    const label=k==="autoSend"?"Auto-send":k==="largeText"?"Large text":k==="pickupTip"?"Pickup tip":"Delivery connection";
+    if(k==="largeText"){document.body.classList.toggle("large-text",S.largeText);render();toast(`Large text ${S[k]?"on":"off"} on this device.`);return;}
+    if(k==="pickupTip"||k==="deliveryConnected"){
+      S.dirtyBusiness[k]=true;render();
+      toast(`${label} ${S[k]?"on":"off"} here — not saved yet. Tap Save business rules to apply.`);
+      return;
+    }
+    pushConfig();render();
+    toast(`${label} ${S[k]?"on":"off"} here — syncing.`);
+    watchSync(label,null,`${label} ${S[k]?"on":"off"} and synced.`);
   });
-  $("saveToday").onclick=()=>{S.todayClose=$("todayClose").value.trim()||S.todayClose;render();toast(`Today closes ${S.todayClose} on this device. Owner hours in business settings change the customer page.`);};
-  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v1.3.0 · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
+  $("saveToday").onclick=()=>{
+    const v=$("todayClose").value.trim();
+    if(v&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)){toast("Use a 24-hour time like 23:00 for today's closing.");return;}
+    S.todayClose=v||S.todayClose;render();
+    toast(`Today closes ${S.todayClose} on this device only. Owner hours in business settings change the customer page.`);
+  };
+  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v1.3.1 · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
     <p class="muted" style="margin-top:8px">Support contact and training videos connect here. For disputes, Noor helps clients and shows them how to handle them.</p>
     <div class="actions"><button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
   const lo=$("lockToOwner");if(lo){lo.onclick=()=>{lockNow();selectLockRole("owner");};return;}
@@ -1802,12 +2084,12 @@ function bindSettings(){
         minimum_order_cents:Math.round((parseFloat($("minimum").value)||0)*100),
         tax_rate_bp:Math.round((parseFloat($("taxRate").value)||0)*100),
         pickup_tip_enabled:S.pickupTip,delivery_connection_on:S.deliveryConnected});
-      syncFromEngine(false);render();toast("Business rules saved to the live restaurant record.");
+      S.dirtyBusiness={};syncFromEngine(false);render();toast("Business rules saved to the live restaurant record — customer page picks them up on refresh.");
     }catch(e){toast(CD.plainError(e&&e.message||e));$("saveOwner").disabled=false;$("saveOwner").textContent="Save business rules";}
   };
   $("gotoPage").onclick=()=>{S.screen="yourpage";render();window.scrollTo(0,0);};
   $("bankBtn").onclick=()=>notConnected("Payout bank + Stripe KYC");
-  $("autopayBtn").onclick=()=>openSheet(`<h2>Subscription autopay</h2><p class="muted" style="margin-top:8px">Card on file, separate from the payout bank. Manual pay by card link if autopay is off. A free month shifts the due date. Per-branch billing. Cancelling autopay alerts Noor's admin panel, where payments are watched manually.</p>
+  $("autopayBtn").onclick=()=>openSheet(`<h2>Billing / autopay</h2><p class="muted" style="margin-top:8px">Not connected yet — no card is on file and nothing is being charged. The $149/mo figure is a working price only. When billing connects, autopay and manual pay links will live here.</p>
     <div class="actions"><button class="btn btn-secondary" id="payLinkBtn" type="button">Send manual pay link</button>
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
   document.addEventListener("click",function h(e){if(e.target.id==="payLinkBtn"){closeSheet();notConnected("Manual pay link");document.removeEventListener("click",h);}});
@@ -1829,19 +2111,19 @@ const SETUP_STEPS=[
 function viewSetup(){
   const i=S.setupStep,[title,body,action]=SETUP_STEPS[i];
   return `<button class="text-button" id="setupBack" type="button">← Back</button>
-  <h1>Setup</h1><p class="sub">One question per screen, big buttons, plain words. Progress saves at every step — stop and resume anytime. Done-for-you help offered; we never keep your credentials.</p>
+  <h1>Setup</h1><p class="sub">One question per screen, big buttons, plain words. Progress is saved on this device only — stop and resume here anytime. Done-for-you help offered; we never keep your credentials.</p>
   <div class="progress"><div class="progress-fill" style="width:${Math.round((i+1)/SETUP_STEPS.length*100)}%"></div></div>
   <p class="muted small">Step ${i+1} of ${SETUP_STEPS.length}</p>
   <div class="card" style="margin-top:12px"><h2 style="font-size:19px">${title}</h2>
     <p class="muted" style="margin-top:8px">${body}</p>
-    ${S.setupDone[i]?`<div class="note note-ok">Marked done on this device.</div>`:""}
+    ${S.setupDone[i]?`<div class="note note-ok">Marked done on this device only — not verified against the live system.</div>`:""}
     <div style="display:grid;gap:10px;margin-top:16px">
       <button class="btn btn-primary" id="setupAction" type="button">${action}</button>
       ${i>0?`<button class="btn btn-secondary" id="setupPrev" type="button">Previous step</button>`:""}
       ${i<SETUP_STEPS.length-1?`<button class="btn btn-secondary" id="setupNext" type="button">Next step</button>`:`<button class="btn btn-dark" id="setupLive" type="button">Go Live</button>`}
     </div></div>
   <div class="card"><h2 style="font-size:17px">Checklist</h2>
-    ${SETUP_STEPS.map((s,j)=>`<div class="switch-row"><span class="grow">${s[0]}</span><span class="badge ${S.setupDone[j]?"green":""}">${S.setupDone[j]?"Done":"To do"}</span></div>`).join("")}
+    ${SETUP_STEPS.map((s,j)=>`<div class="switch-row"><span class="grow">${s[0]}</span><span class="badge ${S.setupDone[j]?"green":""}">${S.setupDone[j]?"Marked done (device)":"To do"}</span></div>`).join("")}
   </div>`;
 }
 function bindSetup(){
@@ -1850,7 +2132,7 @@ function bindSetup(){
     if(SETUP_STEPS[S.setupStep][0].startsWith("WhatsApp")||SETUP_STEPS[S.setupStep][0].startsWith("Owner account")){
       S.screen="settings";render();window.scrollTo(0,0);return;
     }
-    S.setupDone[S.setupStep]=true;render();toast(`Step marked done: ${SETUP_STEPS[S.setupStep][0]}.`);
+    S.setupDone[S.setupStep]=true;render();toast(`Step marked done on this device: ${SETUP_STEPS[S.setupStep][0]}.`);
   };
   const prev=$("setupPrev");if(prev)prev.onclick=()=>{S.setupStep--;render();};
   const next=$("setupNext");if(next)next.onclick=()=>{S.setupStep++;render();};
@@ -1870,6 +2152,8 @@ try{buildLock();}catch(e){
   }catch(e2){}
 }
 renderBanners();
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
 if(cdStatus().signedIn)refreshPinStatus();
 window.addEventListener("online",()=>{renderBanners();if(CD)CD.syncNow().catch(()=>{});});
 window.addEventListener("offline",renderBanners);
