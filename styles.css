@@ -983,3 +983,130 @@ fieldset.panel legend + .field:first-of-type{margin-top:20px}
 
 .photo-placeholder{display:grid;place-items:center;width:100%;height:100%;min-height:112px;background:var(--surface-2,#eef1ee);color:var(--muted,#667);font-size:34px;font-weight:800;border-radius:inherit}
 .deal-card .photo-placeholder{min-height:150px}
+
+/* ===== v1.19.0 (Dec 19 audit fixes, inside the v3 look) ===== */
+/* Header nav reachable on mobile; Deals/Info stay, Menu yields space */
+@media (max-width:560px){
+  .header-nav{display:flex;margin-left:auto}
+  .header-nav .nav-menu-link{display:none}
+  .header-nav a{padding:8px 7px;font-size:13.5px}
+  .brand-name{max-width:118px}
+}
+@media (max-width:380px){
+  .brand-name{max-width:86px;font-size:15px}
+  .header-nav a{padding:8px 5px}
+  .cart-button{padding:0 9px}
+}
+.brand{min-height:44px}
+.skip-link{min-height:44px;display:inline-flex;align-items:center}
+.app-version-top{color:var(--ink-3);font-size:12.5px;font-weight:600;white-space:nowrap}
+/* First screen: food earlier, chrome tighter, nothing squeezed (D6) */
+.hero{margin-top:10px}
+.hero img{height:clamp(112px,28vw,240px)}
+.restaurant-head{padding-top:12px;gap:10px}
+.restaurant-head h1{font-size:clamp(26px,6vw,34px)}
+.search-row{margin-top:12px}
+.promise-row{display:flex;align-items:center;gap:10px;margin-top:10px}
+.promise-row .time-promise{margin-top:0;flex:1;min-width:0}
+.large-text-btn{flex:none;min-height:36px;padding:5px 11px;font-size:13px;border-radius:999px}
+.diet-filter{margin-top:8px;
+  -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);
+  mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
+.category-nav{margin-top:6px;padding-top:4px;padding-bottom:4px;
+  -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);
+  mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
+.menu-section{padding-top:16px}
+.menu-section > h2{font-size:21px;margin-bottom:10px}
+/* Deal clarity floor (D1): photo 164, name/price 18, cards uniform */
+.deal-card .item-photo{height:164px}
+.deals-row .item-photo{height:164px}
+.deal-card .item-name{font-size:18px}
+.deal-card .item-price{font-size:18px}
+.deal-card .photo-placeholder{min-height:164px}
+/* Important small text to the 14px floor (D3) */
+.badge{font-size:13px;padding:3px 7px}
+.tag{font-size:14px;padding:3px 8px}
+.open-badge{font-size:14px;padding:5px 10px}
+.toggle-btn .toggle-time{font-size:14px}
+.deal-card .deal-label{font-size:14px}
+.item-meta{font-size:14px}
+.search-status{font-size:14px}
+.field-note{font-size:14px}
+.field-hint{font-size:13.5px}
+.card-summary{font-size:14px}
+.theme-switch-label{font-size:14px;color:var(--ink-2);margin-top:4px}
+.theme-switch{margin-top:8px;margin-bottom:18px}
+.powered,.app-version{font-size:13.5px}
+.chat-time{font-size:12.5px}
+.msg-badge{font-size:12px}
+/* Green = tap-this only (D10): quiet links go charcoal */
+.text-button{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.back-link,.card-edit{text-decoration:none}
+#directionsLink{color:var(--ink)}
+.line-qty button{color:var(--ink)}
+.qty-stepper button{color:var(--ink)}
+/* Cart/summary lines compact, price with stepper (D7) */
+.cart-line{padding:12px 0;align-items:flex-start}
+.cart-line-body{flex:1}
+.cart-line-side{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.line-qty{margin-top:0}
+.line-qty button{width:42px;height:44px}
+/* Sold-out Add explains itself on tap (W8) */
+.add-button.is-sold-out{border-color:var(--line-strong);color:var(--ink-3);box-shadow:none;background:var(--paper)}
+/* No-photo placeholder (D13) */
+.photo-placeholder{
+  background:linear-gradient(145deg,var(--green-tint),var(--chip-bg));
+  color:var(--ink-2);flex-direction:column;gap:2px;border-radius:inherit;
+}
+.photo-placeholder-letter{font-size:38px;font-weight:800;line-height:1;color:var(--ink-3)}
+.photo-placeholder-label{font-size:12.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+.menu-item:not(.deal-card) .photo-placeholder-label{display:none}
+.upsell-thumb-empty{display:grid;place-items:center;background:var(--chip-bg);color:var(--ink-3);font-weight:800;border-radius:10px}
+/* Item sheet: price by title, options reachable (D8) */
+.modal-title-wrap{min-width:0}
+.modal-price{font-size:16px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.modal-photo{height:172px}
+.modal-photo-empty{width:calc(100% + 40px);margin:0 -20px 16px;display:grid;place-items:center;background:var(--chip-bg)}
+.modal-photo-empty .photo-placeholder{min-height:172px;width:100%}
+/* Checkout chrome lighter (D11); sticky Pay on payment step only (W6) */
+.panel{padding:18px}
+fieldset.panel legend{margin-bottom:12px}
+.steps-progress{margin-top:10px}
+.steps-progress li.is-locked button{opacity:.55}
+.checkout-sticky-bar{display:none}
+body[data-checkout-step="2"] .checkout-sticky-bar{display:flex}
+.checkout-sticky-total{display:none}
+.checkout-sticky-bar .btn{flex:1}
+body.keyboard-open .checkout-sticky-bar{display:none!important}
+/* Tracking: status under meta, notice separate, terminated (B3/B4/D9) */
+.tracking-status-line{font-size:16px;font-weight:650;margin:2px 0 12px}
+.tracking-message-notice{margin:0 0 14px}
+.timeline li.terminated{color:var(--ink);font-weight:700;padding-bottom:2px}
+.timeline li.terminated::before{background:var(--amber-bg);border-color:#9a5b00}
+.timeline li.terminated::after{display:none}
+.scheduled-note{font-size:16px;font-weight:700}
+.print-receipt{color:var(--ink-3);font-size:13.5px;justify-self:center;text-decoration:none}
+.tracking-actions .print-receipt{width:auto}
+/* Toast above cart bar, one action */
+.added-toast{align-items:center}
+.added-toast[hidden]{display:none!important}
+/* Order-again: primary clear, Not you quiet */
+#notYouButton{color:var(--ink-3)}
+/* Dark: placeholder/toast already token-driven; timeline dot ring */
+:root[data-theme="dark"] .photo-placeholder{background:linear-gradient(145deg,#22301f,var(--chip-bg))}
+
+/* Error space reserved: painting/clearing an error never shifts the
+   form under the customer's fingers or eats their tap (guide §8). */
+.field-error{display:block;min-height:1.35em;margin-top:4px}
+.field-error[hidden]{display:block!important;visibility:hidden}
+.substitute-actions{display:flex;gap:10px}
+
+/* Header fit: full name at 390, mark-only at 320 (H1 carries name) */
+@media (max-width:560px){
+  .header-inner{gap:8px}
+  .brand-name{font-size:16px;max-width:none}
+  .header-nav a{padding:8px 6px}
+  .cart-button{padding:0 10px}
+}
+@media (max-width:360px){.brand-name{display:none}}
+.app-version-top::before{content:"\00b7\00a0"}

@@ -1,4 +1,4 @@
-/* Preview v5 theme — priority order (Noor, Dec 17 2026):
+/* Theme — priority order (Noor, Dec 17 2026):
    1. Host restaurant website theme, when passed. The ordering page is
       embedded in the restaurant's own site, so it must never show light
       while the restaurant site around it is dark (or vice versa).
@@ -57,6 +57,9 @@
     else return; /* invalid values ignored, theme unchanged */
     apply();
   });
+  /* "Not you?" / sign-out clears every CounterDoor key incl. theme:
+     fall back to Auto immediately instead of keeping a stale choice. */
+  window.addEventListener("counterdoor-device-cleared", apply);
   document.addEventListener("DOMContentLoaded", function () {
     apply();
     document.querySelectorAll("[data-theme-choice]").forEach(function (b) {

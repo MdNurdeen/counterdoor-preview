@@ -12,23 +12,36 @@
    Stripe-hosted (Payment Element) against a server-created intent. */
 (function (global) {
   const OVERRIDE = global.CounterDoorConfig || {};
+  /* Ordering link names its restaurant: ?restaurant=<slug> (audit M6).
+     A malformed slug is ignored rather than sent to the database. */
+  const urlSlug = (() => {
+    try {
+      const v = new URLSearchParams(global.location.search).get("restaurant") || "";
+      return /^[a-z0-9][a-z0-9-]{0,79}$/i.test(v) ? v.toLowerCase() : "";
+    } catch (e) { return ""; }
+  })();
   const CONFIG = {
     supabaseUrl: OVERRIDE.supabaseUrl || "https://rdvoqnplljmwikmqquuw.supabase.co",
     // Publishable anon key (filled Dec 17, 2026 night; 04 RPCs applied
     // live + verified). Safe in browser code ONLY because RLS + RPCs
     // guard every table. NEVER put a service_role/secret key here.
     anonKey: OVERRIDE.anonKey || "sb_publishable_XHR2eTewZrJ3ONryrGi00w_aO3GtTvi",
-    slug: OVERRIDE.slug || "punjabi-kitchen",
+    slug: OVERRIDE.slug || urlSlug || "punjabi-kitchen",
+    restaurantApp: !!OVERRIDE.restaurantApp,
     // Stripe TEST publishable key (sandbox, filled Dec 17, 2026 night).
     // Public by design. Swap for the live key only at real launch.
     stripePublishableKey: Object.prototype.hasOwnProperty.call(OVERRIDE,"stripePublishableKey") ? OVERRIDE.stripePublishableKey : "pk_test_51UnWPCRqBLWIoGqXZYML4IhJFGQCoVPP9hqQVxHwNuyxdhTFkmmdHkWVlGuZ7EoNC457Q7vrk0AYq5a0DEOPNp4n003EV97i3b",
     pollMs: OVERRIDE.pollMs || 5000,
   };
-  const KEY = CONFIG.restaurantApp ? "counterdoor-restaurant-v2" : "counterdoor-platform-v1";
-  const SESSION_KEY = "counterdoor-session-v1";
+  /* Namespaced per app (audit S8): the customer page must never read
+     the restaurant app's session or its member-order cache on a
+     shared origin. */
+  const KEY = CONFIG.restaurantApp ? "counterdoor-restaurant-v2" : "counterdoor-customer-cache-v2";
+  const SESSION_KEY = CONFIG.restaurantApp ? "counterdoor-session-v1" : "counterdoor-customer-session-v2";
+  const LEGACY_CACHE_KEY = "counterdoor-platform-v1";
   const listeners = new Set();
   let channel = null;
-  try { channel = new BroadcastChannel("counterdoor-platform"); } catch (e) {}
+  try { channel = new BroadcastChannel(CONFIG.restaurantApp ? "counterdoor-platform" : "counterdoor-customer"); } catch (e) {}
   let lastError = "";
   let ordersError = ""; // orders-read failure, isolated from membership/PIN setup
   let lastSyncAt = 0;
@@ -39,6 +52,7 @@
   /* Server messages -> plain words a customer/staff member understands. */
   function plainError(msg) {
     const m = String(msg || "");
+    if (/refund is recorded, but it could not be sent/i.test(m)) return m;
     if (/sold out|out of stock/i.test(m)) return "Something in the order just sold out. Remove it or pick a substitute, then try again.";
     if (/paused/i.test(m)) return "The restaurant is temporarily not taking orders right now. Schedule for later, or check back soon.";
     if (/minimum/i.test(m)) return "The order is under the delivery minimum. Add a little more, or switch to pickup.";
@@ -51,17 +65,24 @@
     if (/already registered|already exists|user already/i.test(m)) return "An account with this email already exists. Log in instead, or reset the password.";
     if (/password.*(weak|short|at least)|weak password/i.test(m)) return "That password is too weak. Use at least 8 characters with a mix of letters and numbers.";
     if (/email.*not confirmed|confirm your email/i.test(m)) return "Confirm your email first — open the confirmation link we sent, then log in.";
-    if (/invite/i.test(m)) return m;
+    if (/invite/i.test(m)) return /expired|used|already/i.test(m)
+      ? "That invite link has expired or was already used. Ask for a new one."
+      : "That invite link is not right. Check it and try again.";
     /* Raw database errors never reach the owner (Noor, Dec 18:
        "permission denied for table orders" on the lock screen). */
     if (/permission denied|row-level security|rls/i.test(m)) return "Your account is signed in, but the restaurant system would not share its orders yet. PIN setup below still works — if this stays, the owner link needs checking.";
     if (/jwt|token.*(expired|invalid)|session.*expired/i.test(m)) return "Your sign-in expired. Sign in again to reconnect this device.";
     if (/not set up|not configured|isn't connected|is not connected/i.test(m)) return m;
     if (/wrong pin|pin.*incorrect|incorrect.*pin/i.test(m)) return "That PIN is not right. Check it and try again.";
-    if (/whatsapp/i.test(m)) return m;
+    if (/whatsapp/i.test(m)) return "WhatsApp could not complete that just now. Try again, or call the restaurant.";
     if (/code.*(expired|wrong|incorrect|invalid)|invalid.*code/i.test(m)) return "That code is not right, or it expired. Send a new code and try again.";
     if (/failed to fetch|network|abort/i.test(m)) return "No connection to the restaurant system. Check the internet and try again — nothing was sent.";
-    return m || "Something went wrong. Nothing was sent — try again.";
+    /* Only our own plain sentences pass through; raw database/server
+       text never reaches the customer. */
+    if (/^(Can't|Cannot|Card payment|Check|Enter|Add|That|The|This|Your|You are|We |Please|Nothing|Payment|Order|Restaurant|Sign-in|Manager|Tracking|Photo|Google|Confirm|An account|Email|WhatsApp verification is not|Test payment)/.test(m) &&
+        !/supabase|postgres|sql|rpc|relation|column|constraint|stack|jwt|permission denied/i.test(m))
+      return m;
+    return "Something went wrong. Nothing was sent — try again.";
   }
 
   function blank() {
@@ -134,6 +155,56 @@
     order.updatedAt = nowIso();
   }
   function clone(o) { return o ? JSON.parse(JSON.stringify(o)) : null; }
+  /* Ported from the v2 engine (audit S7): purge the prior account's
+     restaurant identity, shelf, orders and tokens before a new
+     session is adopted, so one account never sees another's cache. */
+  function clearRestaurantIdentity(state) {
+    const b = blank();
+    state.restaurantId = CONFIG.slug; state.restaurantUuid = null; state.shelf = null;
+    state.config = b.config; state.stock = {}; state.orders = [];
+    state.aliases = {}; state.tokens = {}; state.uuids = {};
+    return state;
+  }
+  /* Sign-out / "Not you?" (audit S8 + M25): every CounterDoor key on
+     this origin goes, legacy names included — session, caches, cart,
+     saved details, tracking tokens, message markers, theme. */
+  function clearAllDeviceKeys() {
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k.startsWith("counterdoor-") || k.startsWith("cd-cust-"))) keys.push(k);
+      }
+      keys.forEach((k) => localStorage.removeItem(k));
+    } catch (e) {}
+    try {
+      const keys = [];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith("counterdoor-")) keys.push(k);
+      }
+      keys.forEach((k) => sessionStorage.removeItem(k));
+    } catch (e) {}
+  }
+  /* One-time legacy-cache migration (customer page): keep only this
+     device's token-tracked orders, drop everything else (it may hold
+     member orders from the shared-origin era), remove the old key. */
+  (function migrateLegacyCache() {
+    if (CONFIG.restaurantApp) return;
+    try {
+      const legacy = localStorage.getItem(LEGACY_CACHE_KEY);
+      if (!legacy) return;
+      localStorage.removeItem(LEGACY_CACHE_KEY);
+      if (localStorage.getItem(KEY)) return;
+      const d = JSON.parse(legacy);
+      const tokens = (d && d.tokens) || {};
+      const orders = ((d && d.orders) || []).filter((o) => o && tokens[o.id]);
+      if (!orders.length && !Object.keys(tokens).length) return;
+      const b = blank();
+      b.orders = orders; b.tokens = tokens; b.aliases = (d && d.aliases) || {};
+      localStorage.setItem(KEY, JSON.stringify(b));
+    } catch (e) {}
+  })();
 
   /* ---------- Supabase transport ---------- */
   function getSession() {
@@ -147,6 +218,8 @@
     } catch (e) {}
   }
   async function authHeader() {
+    /* Namespaced session only: a restaurant-app session on this
+       origin is never read here (audit S8). */
     let sess = getSession();
     if (sess && sess.refresh_token && sess.expires_at * 1000 < Date.now() + 60000) {
       try {
@@ -221,6 +294,28 @@
   }
 
   /* ---------- remote order mapping ---------- */
+  /* Refund state for the order screens: pending = recorded, not yet
+     sent to the card (Retry refund re-calls execute_pending);
+     failed = could not be sent; succeeded/recorded = done. Failed
+     records never count toward the refunded total. */
+  function refundSummary(r) {
+    const list = (r.refunds || []).map((x) => ({
+      id: x.id || null, amountCents: x.amount_cents || 0,
+      reason: x.reason || "", kind: x.kind || "",
+      status: x.status || "recorded", by: x.issued_by_name || x.by || "",
+      at: x.created_at || r.updated_at }));
+    const amountCents = typeof r.refund_cents === "number" ? r.refund_cents
+      : list.filter((x) => x.status !== "failed")
+          .reduce((sum, x) => sum + x.amountCents, 0);
+    if (!list.length && !(amountCents > 0)) return null;
+    const status = list.some((x) => x.status === "pending") ? "pending"
+      : list.some((x) => x.status === "failed") ? "failed"
+      : list.some((x) => x.status === "succeeded") ? "succeeded" : "recorded";
+    const last = list[list.length - 1] || {};
+    return { amountCents, status, refunds: list,
+             reason: last.reason || "", by: last.by || "",
+             at: last.at || r.updated_at };
+  }
   function mapRemoteOrder(r) {
     let status = r.status;
     if (status === "picked_up" || status === "delivering") status = "delivery";
@@ -245,7 +340,7 @@
       prepMinutes: r.prep_minutes || null, substituteRequest: r.substitute_request || null, forwarded: false, driver: "",
       messages: (r.messages || []).map((m) => ({ from: m.from, text: m.text, at: m.at })),
       events: r.events || [],
-      refund: r.refund_cents > 0 ? { amountCents: r.refund_cents, reason: "", by: "", at: r.updated_at } : null,
+      refund: refundSummary(r),
       rating: r.rating || null, ratingComment: r.rating_comment || "",
       placedAt: r.placed_at, updatedAt: r.updated_at, synced: true,
     };
@@ -271,23 +366,32 @@
        the orders query ran before fetchMembership(), so a
        permission-denied orders read threw and membership/PIN setup
        never loaded — role showed "—" for the verified owner. */
-    if (getSession() && !membership) {
+    if (CONFIG.restaurantApp && getSession() && !membership) {
       try { await fetchMembership(); } catch (e) { /* sign-in card explains */ }
     }
+    /* Cached shelf for a different restaurant (link switched slug):
+       purge it and its orders/tokens before loading this one. */
+    const cachedShelf = load().shelf;
+    if (cachedShelf && cachedShelf.restaurant && cachedShelf.restaurant.slug &&
+        cachedShelf.restaurant.slug !== CONFIG.slug)
+      save(clearRestaurantIdentity(load()), false, true);
     /* Signed-in member: load THEIR restaurant (setup status included)
        via the membership-checked shelf; public shelf is the fallback
        (customer page, or before SQL 10 is applied). A new owner never
        loads another restaurant's shelf. */
-    const slug = (membership && membership.slug) || CONFIG.slug;
+    const slug = (CONFIG.restaurantApp && membership && membership.slug) || CONFIG.slug;
     let shelf;
-    if (getSession() && membership && membership.role) {
+    if (CONFIG.restaurantApp && getSession() && membership && membership.role) {
       try { shelf = await rpc("member_get_shelf", { p_slug: slug }); }
       catch (e) { shelf = await rpc("get_public_shelf", { p_slug: slug }); }
     } else {
       shelf = await rpc("get_public_shelf", { p_slug: slug });
     }
     let remoteOrders = [];
-    if (getSession()) {
+    /* Customer page: member orders are NEVER loaded here, even if a
+       restaurant session exists on this origin (audit S8). Customers
+       see only orders this device holds a tracking token for. */
+    if (CONFIG.restaurantApp && getSession()) {
       /* Orders-read failure is isolated: membership, PIN setup and
          the shelf still load; the owner sees plain words, never the
          raw database error. */
@@ -335,6 +439,17 @@
       if (item.client_key) s.stock[item.client_key] = !!item.in_stock;
     }
     mergeRemoteOrders(s, remoteOrders);
+    /* PII expiry (audit M25): finished orders leave the device cache
+       after 30 days; their tracking tokens go with them. */
+    const cutoff = Date.now() - 30 * 864e5;
+    s.orders = s.orders.filter((o) =>
+      ["awaiting_payment","new","preparing","ready","delivery","scheduled"].includes(o.status) ||
+      !o.placedAt || new Date(o.placedAt).getTime() > cutoff);
+    const liveIds = new Set(s.orders.map((o) => o.id));
+    Object.keys(s.tokens).forEach((id) => {
+      if (!liveIds.has(id) && !remoteOrders.some((o) => o.id === id) &&
+          Object.keys(s.tokens).length > 5) delete s.tokens[id];
+    });
     lastSyncAt = Date.now();
     /* Identical shelf/orders/config: keep the exact DOM on screen.
        No save, no broadcast, no listener call — images, scroll,
@@ -384,8 +499,9 @@
       messages: messages.filter((m) => m.order_id === r.id)
         .map((m) => ({ from: m.sender, text: m.body, at: m.created_at })),
       events: [],
-      refund_cents: refunds.filter((x) => x.order_id === r.id)
+      refund_cents: refunds.filter((x) => x.order_id === r.id && x.status !== "failed")
         .reduce((sum, x) => sum + x.amount_cents, 0),
+      refunds: refunds.filter((x) => x.order_id === r.id),
     }));
   }
 
@@ -429,6 +545,23 @@
   function orderRef(id) {
     const s = load(); const rid = resolveId(s, id);
     return { rid, uuid: s.uuids[rid] || null, token: s.tokens[rid] || null };
+  }
+
+  /* Execute refunds already recorded pending for an order (reject /
+     cancel system refunds) via member-refund execute_pending.
+     Idempotent server-side, so this is also the Retry refund path.
+     Never creates a refund or sends an amount. */
+  const REFUND_NOT_SENT = "The refund is recorded, but it could not be sent to the customer's card yet. Open the order and tap Retry refund in a few minutes, or contact CounterDoor support.";
+  async function executePendingRefunds(uuid, trackingToken, failMessage) {
+    const body = trackingToken
+      ? { order_id: uuid, tracking_token: trackingToken, execute_pending: true }
+      : { order_id: uuid, execute_pending: true };
+    let out;
+    try { out = await edge("member-refund", body); }
+    catch (e) { throw new Error(failMessage || REFUND_NOT_SENT); }
+    if (!out || typeof out.executed !== "number" || typeof out.failed !== "number")
+      throw new Error(failMessage || REFUND_NOT_SENT);
+    return out;
   }
 
   async function fetchMembership() {
@@ -517,9 +650,17 @@
       return { user: data.user, memberRole: membership && membership.role || null };
     },
     signOut() {
-      setSession(null); membership = null;
-      /* Orders/tokens leave the device with the session. */
-      mutate((s) => { s.orders = []; s.tokens = {}; s.uuids = {}; s.aliases = {}; });
+      membership = null;
+      /* Session, orders, tokens and every other CounterDoor key on
+         this origin leave the device together (audit S8). */
+      clearAllDeviceKeys();
+      notifyListeners();
+    },
+    /* "Not you?" on the customer page: same full device clear. */
+    clearDeviceData() {
+      membership = null;
+      clearAllDeviceKeys();
+      notifyListeners();
     },
     /* ---- self-serve owner account (Noor, Dec 18) ----
        Owners create/log into their OWN account here. Signing up alone
@@ -645,7 +786,8 @@
       if (CONFIG.restaurantApp) {
         if (!membership || !membership.role || !sh || !sh.restaurant) return null;
         if (membership.restaurantId && sh.restaurant.id !== membership.restaurantId) return null;
-      }
+      } else if (sh && sh.restaurant && sh.restaurant.slug &&
+                 sh.restaurant.slug !== CONFIG.slug) return null;
       return sh;
     },
     async uploadImage(blob, kind) {
@@ -788,19 +930,35 @@
       if (out) {
         const s = load(); const rid = resolveId(s, id);
         track((async () => {
+          let raw = null, viaToken = false;
           if (getSession() && s.uuids[rid]) {
-            const ro = mapRemoteOrder(await rpc("member_transition", {
+            raw = await rpc("member_transition", {
               p_order_id: s.uuids[rid], p_status: status,
               p_note: note || "",
               p_prep_minutes: (patch && patch.prepMinutes) || null,
-              p_patch: patch || {} }));
-            mutate((st) => mergeRemoteOrders(st, [ro]));
+              p_patch: patch || {} });
+            mutate((st) => mergeRemoteOrders(st, [mapRemoteOrder(raw)]));
           } else if (status === "cancelled" && s.tokens[rid]) {
-            const ro = mapRemoteOrder(await rpc("cancel_order_by_token",
-              { p_token: s.tokens[rid] }));
-            mutate((st) => mergeRemoteOrders(st, [ro]));
+            viaToken = true;
+            raw = await rpc("cancel_order_by_token",
+              { p_token: s.tokens[rid] });
+            mutate((st) => mergeRemoteOrders(st, [mapRemoteOrder(raw)]));
           } else if (status !== out.status) {
             throw new Error("Restaurant sign-in needed to sync this change");
+          }
+          /* Reject/cancel recorded a pending system refund: send it to
+             the customer's card now (awaited). A failure is shown
+             plainly — the refund stays recorded/pending for Retry —
+             and success is never claimed for a refund that did not go. */
+          if (raw && (status === "rejected" || status === "cancelled") &&
+              (raw.refunds || []).some((x) => x.status === "pending")) {
+            const failMessage = viaToken ? "Your order is cancelled and the refund is recorded, but it could not be sent to your card yet. The restaurant can retry it — call them if it does not arrive in a few days." : REFUND_NOT_SENT;
+            const uuid = raw.uuid || s.uuids[rid] || null;
+            if (!uuid) throw new Error(failMessage);
+            const exec = await executePendingRefunds(
+              uuid, viaToken ? s.tokens[rid] : null, failMessage);
+            try { await refresh(); } catch (e) {}
+            if (exec.failed > 0) throw new Error(failMessage);
           }
         })(), id);
       }
@@ -883,6 +1041,20 @@
       }
       return out;
     },
+    /* Retry sending a recorded pending refund (manager/owner in the
+       restaurant apps; tracking token for a customer-cancelled order).
+       Safe to tap again: execution is idempotent server-side. */
+    async retryRefund(id) {
+      const s = load(); const rid = resolveId(s, id);
+      const uuid = s.uuids[rid] || null;
+      if (!uuid) throw new Error(REFUND_NOT_SENT);
+      const out = getSession()
+        ? await executePendingRefunds(uuid, null)
+        : await executePendingRefunds(uuid, s.tokens[rid] || null);
+      try { await refresh(); } catch (e) {}
+      if (out.failed > 0) throw new Error(REFUND_NOT_SENT);
+      return out;
+    },
     rate(id, stars, comment) {
       const out = mutate((s) => {
         const o = findOrder(s, id); if (!o) return null;
@@ -903,7 +1075,7 @@
       return out;
     },
     /* Device cache only. Server data is NEVER deleted here. */
-    clearCache() { try { localStorage.removeItem(KEY); } catch (e) {}
+    clearCache() { clearAllDeviceKeys();
               if (channel) { try { channel.postMessage({ type: "change" }); } catch (e) {} } },
 
     /* ---- role PINs (server-checked; no PIN is stored on the device) ---- */
