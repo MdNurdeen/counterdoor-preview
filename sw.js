@@ -3,7 +3,7 @@
    so a home-screen reload shows the menu instead of a browser error.
    Only same-origin GETs are cached; ordering still needs a connection
    (the offline banner in the page says so). */
-const CACHE = "counterdoor-customer-v1-18-11";
+const CACHE = "counterdoor-customer-v1-18-12";
 self.addEventListener("install", (e) => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((keys) =>

@@ -46,6 +46,7 @@ function hoursForDate(date) {
 function todayHours() { return hoursForDate(restaurantNow()); }
 function openCloseHours(date) {
   const h = hoursForDate(date || restaurantNow());
+  if (h && h.always) return { always: true, open: 0, close: 24, openLabel: "12 a.m.", closeLabel: "24 hours" };
   if (!h || !h.open || !h.close) return null;
   const parse = (v) => { const [a,b] = String(v).split(":").map(Number); return (a||0) + (b||0)/60; };
   return { open: parse(h.open), close: parse(h.close), openLabel: fmtHourLabel(h.open), closeLabel: fmtHourLabel(h.close) };
@@ -80,7 +81,7 @@ function applyShelf(shelf) {
     colourTheme: c.colour_theme || {}, font: c.font || "",
     deliveryEnabled: c.delivery_enabled !== false,
     pickupEnabled: c.pickup_enabled !== false,
-    story: sh.story || null, toggles: sh.toggles || {},
+    story: sh.story || null, toggles: sh.toggles || {}, page: sh.page || {},
     searchChips: Array.isArray(sh.search_chips) ? sh.search_chips : [],
     groupNotes: sh.group_notes || {},
   };
@@ -112,7 +113,12 @@ function applyShelf(shelf) {
       options: optionsByItem[i.id] || [],
     });
   });
-  MENU = (shelf.groups || []).map((g) => ({
+  const groupOrder = (sh.page && Array.isArray(sh.page.groupOrder)) ? sh.page.groupOrder : [];
+  const orderedGroups = [...(shelf.groups || [])].sort((a,b) => {
+    const ia = groupOrder.indexOf(a.id), ib = groupOrder.indexOf(b.id);
+    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+  });
+  MENU = orderedGroups.map((g) => ({
     id: g.id, title: g.name, layout: g.layout || "signature",
     note: (RESTAURANT.groupNotes || {})[g.name] || "",
     items: itemsByGroup[g.id] || [],
@@ -188,6 +194,7 @@ function restaurantNow(d) {
 function isOpenNow(d) {
   const now = d || restaurantNow(); const oc = openCloseHours(now);
   if (!oc) return false;
+  if (oc.always) return true;
   const h = now.getHours() + now.getMinutes()/60;
   return oc.close > oc.open ? (h >= oc.open && h < oc.close) : (h >= oc.open || h < oc.close);
 }
@@ -210,6 +217,7 @@ function asapProblem(now) {
   if (!isOpenNow(now)) return closedStatusText(now);
   const promise = state.fulfilment === "pickup" ? RESTAURANT.pickupMinutes : RESTAURANT.deliveryMinutes[1];
   const oc = openCloseHours(now); if (!oc) return closedStatusText(now);
+  if (oc.always) return "";
   const close = new Date(now); close.setHours(Math.floor(oc.close), Math.round((oc.close % 1) * 60), 0, 0);
   if (now.getTime() + promise * 60000 > close.getTime())
     return `Too late for as-soon-as-possible tonight \u2014 we close at ${oc.closeLabel} and ${state.fulfilment} takes about ${promise} minutes. Schedule for tomorrow instead.`;
@@ -369,7 +377,8 @@ function refreshOpenState() {
       : `Kitchen is cooking now \u00b7 ready in about ${RESTAURANT.pickupMinutes} min for pickup, ${RESTAURANT.deliveryMinutes[0]}\u2013${RESTAURANT.deliveryMinutes[1]} min delivered.`)
     : `Kitchen opens ${openCloseHours() ? openCloseHours().openLabel : "later"} \u00b7 browse now, schedule ahead.`;
   const open = isOpenNow();
-  const status = open ? `Open now \u00b7 until ${openCloseHours() ? openCloseHours().closeLabel : ""}` : closedStatusText();
+  const ocNow = openCloseHours();
+  const status = open ? (ocNow && ocNow.always ? "Open 24 hours" : `Open now \u00b7 until ${ocNow ? ocNow.closeLabel : ""}`) : closedStatusText();
   const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
   set("statusText", status);
   const dot = $("statusDot"); if (dot) dot.classList.toggle("closed", !open);
@@ -437,14 +446,13 @@ function syncFloatLabels(root) {
     if (input) field.classList.toggle("has-value", !!input.value);
   });
 }
-/* A menu photo URL that fails to load falls back to the restaurant
-   hero image once, instead of showing a broken-image icon. */
+/* No photo means NO photo: never borrow another dish's or the hero
+   image. A failed photo becomes a clean placeholder tile. */
 document.addEventListener("error", (e) => {
   const img = e.target;
   if (!img || img.tagName !== "IMG" || !img.closest("#menuSections")) return;
-  if (RESTAURANT.heroUrl && !img.dataset.fellBack) {
-    img.dataset.fellBack = "1"; img.removeAttribute("srcset"); img.src = RESTAURANT.heroUrl;
-  } else if (img.closest(".item-photo")) img.closest(".item-photo").hidden = true;
+  const wrap = img.closest(".item-photo");
+  if (wrap) wrap.innerHTML = `<span class="photo-placeholder" aria-hidden="true">${esc((img.alt||"·").slice(0,1))}</span>`;
 }, true);
 document.addEventListener("input", (e) => {
   const field = e.target.closest && e.target.closest(".float-field");
@@ -491,11 +499,10 @@ function renderAddControls() {
 }
 function itemCard(item, isDeal) {
   const eager = !!isDeal;
-  /* A deal the owner has not given a photo yet still gets a real,
-     intentional image: the restaurant's own hero photo from the
-     database shelf — never a blank gap in the deal row. */
-  const photo = item.image || (isDeal ? RESTAURANT.heroUrl : "");
-  const photoAlt = item.image ? item.name : (RESTAURANT.heroAlt || RESTAURANT.name);
+  /* Photo only from the owner's upload for THIS item. No photo =
+     clean placeholder tile, same size, never another dish's photo. */
+  const photo = item.image || "";
+  const photoAlt = item.name;
   const offerLabel = item.dealLabel || (item.isOffer ? (item.badge || "Deal") : "");
   const badgeText = offerLabel || item.badge;
   const badge = item.soldOut || !badgeText || offerLabel ? "" /* deal label carries the offer; no duplicate badge */
@@ -512,7 +519,7 @@ function itemCard(item, isDeal) {
     </div>
     <div class="item-side">
       ${offerLabel && !item.soldOut ? `<span class="deal-label">${esc(item.lunchWindow && lunchAvailable() ? lunchCountdownLabel() : offerLabel)}</span>` : ""}
-      ${photo ? `<div class="item-photo"><img src="${esc(eager || !item.image ? photo : photo.replace(/\.jpg$/, "-320.jpg"))}"${item.image ? ` srcset="${esc(item.image.replace(/\.jpg$/, "-320.jpg"))} 320w, ${esc(item.image)} 480w"` : ""} sizes="${eager ? "(max-width:480px) 74vw, 264px" : "112px"}" alt="${esc(photoAlt)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="480" height="360"></div>` : ""}
+      <div class="item-photo">${photo ? `<img src="${esc(!eager && photo.startsWith("images/") ? photo.replace(/\.jpg$/, "-320.jpg") : photo)}"${photo.startsWith("images/") ? ` srcset="${esc(item.image.replace(/\.jpg$/, "-320.jpg"))} 320w, ${esc(item.image)} 480w"` : ""} sizes="${eager ? "(max-width:480px) 74vw, 264px" : "112px"}" alt="${esc(photoAlt)}" loading="${eager ? "eager" : "lazy"}" decoding="async" width="480" height="360">` : `<span class="photo-placeholder" aria-hidden="true">${esc(item.name.slice(0,1))}</span>`}</div>
       <div class="add-wrap" data-add-wrap="${esc(item.id)}">${addControl(item)}</div>
     </div>
   </article>`;
@@ -1741,9 +1748,40 @@ function syncTrackingFromEngine() {
     }
   }
   const thread = $("messageThread");
-  if (thread && o.messages.length) {
+  if (thread) {
     thread.innerHTML = o.messages.map((m) =>
-      `<li class="${m.from === "customer" ? "message-mine" : "message-theirs"}">${esc(m.text)}</li>`).join("");
+      `<li class="${m.from === "customer" ? "message-mine" : "message-theirs"}">${esc(m.text)}<span class="chat-time">${m.at ? new Date(m.at).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}) : ""}</span></li>`).join("");
+  }
+  /* Unread restaurant messages: badge + alert until chat opened. */
+  const seenMsgs = Number(localStorage.getItem("cd-cust-msg-seen-" + o.id) || 0);
+  const unread = o.messages.filter((m) => m.from === "restaurant" && new Date(m.at).getTime() > seenMsgs).length;
+  const msgBtn = $("messageRestaurantButton");
+  if (msgBtn) msgBtn.innerHTML = "Message restaurant" + (unread && $("messageBox").hidden
+    ? `<span class="msg-badge">${unread}</span>` : "");
+  if (unread && $("messageBox").hidden && !o.syncError)
+    $("trackingStatus").textContent = "New message from the restaurant — tap Message restaurant to read it.";
+  /* Substitute request: approve / decline. */
+  const subPanel = $("substitutePanel");
+  if (subPanel) {
+    const sub = o.substituteRequest;
+    if (sub && sub.state === "pending") {
+      subPanel.hidden = false;
+      subPanel.innerHTML = `<h2>Substitute request</h2>
+        <p>${esc(sub.item)} is not available. The restaurant proposes: <b>${esc(sub.proposal)}</b></p>
+        <p class="muted small">Please answer soon — if the restaurant does not hear back in 5 minutes they will call you.</p>
+        <div style="display:flex;gap:10px"><button type="button" class="btn btn-primary" id="subApprove">Approve</button>
+        <button type="button" class="btn btn-secondary" id="subDecline">Decline</button></div>`;
+      const answer = async (approve) => {
+        try { CD.respondSubstitute(o.id, approve); await CD.whenSynced(o.id); }
+        catch (e) { $("trackingStatus").textContent = "Answer did not send: " + CD.plainError(e && e.message || e); }
+        syncTrackingFromEngine();
+      };
+      $("subApprove").onclick = () => answer(true);
+      $("subDecline").onclick = () => answer(false);
+    } else if (sub) {
+      subPanel.hidden = false;
+      subPanel.innerHTML = `<p>Substitute ${esc(sub.state)}: ${esc(sub.item)} — ${esc(sub.proposal)}</p>`;
+    } else subPanel.hidden = true;
   }
 }
 /* Engine notifications fire on genuine changes only, but guard here
@@ -1818,6 +1856,8 @@ let messageTarget = "restaurant";
 function openMessageBox(target) {
   messageTarget = target;
   $("messageBox").hidden = false;
+  if (currentOrderId) localStorage.setItem("cd-cust-msg-seen-" + currentOrderId, String(Date.now()));
+  syncTrackingFromEngine();
   $("messageInput").placeholder = target === "driver" ? "Message your driver" : "Message the restaurant";
   $("trackingStatus").textContent = target === "driver" && trackingStep < 3
     ? "Your driver gets this once one is assigned."
@@ -1927,7 +1967,7 @@ async function fetchSuggestions(q) {
   if (addressAbort) addressAbort.abort();
   addressAbort = new AbortController();
   try {
-    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${HALIFAX.lat}&lon=${HALIFAX.lon}&limit=6&lang=en`;
+    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${HALIFAX.lat}&lon=${HALIFAX.lon}&limit=6&lang=en&bbox=-141,42,-52,72`;
     const res = await fetch(url, { signal: addressAbort.signal });
     if (!res.ok) throw new Error("geocode " + res.status);
     const data = await res.json();
@@ -2418,6 +2458,15 @@ function fillRestaurantInfo() {
     document.documentElement.style.setProperty("--green", RESTAURANT.colourTheme.primary);
   if (RESTAURANT.font && RESTAURANT.font !== "system")
     document.documentElement.style.setProperty("--font", RESTAURANT.font);
+  const pageCfg = RESTAURANT.page || {};
+  const header = document.querySelector(".site-header");
+  if (header) header.hidden = pageCfg.header === false;
+  const cartBar = $("cartBar");
+  if (cartBar) {
+    cartBar.style.left = pageCfg.cartSide === "left" ? "14px" : "";
+    cartBar.style.right = pageCfg.cartSide === "left" ? "auto" : "";
+    cartBar.style.maxWidth = pageCfg.cartSide === "left" ? "calc(100vw - 28px)" : "";
+  }
   const chips = $("searchChips");
   if (chips) chips.innerHTML = (RESTAURANT.searchChips || []).map((c) =>
     `<button type="button" class="chip-btn" data-search-chip="${esc(String(c).toLowerCase())}">${esc(c)}</button>`).join("");
