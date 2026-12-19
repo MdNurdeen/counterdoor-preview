@@ -2059,7 +2059,7 @@ function updatePaymentLabels() {
    card messages (declined, incorrect number…) are already plain. */
 function plainPaymentError(e) {
   const m = String((e && e.message) || e || "");
-  if (/elements\.submit|confirmPayment|clientSecret|client_secret|integration|payment ?element|publishable|api key|stripe\.js/i.test(m))
+  if (/elements\.submit|confirmPayment|clientSecret|client_secret|integration|payment ?element|publishable|api key|stripe\.js|payment_method|automatic payment|allowed_payment|configured through|collected through/i.test(m))
     return "Payment could not be completed. Check the card and try again — nothing was charged.";
   if (/declin|insufficient|incorrect|expired|invalid card|card number|cvc|security code|processing error/i.test(m))
     return m;
@@ -2094,9 +2094,12 @@ async function ensurePaymentElement(surface, amountCents) {
   surf.mounting = (async () => {
     const StripeCtor = await loadStripe();
     if (!stripeClient) stripeClient = StripeCtor(CD.config.stripePublishableKey);
+    /* No paymentMethodTypes: deferred Elements must match the
+       server PaymentIntent's automatic_payment_methods, otherwise
+       Stripe refuses confirmation. Dashboard-enabled methods
+       (card + Apple Pay + Google Pay) show automatically. */
     surf.elements = stripeClient.elements({
       mode: "payment", amount, currency: "cad",
-      paymentMethodTypes: ["card"],
     });
     surf.amount = amount;
     const el = surf.elements.create("payment");
