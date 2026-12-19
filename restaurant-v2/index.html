@@ -134,10 +134,10 @@ footer{padding:22px 18px 34px;text-align:center;color:var(--ink3);font-size:12.5
 <div id="sheet"></div><div id="alertRoot"></div>
 <div class="toast" id="toast" role="status"></div>
 <script>window.CounterDoorConfig={restaurantApp:true};</script>
-<script src="counterdoor-engine.js?v=2.1.0"></script>
+<script src="counterdoor-engine.js?v=2.1.1"></script>
 <script>
 "use strict";
-const VERSION="v2.1.0";
+const VERSION="v2.1.1";
 const CD=window.CounterDoorEngine;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -411,7 +411,7 @@ function setupOrdering(){
         <input id="taxRate" type="number" min="0" max="30" step="0.01" inputmode="decimal" value="${esc(((c.tax_rate_bp||1500)/100).toFixed(2).replace(/\.?0+$/,"")||"15")}"></div>
     </div>
     <div class="field"><label for="minimum">Minimum order ($) <span class="hint">0 for none</span></label>
-      <input id="minimum" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(((c.minimum_order_cents||0)/100).toFixed(2))}"></div>
+      <input id="minimum" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(((c.minimum_order_cents==null?1500:c.minimum_order_cents)/100).toFixed(2))}"></div>
   </div>
   <div class="card" id="deliveryCard" ${delivery?"":"hidden"}><h2>Delivery area and fee</h2>
     <div class="field"><label for="zoneLabel">Area you deliver to</label>
@@ -1318,14 +1318,20 @@ async function setupNext(){
     const pickup=$("swPickup").classList.contains("on");
     const delivery=$("swDelivery").classList.contains("on");
     if(!pickup&&!delivery)throw new Error("Turn on pickup, delivery, or both.");
+    /* Blank money field = leave the saved value alone. A blank or
+       half-loaded field must never send 0 and wipe tax/fee/minimum
+       (Dec 18: ordering-basics save zeroed tax+minimum, checkout
+       stuck on "Updating..."). Typed 0 still sends (minimum none). */
+    const moneyField=(id,scale)=>{const v=$(id).value.trim();
+      return v===""?null:Math.round((parseFloat(v)||0)*scale);};
     const patch={pickup_enabled:pickup,delivery_enabled:delivery,
-      prep_default_min:Math.min(180,Math.max(1,parseInt($("prepMin").value,10)||25)),
-      tax_rate_bp:Math.round((parseFloat($("taxRate").value)||0)*100),
-      minimum_order_cents:Math.round((parseFloat($("minimum").value)||0)*100)};
+      prep_default_min:Math.min(180,Math.max(1,parseInt($("prepMin").value,10)||25))};
+    const taxBp=moneyField("taxRate",100); if(taxBp!=null&&taxBp>0)patch.tax_rate_bp=taxBp;
+    const minC=moneyField("minimum",100); if(minC!=null)patch.minimum_order_cents=minC;
     if(delivery){
-      patch.fee_base_cents=Math.round((parseFloat($("feeBase").value)||0)*100);
-      patch.fee_base_km=parseFloat($("feeKm").value)||0;
-      patch.fee_per_km_cents=Math.round((parseFloat($("feePerKm").value)||0)*100);
+      const fb=moneyField("feeBase",100); if(fb!=null&&fb>0)patch.fee_base_cents=fb;
+      const fk=parseFloat($("feeKm").value); if(fk>0)patch.fee_base_km=fk;
+      const fp=moneyField("feePerKm",100); if(fp!=null&&fp>0)patch.fee_per_km_cents=fp;
       const zone={...(cfg().delivery_zone||{}),label:$("zoneLabel").value.trim(),
         max_km:parseFloat($("zoneMax").value)||20};
       patch.delivery_zone=zone;
