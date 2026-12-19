@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Restaurant app</title>
 <meta name="theme-color" content="#fafaf9">
+<meta name="referrer" content="no-referrer">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
@@ -250,7 +251,7 @@ footer .version{font-weight:600;margin-top:2px}
 .mini-body{padding:14px 16px;display:grid;gap:10px}
 .mini-block{border:1px dashed var(--line-strong);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--ink-2);display:flex;justify-content:space-between;gap:8px;align-items:center}
 input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
-/* ===== v1.4.1 front-page flow (Noor, Dec 18): auth/setup only
+/* ===== v1.4.2 front-page flow (Noor, Dec 18): auth/setup only
    until PINs exist; no disabled keypad below. Compact lock spacing
    so login/create fits one phone screen. ===== */
 #lockScreen .lock-wrap{padding-top:14px;padding-bottom:8px}
@@ -311,7 +312,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
         <div id="recoveryCard" style="text-align:left"></div>
       </div>
     </div>
-    <footer style="padding:20px 0 30px">CounterDoor restaurant app · <span class="version">v1.4.1</span></footer>
+    <footer style="padding:20px 0 30px">CounterDoor restaurant app · <span class="version">v1.4.2</span></footer>
   </div>
 </section>
 
@@ -327,7 +328,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
     </div>
   </div></header>
   <main class="wrap" id="main"></main>
-  <footer><div>CounterDoor restaurant app</div><div class="version">v1.4.1</div></footer>
+  <footer><div>CounterDoor restaurant app</div><div class="version">v1.4.2</div></footer>
   <nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in" id="bottomNav"></div></nav>
 </div>
 
@@ -336,7 +337,8 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sheet-in" id="sheetIn"></div></div>
 <div class="toast" id="toast" role="status"><span id="toastText"></span><button id="toastAction" type="button" hidden>Undo</button><button id="toastClose" type="button">Dismiss</button></div>
 
-<script src="counterdoor-engine.js?v=1.4.1"></script>
+<script>window.CounterDoorConfig={restaurantApp:true};</script>
+<script src="counterdoor-engine.js?v=1.4.2"></script>
 <script>
 "use strict";
 /* ============ restaurant state (orders come from the database) ============ */
@@ -434,7 +436,9 @@ function watchSync(label,orderId,successMsg){
   if(!CD)return;
   const p=orderId&&CD.whenSynced?CD.whenSynced(orderId):CD.whenSettled();
   p.then(()=>successToast(successMsg))
-   .catch(e=>{toast(label+" did not sync: "+CD.plainError(e&&e.message||e));if(S.role)render();});
+   .catch(e=>{const m=CD.plainError(e&&e.message||e);
+     toast(/refund is recorded, but it could not be sent/i.test(m)?m:label+" did not sync: "+m);
+     if(S.role)render();});
 }
 function toast(text,actionLabel,actionFn){
   $("toastText").textContent=text;const b=$("toastAction");
@@ -447,9 +451,9 @@ function toast(text,actionLabel,actionFn){
 }
 function hideToast(){$("toast").classList.remove("is-on");}
 $("toastClose").addEventListener("click",hideToast);
-function notConnected(what){toast(what+" isn't connected yet. Nothing was sent or charged.");}
+function notConnected(what){toast(what+" is not available in this app yet — nothing was sent or charged. Please use your usual way outside CounterDoor for now.");}
 function openSheet(html){$("sheetIn").innerHTML=html;$("sheet").classList.add("is-on");$("sheetBackdrop").classList.add("is-on");}
-function closeSheet(){$("sheet").classList.remove("is-on");$("sheetBackdrop").classList.remove("is-on");}
+function closeSheet(){$("sheet").classList.remove("is-on");$("sheetBackdrop").classList.remove("is-on");$("sheetIn").innerHTML="";}
 $("sheetBackdrop").addEventListener("click",closeSheet);
 function confirmSheet(title,body,confirmLabel,fn,danger){
   openSheet(`<h2>${esc(title)}</h2><p class="muted" style="margin-top:8px">${esc(body)}</p>
@@ -464,7 +468,7 @@ function confirmSheet(title,body,confirmLabel,fn,danger){
    this device's settings and menu stock view between reloads. Role
    never persists — reload returns to the lock screen. */
 const Store={
-  KEY:"counterdoor-restaurant-v1",
+  KEY:"counterdoor-restaurant-old-device-v2",
   PERSIST:["volume","largeText","setupDone","backTodayDismissed","statusAt","callLog"],
   load(){
     try{const raw=localStorage.getItem(this.KEY);if(!raw)return false;
@@ -474,16 +478,17 @@ const Store={
   save(){
     try{const data={};this.PERSIST.forEach(k=>data[k]=S[k]);localStorage.setItem(this.KEY,JSON.stringify(data));}catch(e){}
   },
-  clearDevice(){try{localStorage.removeItem(this.KEY);}catch(e){}if(window.CounterDoorEngine)window.CounterDoorEngine.clearCache();location.reload();}
+  clearDevice(){if(window.CounterDoorEngine)window.CounterDoorEngine.signOut();
+    [localStorage,sessionStorage].forEach(st=>{try{Object.keys(st).filter(k=>k.startsWith("counterdoor-")).forEach(k=>st.removeItem(k));}catch(e){}});
+    location.reload();}
 };
 const Engine={
   transition(order,status,note,patch){order.status=status;order.events=order.events||[];order.events.push({status,note:note||"",at:new Date().toISOString(),by:S.role||"system"});
     if(order.engine&&window.CounterDoorEngine)window.CounterDoorEngine.transition(order.id,status,note,S.role||"system",patch);
     Store.save();},
   setStock(item,on){item.stock=on;if(item.cid&&window.CounterDoorEngine)window.CounterDoorEngine.setStock(item.cid,on);Store.save();},
-  refund(order,amount,reason){order.refund={amount:(order.refund?order.refund.amount:0)+amount,by:ROLE_LABEL[S.role]||"Manager",reason};
-    if(order.engine&&window.CounterDoorEngine)window.CounterDoorEngine.refund(order.id,Math.round(amount*100),reason,order.refund.by);
-    Store.save();},
+  /* Refunds are NOT recorded locally first: bindFullOrder awaits
+     the member-refund Edge Function and only then updates. */
 };
 Store.load();
 if(S.largeText)document.body.classList.add("large-text");
@@ -501,7 +506,7 @@ function mapEngineOrder(eo){
     messages:(eo.messages||[]).map(m=>({from:m.from,text:m.text,read:m.from==="restaurant"})),
     placedAt:eo.placedAt,updatedAt:eo.updatedAt||"",totalCents:eo.totalCents,
     taxCents:eo.taxCents,discountCents:eo.discountCents,
-    refund:eo.refund?{amount:eo.refund.amountCents/100,by:eo.refund.by,reason:eo.refund.reason}:undefined,
+    refund:eo.refund?{amount:eo.refund.amountCents/100,by:eo.refund.by,reason:eo.refund.reason,status:eo.refund.status||"recorded"}:undefined,
     rating:eo.rating||undefined,events:eo.events||[]};
 }
 function knownRestaurantName(){
@@ -513,8 +518,18 @@ function renderLockBrand(){
   if(ln)ln.textContent=name;
   document.title=name+" — Restaurant app";
 }
+function clearLocalIdentity(){
+  S.orders=[];S.menu=[];S.groups=[];S.hours={};S.contentLoaded=false;
+  S.restaurantName="Restaurant";S.restaurantAddress="";S.restaurantPhone="";
+  S.logoUrl="";S.heroUrl="";S.cuisine="";S.city="";S.pageBlocks=[];
+  S.pinStatus=null;S.whatsappStatus=null;S.textNote="";
+  seenNewOrders.clear();
+  const an=$("appRestaurantName");if(an)an.textContent="Restaurant";
+}
 function syncFromEngine(announce){
   if(!CD)return;
+  const st0=cdStatus();
+  if(!st0.signedIn||!st0.memberRole)clearLocalIdentity();
   const st=CD.load();
   S.pausedUntil=st.config.pausedUntil||0;
   S.autoSend=st.config.autoSend!==false;
@@ -827,6 +842,23 @@ function renderPinSetup(){
   };
 }
 let memberCardState="";
+/* One sign-out path for every button: server PIN lock (inside
+   CD.signOut), sheets/alerts/beeping stopped and emptied, all
+   in-memory customer/restaurant PII dropped, every counterdoor-*
+   storage key and service-worker cache cleared by the engine. */
+function signOutEverywhere(msg){
+  stopAlertRepeat();closeSheet();hideToast();
+  $("takeover").classList.remove("is-on");$("takeover").innerHTML="";
+  $("main").innerHTML="";$("alertBanner").className="banner banner-alert";$("alertBanner").innerHTML="";
+  S.role=null;S.entry="";S.recoveryMode=false;S.pinCodeVersion=null;S.authCallbackError="";
+  try{sessionStorage.removeItem("counterdoor-pin-version");}catch(e){}
+  if(CD)CD.signOut();
+  clearLocalIdentity();
+  document.body.classList.remove("app-on");
+  $("app").hidden=true;$("lockScreen").hidden=false;
+  memberCardState="";buildLock();renderBanners();
+  if(msg)toast(msg);
+}
 function renderMemberCard(){
   const st=cdStatus(),card=$("memberCard");
   if(!card)return;
@@ -834,7 +866,7 @@ function renderMemberCard(){
      is typing in (cold-load/race bug: blank card, lost input). Only
      re-render when the visible state actually changes. */
   const stateKey=[st.signedIn,st.email,st.memberRole,st.lastError?1:0,
-    S.pinStatusError,pinsReady(),S.authMode||"login",S.recoveryMode?1:0].join("|");
+    S.pinStatusError,pinsReady(),S.authMode||"login",S.recoveryMode?1:0,S.authCallbackError||""].join("|");
   if(stateKey===memberCardState&&card.innerHTML)return;
   memberCardState=stateKey;
   const ribbon=$("modeRibbon");
@@ -852,7 +884,7 @@ function renderMemberCard(){
       <div class="field"><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>
       <div id="recoveryError" aria-live="polite"></div>
       <button class="btn btn-primary btn-block" id="recoverySave" type="button" style="margin-top:16px">Save new password</button>`;
-    $("memberSignOut").onclick=()=>{CD.signOut();S.recoveryMode=false;S.pinStatus=null;memberCardState="";buildLock();renderBanners();toast("Signed out.");};
+    $("memberSignOut").onclick=()=>signOutEverywhere("Signed out.");
     $("recoverySave").onclick=async()=>{
       const pw=$("newPassword").value,err=$("recoveryError"),btn=$("recoverySave");
       if(pw.length<8){err.innerHTML=`<div class="note note-error">Use a password of at least 8 characters.</div>`;return;}
@@ -887,7 +919,7 @@ function renderMemberCard(){
       <div class="field"><label for="inviteCode">Invite code</label><input id="inviteCode" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="CD-XXXXX-XXXXX" value="${prefill}"></div>
       <div id="inviteError" aria-live="polite"></div>
       <button class="btn btn-secondary btn-block" id="inviteRedeem" type="button" style="margin-top:12px">Use invite code</button>`;
-    $("memberSignOut").onclick=()=>{CD.signOut();S.pinStatus=null;S.pinCodeVersion=null;memberCardState="";buildLock();renderBanners();toast("Signed out.");};
+    $("memberSignOut").onclick=()=>signOutEverywhere("Signed out.");
     const finishSetup=async(msg)=>{
       memberCardState="";syncFromEngine(false);
       await refreshPinStatus();buildLock();renderBanners();
@@ -931,7 +963,7 @@ function renderMemberCard(){
       <p class="muted small" style="margin-top:6px">${esc(syncLine())}</p>
       ${S.pinStatusError?`<div class="note note-error" style="margin-top:10px">Could not check PIN setup: ${esc(S.pinStatusError)}</div>
       <div class="controls"><button class="chip-btn" id="pinStatusRetry" type="button">Try again</button></div>`:""}`;
-    $("memberSignOut").onclick=()=>{CD.signOut();S.pinStatus=null;S.pinCodeVersion=null;memberCardState="";buildLock();renderBanners();toast("Signed out. PIN alone cannot sync orders until you sign in again.");};
+    $("memberSignOut").onclick=()=>signOutEverywhere("Signed out. PIN alone cannot sync orders until you sign in again.");
     const rt=$("pinStatusRetry");if(rt)rt.onclick=()=>refreshPinStatus();
     renderPinSetup();
     return;
@@ -949,7 +981,7 @@ function renderMemberCard(){
     <div class="field"><label for="memberEmail">Email</label><input id="memberEmail" type="email" autocomplete="username" inputmode="email" placeholder="owner@example.com"></div>
     <div class="field"><label for="memberPassword">Password</label><input id="memberPassword" type="password" autocomplete="${authMode==="create"?"new-password":"current-password"}" placeholder="Password"></div>
     ${authMode==="create"?`<div class="field"><label for="inviteCode">Owner invite code <span class="muted">(if you have one)</span></label><input id="inviteCode" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="CD-XXXXX-XXXXX" value="${esc(invitePrefill)}"></div>`:""}
-    <div id="memberError" aria-live="polite"></div>
+    <div id="memberError" aria-live="polite">${S.authCallbackError?`<div class="note note-error">${esc(S.authCallbackError)}</div>`:""}</div>
     <button class="btn btn-primary btn-block" id="memberSignIn" type="button" style="margin-top:16px">${authMode==="create"?"Create account":"Log in"}</button>
     <button class="btn btn-secondary btn-block" id="memberGoogle" type="button" style="margin-top:10px">Continue with Google</button>
     ${authMode==="login"?`<div style="text-align:center;margin-top:12px"><button class="text-button" id="memberForgot" type="button">Forgot password?</button></div>`:""}`;
@@ -1104,7 +1136,7 @@ async function checkPin(){
   pinMsg("amber","Checking PIN…");
   try{
     const res=await CD.verifyPin(r,entry);
-    if(res&&res.ok){
+    if(res&&res.ok===true){
       const role=["staff","manager","owner"].includes(res.role)?res.role:r;
       if(!CD.roleAllowed(role)){S.lockBusy=false;renderDots();pinMsg("error","That PIN opens a role above this account. Sign in with the right account.");return;}
       unlock(role,res.code_version);
@@ -1128,11 +1160,17 @@ async function checkPin(){
   S.lockBusy=false;
 }
 let lastActivity=Date.now();
-["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{lastActivity=Date.now();},{passive:true}));
+["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{
+  lastActivity=Date.now();
+  if(S.role&&CD&&CD.pinTouch)CD.pinTouch(); // throttled in engine
+},{passive:true}));
 setInterval(()=>{
   if(!S.role)return;
   const idle=Date.now()-lastActivity;
   if((S.role==="manager"||S.role==="owner")&&idle>5*60000){
+    if(CD&&CD.pinLock)CD.pinLock();
+    stopAlertRepeat();closeSheet();
+    $("takeover").classList.remove("is-on");$("takeover").innerHTML="";
     S.role="staff";const b=$("modeBadge");b.className="mode-badge staff";b.textContent="Staff mode";
     render();toast("Manager/Owner auto-locked to Staff after 5 inactive minutes.");
   }else if(S.role==="staff"&&idle>30*60000){lockNow();}
@@ -1149,11 +1187,13 @@ function unlock(r,codeVersion){lastActivity=Date.now();
   else toast(`Signed in as ${ROLE_LABEL[r]}.`);
 }
 function lockNow(){
-  stopAlertRepeat();
+  if(CD&&CD.pinLock)CD.pinLock(); // ignore plain failure
+  stopAlertRepeat();closeSheet();hideToast();
+  $("takeover").classList.remove("is-on");$("takeover").innerHTML="";
+  $("main").innerHTML=""; // order PII leaves the DOM, not just the screen
   document.body.classList.remove("app-on");
-  S.role=null;S.pinCodeVersion=null;S.lockRole="staff";
+  S.role=null;S.entry="";S.pinCodeVersion=null;S.lockRole="staff";
   try{sessionStorage.removeItem("counterdoor-pin-version");}catch(e){}
-  closeSheet();$("takeover").classList.remove("is-on");
   $("app").hidden=true;$("lockScreen").hidden=false;
   buildLock();renderBanners();
 }
@@ -1351,6 +1391,12 @@ function tabOrders(tab){
   if(tab==="delivery")return S.orders.filter(o=>o.status==="delivery"&&!gone(o));
   return S.orders.filter(o=>o.status!=="new");
 }
+function refundStateLabel(o){
+  if(!o.refund)return"";
+  if(o.refund.status==="pending")return"Refund pending — recorded, not sent yet";
+  if(o.refund.status==="failed")return"Refund failed — not sent";
+  return"Refund sent";
+}
 function statusBadge(o){
   if(o.status==="ready")return `<span class="badge green">${o.type==="pickup"?"Ready for Pickup":"Ready for Delivery"}</span>`;
   if(o.status==="preparing")return `<span class="badge amber">Being Prepared</span>`;
@@ -1520,7 +1566,7 @@ function showNewOrder(o){
     toast(`${o.id} accepted, ${alertPrep} min promise — syncing. Printer not connected, no receipt printed.${canForward?" Marked for delivery forwarding (connection on); fee + tip stay recorded on the order.":o.type==="delivery"?" Delivery connection is off — not forwarded; arrange delivery or call the customer.":""}`);
   };
   $("oosBtn").onclick=()=>{
-    openSheet(`<h2>Item out of stock</h2><p class="muted" style="margin-top:8px">Pick the item. There is no customer substitute-review step yet: this marks the item out of stock on the customer page, cancels this order before accept, and records a full refund. Call the customer about a substitute or a fresh order.</p>
+    openSheet(`<h2>Item out of stock</h2><p class="muted" style="margin-top:8px">Pick the item. There is no customer substitute-review step yet: this marks the item out of stock on the customer page, cancels this order before accept, and sends a full refund to the customer's card. Call the customer about a substitute or a fresh order.</p>
     <div class="actions">${o.items.map((i,idx)=>`<button class="btn btn-secondary" data-oos="${idx}" type="button">${esc(i.name)} is out</button>`).join("")}
     <button class="btn btn-secondary" id="oosBack" type="button">Go back</button></div>`);
     document.querySelectorAll("[data-oos]").forEach(b=>b.onclick=()=>{
@@ -1533,7 +1579,7 @@ function showNewOrder(o){
       const hadNext=closeTakeoverAndNext();
       if(!hadNext)render();
       watchSync("Out-of-stock cancel",o.id);
-      toast(`${item.name} marked out of stock (syncing to customer page). ${o.id} cancelled — full refund recorded, not sent yet. Call the customer.`);
+      toast(`${item.name} marked out of stock (syncing to customer page). ${o.id} cancelled — full refund sending to the customer's card. Call the customer.`);
     });
     $("oosBack").onclick=closeSheet;
   };
@@ -1546,10 +1592,10 @@ function rejectProcess(o){
   <button class="btn btn-secondary" id="rejBack" type="button">Go back — keep order</button></div>`);
   document.querySelectorAll("[data-reason]").forEach(b=>b.onclick=()=>{
     const reason=b.dataset.reason;
-    openSheet(`<h2>Confirm rejection</h2><p class="muted" style="margin-top:8px">Reason: <strong>${esc(reason)}</strong>. A full refund (food, tax, fee and tip) is recorded on the order — the money itself returns through card processing, it is not sent instantly. Call or message the customer. This cannot be undone.</p>
-    <div class="actions"><button class="btn btn-danger" id="rejYes" type="button">Reject and record full refund</button>
+    openSheet(`<h2>Confirm rejection</h2><p class="muted" style="margin-top:8px">Reason: <strong>${esc(reason)}</strong>. A full refund (food, tax, fee and tip) is sent to the customer's card — the money itself returns through card processing, it is not instant. If it cannot be sent, the order shows Refund pending with a Retry refund button. Call or message the customer. This cannot be undone.</p>
+    <div class="actions"><button class="btn btn-danger" id="rejYes" type="button">Reject and send full refund</button>
     <button class="btn btn-secondary" id="rejNo" type="button">Go back</button></div>`);
-    $("rejYes").onclick=()=>{closeSheet();o.rejectReason=reason;Engine.transition(o,"rejected","Rejected: "+reason);S.screen="orders";const hadNext=closeTakeoverAndNext();if(!hadNext)render();watchSync("Reject",o.id);toast(`${o.id} rejected — full refund recorded, not sent yet. It returns through card processing.`);};
+    $("rejYes").onclick=()=>{closeSheet();o.rejectReason=reason;Engine.transition(o,"rejected","Rejected: "+reason);S.screen="orders";const hadNext=closeTakeoverAndNext();if(!hadNext)render();watchSync("Reject",o.id);toast(`${o.id} rejected — full refund sending to the customer's card. It returns through card processing.`);};
     $("rejNo").onclick=()=>rejectProcess(o);
   });
   $("rejBack").onclick=closeSheet;
@@ -1573,6 +1619,9 @@ function viewFullOrder(id){
   o.messages.forEach(m=>m.read=true);
   const t=orderTotals(o);
   const canRefund=S.role==="manager"||S.role==="owner";
+  const refundRemaining=Math.max(0,orderTotals(o).total-(o.refund?o.refund.amount:0));
+  const refundableStatus=["new","preparing","ready","delivery","scheduled","delivered","cancelled","rejected"].includes(o.status);
+  const refundAllowed=canRefund&&refundableStatus&&refundRemaining>0.004;
   const backLabel={orders:"← Back to Orders",history:"← Back to History",money:"← Back to Money",menu:"← Back to Menu"}[S.orderReturn]||"← Back";
   return `<button class="text-button" id="backBtn" type="button">${backLabel}</button>
   <div class="head-row"><div><h1>${o.id}</h1><p class="sub">${statusBadge(o)} <span class="badge">${o.type}</span> placed ${esc(o.placed)}${o.scheduledFor?" · scheduled "+esc(o.scheduledFor):""}</p></div>
@@ -1589,7 +1638,7 @@ function viewFullOrder(id){
           ${o.tip?`<div class="kv"><span>${o.type==="pickup"?"Pickup tip → restaurant":"Delivery tip recorded on order (for the driver)"}</span><b>${money(o.tip)}</b></div>`:""}
           <div class="kv"><span>Card fee estimate (2.9% + 30¢ — not a settled fee)</span><b>${money(t.cardFee)}</b></div>
           <div class="kv total"><span>${o.status==="awaiting_payment"?"Total awaiting payment":"Total paid online"}</span><b>${money(t.total)}</b></div>
-          ${o.refund?`<div class="kv"><span>Refund recorded${o.refund.by?" by "+esc(o.refund.by):""}${o.refund.reason?" — "+esc(o.refund.reason):" · reason not returned by the system"}</span><b>−${money(o.refund.amount)}</b></div>`:""}
+          ${o.refund?`<div class="kv"><span>${refundStateLabel(o)}${o.refund.by?" by "+esc(o.refund.by):""}${o.refund.reason?" — "+esc(o.refund.reason):""}</span><b>−${money(o.refund.amount)}</b></div>`:""}
         </div></div>
       <div class="card"><h2 style="font-size:17px">Customer</h2>
         <p style="margin-top:8px"><strong>${esc(o.customer)}</strong> · <span class="num">${esc(o.phone)}</span></p>
@@ -1620,19 +1669,23 @@ function viewFullOrder(id){
           ${o.status==="ready"&&o.type==="pickup"?`<button class="btn btn-primary" data-act="handed" data-id="${o.id}" type="button">Handed to Customer</button><button class="btn btn-secondary" data-act="noshow" data-id="${o.id}" type="button">No-show</button>`:""}
           ${o.status==="ready"&&o.type==="delivery"?`<button class="btn btn-secondary" data-act="pickedup" data-id="${o.id}" type="button">Driver picked up (“${o.id.slice(-3)}”)</button>`:""}
           ${o.status==="delivery"?`<button class="btn btn-secondary" data-act="delivered" data-id="${o.id}" type="button">Mark Delivered</button>`:""}
-          ${["new","preparing","ready","scheduled"].includes(o.status)?`<button class="btn btn-secondary" id="substBtn" type="button">Substitution — text approve/decline link</button>
+          ${["new","preparing","ready","scheduled"].includes(o.status)?`<button class="btn btn-secondary" id="substBtn" type="button">Substitution — call the customer (link not available yet)</button>
           <button class="btn btn-secondary" id="changeBtn" type="button">Change order (add / remove / fix address)</button>`:""}
-          ${canRefund?`<button class="btn btn-danger" id="refundBtn" type="button">Refund (Manager/Owner)</button>`
-            :`<div class="note note-info" style="margin-top:0">Refunds need Manager or Owner mode. Lock now and sign in on the Manager tab — every refund carries a name.</div>`}
+          ${o.refund&&o.refund.status==="pending"&&canRefund?`<button class="btn btn-danger" id="retryRefundBtn" type="button">Retry refund</button>`:""}
+          ${o.refund&&o.refund.status==="pending"&&!canRefund?`<div class="note note-info" style="margin-top:0">Refund pending — recorded, not sent yet. A manager or owner can retry it here.</div>`:""}
+          ${o.refund&&o.refund.status==="failed"?`<div class="note note-error" style="margin-top:0">Refund failed — it could not be sent to the customer's card.${refundAllowed?" Send the refund below, or contact CounterDoor support.":" Contact CounterDoor support."}</div>`:""}
+          ${refundAllowed?`<button class="btn btn-danger" id="refundBtn" type="button">Refund (Manager/Owner)</button>`
+            :!canRefund?`<div class="note note-info" style="margin-top:0">Refunds need Manager or Owner mode. Lock now and sign in on the Manager tab — every refund carries a name.</div>`
+            :`<div class="note note-info" style="margin-top:0">${refundRemaining<=0.004?"This order has already been refunded in full — no refund is left to make.":"Refunds are not available for an order in this state ("+esc(STATUS_LABEL[o.status]||o.status)+")."}</div>`}
         </div>
-        <p class="muted small" style="margin-top:12px">Refund rules: before accept everything incl. fee/tip · after accept item + its tax · after delivery food only, driver tip never clawed back. A refund here is recorded first — money returns through card processing, not instantly.</p>
+        <p class="muted small" style="margin-top:12px">Refund rules: before accept everything incl. fee/tip · after accept item + its tax · after delivery food only, driver tip never clawed back. A refund is sent to card processing only after the payment system confirms it — the money itself is not instant.</p>
       </div>
       <div class="card"><h2 style="font-size:17px">Timeline</h2>
         <ul class="timeline" style="margin-top:12px">
           <li>${o.status==="awaiting_payment"?"Placed, awaiting payment":"Placed and paid online"} — ${esc(o.placed)}</li>
           ${(o.events||[]).filter(e=>e.at).map(e=>`<li>${esc(STATUS_LABEL[e.status]||e.status)}${e.note?" — "+esc(e.note):""} · ${esc(new Date(e.at).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))}${e.by?" · "+esc(e.by):""}</li>`).join("")}
           ${!(o.events||[]).length?`<li>Current status: ${esc(STATUS_LABEL[o.status]||o.status)}. Earlier status history is not returned by the system, so nothing is guessed here.</li>`:""}
-          ${o.refund?`<li>Refund recorded −${money(o.refund.amount)}${o.refund.by?" by "+esc(o.refund.by):""}${o.refund.reason?" — "+esc(o.refund.reason):""} (money returns through card processing)</li>`:""}
+          ${o.refund?`<li>${refundStateLabel(o)} −${money(o.refund.amount)}${o.refund.by?" by "+esc(o.refund.by):""}${o.refund.reason?" — "+esc(o.refund.reason):""} (money returns through card processing)</li>`:""}
           ${(S.callLog[o.id]||[]).map(c=>`<li>Call attempt recorded on this device · ${esc(new Date(c.at).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))} · ${esc(c.by)}</li>`).join("")}
           ${o.complaint?`<li>Complaint: ${esc(o.complaint)}</li>`:""}
         </ul></div>
@@ -1673,8 +1726,8 @@ function bindFullOrder(id){
   };
   $("sendMsg").onclick=()=>send($("msgInput").value);
   document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>send(b.dataset.quick));
-  const sb=$("substBtn");if(sb)sb.onclick=()=>openSheet(`<h2>Substitution</h2><p class="muted" style="margin-top:8px">Text the customer an approve/decline link for the swap. No reply in 5 minutes: call ${esc(o.phone)}, then finalize swap, partial refund or cancellation here — recorded on the order.</p>
-    <div class="actions"><button class="btn btn-primary" id="substSend" type="button">Text approve/decline link</button>
+  const sb=$("substBtn");if(sb)sb.onclick=()=>openSheet(`<h2>Substitution</h2><p class="muted" style="margin-top:8px">An approve/decline text link is not available in this app yet. Call ${esc(o.phone)} about the swap, then use a partial refund here if the customer agrees to one.</p>
+    <div class="actions"><button class="btn btn-primary" id="substSend" type="button">I understand — link not available</button>
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
   document.addEventListener("click",function h(e){if(e.target.id==="substSend"){closeSheet();notConnected("Substitution WhatsApp link");document.removeEventListener("click",h);}});
   const cb2=$("changeBtn");if(cb2)cb2.onclick=()=>openSheet(`<h2>Change ${o.id}</h2><p class="muted" style="margin-top:8px">Add item (extra payment link), remove item (partial refund), fix address/phone, pickup↔delivery switch. Cutoffs apply before accept/ready/pickup; money changes need manager access.</p>
@@ -1686,22 +1739,43 @@ function bindFullOrder(id){
     if(e.target.id==="chgFix"){closeSheet();notConnected("Address/phone edit");document.removeEventListener("click",h);}
   });
   const db=$("disputeBtn");if(db)db.onclick=()=>notConnected("Dispute evidence submission");
+  const rrb=$("retryRefundBtn");if(rrb)rrb.onclick=async()=>{
+    rrb.disabled=true;rrb.textContent="Sending refund…";
+    try{const out=await CD.retryRefund(o.id);
+      toast(out&&out.recorded_cash?"Refund recorded — return the cash to the customer.":"Refund sent to the customer's card.");render();}
+    catch(e){toast(CD.plainError(e&&e.message||e));render();}};
   const rb=$("refundBtn");if(rb)rb.onclick=()=>{
     const t=orderTotals(o);
-    openSheet(`<h2>Refund ${o.id}</h2><p class="muted" style="margin-top:8px">Signed in as ${ROLE_LABEL[S.role]} — this refund carries your name on Money. It is recorded here first; the money returns through card processing, not instantly.</p>
-    <div class="field"><label for="refundAmt">Amount (max ${money(t.total)})</label><input id="refundAmt" type="number" min="0" step="0.01" value="${o.food.toFixed(2)}"></div>
+    const already=o.refund?o.refund.amount:0;
+    const remaining=Math.max(0,t.total-already);
+    const cap=o.status==="delivered"?Math.min(o.food,remaining):remaining;
+    openSheet(`<h2>Refund ${o.id}</h2><p class="muted" style="margin-top:8px">Signed in as ${ROLE_LABEL[S.role]} — this refund carries your name on Money. It is sent to card processing and confirmed by the payment system before anything is recorded here; the money itself is not instant.</p>
+    <div class="field"><label for="refundAmt">Amount (max ${money(cap)}${already?` · ${money(already)} already refunded`:""})</label><input id="refundAmt" type="number" min="0.01" max="${cap.toFixed(2)}" step="0.01" value="${Math.min(o.food,cap).toFixed(2)}"></div>
     <div class="field"><label for="refundReason">Reason (required)</label><input id="refundReason" type="text" placeholder="e.g. Missing item"></div>
-    <div class="actions"><button class="btn btn-danger" id="refundYes" type="button">Record refund</button>
+    <div id="refundError" aria-live="polite"></div>
+    <div class="actions"><button class="btn btn-danger" id="refundYes" type="button">Send refund</button>
     <button class="btn btn-secondary" onclick="closeSheet()" type="button">Go back</button></div>`);
-    $("refundYes").onclick=()=>{
-      const amt=parseFloat($("refundAmt").value),reason=$("refundReason").value.trim();
-      const already=o.refund?o.refund.amount:0;
-      const cap=o.status==="delivered"?Math.min(o.food,t.total-already):t.total-already;
-      if(!(amt>0)||amt>cap){toast(o.status==="delivered"?"After delivery, refunds are food only — fee and driver tip stay. Max now "+money(Math.max(0,cap))+".":"Enter an amount up to the remaining "+money(Math.max(0,cap))+".");return;}
-      if(!reason){toast("A reason is required for every refund.");return;}
-      Engine.refund(o,amt,reason);
-      closeSheet();render();watchSync("Refund",o.id);
-      toast(`Refund ${money(amt)} recorded by ${o.refund.by} — not sent yet. It returns through card processing and shows on Money.`);
+    $("refundYes").onclick=async()=>{
+      const raw=$("refundAmt").value.trim(),reason=$("refundReason").value.trim();
+      const err=$("refundError"),btn=$("refundYes");
+      const show=m=>{err.innerHTML=`<div class="note note-error">${esc(m)}</div>`;};
+      if(!/^\d+(\.\d{1,2})?$/.test(raw)){show("Enter a refund amount like 12.50.");return;}
+      const amtCents=Math.round(parseFloat(raw)*100);
+      if(!(amtCents>0)||amtCents>Math.round(cap*100)){
+        show(o.status==="delivered"?"After delivery, refunds are food only — fee and driver tip stay. Max now "+money(cap)+"."
+          :"Enter an amount above $0 and no more than the remaining "+money(cap)+".");return;}
+      if(!reason){show("A reason is required for every refund.");return;}
+      if(!CD||!CD.refundRemote){show("Refunds are not available right now. Nothing was sent or charged.");return;}
+      btn.disabled=true;btn.textContent="Sending refund…";err.innerHTML="";
+      try{
+        await CD.refundRemote(o.id,amtCents,reason);
+        syncFromEngine(false);
+        closeSheet();render();
+        toast(`Refund ${money(amtCents/100)} confirmed by the payment system — the money returns through card processing, not instantly.`);
+      }catch(e){
+        show(CD.plainError(e&&e.message||e));
+        btn.disabled=false;btn.textContent="Send refund";
+      }
     };
   };
 }
@@ -2059,7 +2133,7 @@ function viewMoney(){
       <p class="muted small" style="margin-top:8px">Once connected: normal payouts about 3 business days; the first payout typically lands 7–14 days after the first live payment. Never quote 3-day money for week one.</p></div>
   </div><div>
     <div class="card"><h2 style="font-size:17px">Refunds & disputes</h2>
-      ${refunds.map(o=>`<div class="switch-row"><span class="grow"><strong>${o.id}</strong> · −${money(o.refund.amount)}<br><span class="muted small">Refund recorded${o.refund.by?" by "+esc(o.refund.by):""}${o.refund.reason?" — "+esc(o.refund.reason):" · reason not returned by the system"}</span></span>
+      ${refunds.map(o=>`<div class="switch-row"><span class="grow"><strong>${o.id}</strong> · −${money(o.refund.amount)}<br><span class="muted small">${refundStateLabel(o)}${o.refund.by?" by "+esc(o.refund.by):""}${o.refund.reason?" — "+esc(o.refund.reason):""}</span></span>
         <button class="chip-btn" data-open-order="${o.id}" type="button">Open</button></div>`).join("")||'<p class="muted" style="margin-top:8px">No refunds.</p>'}
       ${disputes.map(o=>`<div class="note note-error">Dispute ${money(o.dispute.amount)} on ${o.id} — evidence deadline ${esc(o.dispute.deadline)}. <button class="text-button" data-open-order="${o.id}" type="button" style="min-height:0;padding:2px 4px">Open order →</button></div>`).join("")}
     </div>
@@ -2348,7 +2422,7 @@ function bindPinSettings(){
 }
 function feeExampleText(){return `Example: 4 km = ${money(feeForKm(4))} · 6 km = ${money(feeForKm(6))}. Exact fee shows in the customer total before payment.`;}
 function bindSettings(){
-  const so=$("settingsSignOut");if(so)so.onclick=()=>{CD.signOut();S.pinStatus=null;S.whatsappStatus=null;lockNow();toast("Signed out of the restaurant account.");};
+  const so=$("settingsSignOut");if(so)so.onclick=()=>signOutEverywhere("Signed out of the restaurant account.");
   bindWhatsAppSettings();
   bindPinSettings();
   $("retrySyncSettings").onclick=async()=>{try{await CD.syncNow();toast("Connected.");}catch(e){toast("Still can't connect: "+CD.plainError(e&&e.message||e));}render();};
@@ -2389,7 +2463,7 @@ function bindSettings(){
     S.todayClose=v||S.todayClose;render();
     toast(`Today closes ${S.todayClose} on this device only. Owner hours in business settings change the customer page.`);
   };
-  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v1.4.1 · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
+  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v1.4.2 · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
     <p class="muted" style="margin-top:8px">Support contact and training videos connect here. For disputes, Noor helps clients and shows them how to handle them.</p>
     <div class="actions"><button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
   const lo=$("lockToOwner");if(lo){lo.onclick=()=>{lockNow();selectLockRole("owner");};return;}
@@ -2495,7 +2569,7 @@ if(CD&&CD.handleAuthCallback)CD.handleAuthCallback().then(async out=>{
   if(out.type!=="recovery")toast(cdStatus().memberRole
     ?(pinsReady()?"Signed in. The daily PIN lock is ready below.":"Signed in. Finish setup below.")
     :"Signed in. Set up your restaurant to finish.");
-}).catch(e=>{toast(CD.plainError(e&&e.message||e));});
+}).catch(e=>{S.authCallbackError=CD.plainError(e&&e.message||e);memberCardState="";buildLock();renderBanners();toast(S.authCallbackError);});
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
   navigator.serviceWorker.register("sw.js").catch(()=>{});
 if(cdStatus().signedIn)refreshPinStatus();
