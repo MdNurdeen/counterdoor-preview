@@ -3,7 +3,7 @@
    reload shows the lock screen instead of a browser error page.
    Only same-origin GETs are cached; orders still need a connection
    (the offline banner in the page says so). */
-const CACHE = "counterdoor-restaurant-v1-3-4";
+const CACHE = "counterdoor-restaurant-v1-4-0";
 const SHELL = ["./", "./index.html", "./counterdoor-engine.js",
   "./manifest.webmanifest", "./icon-192.png", "./icon-512.png",
   "./icon-maskable-512.png", "./icon.svg", "./favicon.ico",
@@ -24,7 +24,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
   e.respondWith(
-    fetch(e.request).then((res) => {
+    fetch(e.request,{cache:"no-store"}).then((res) => {
       if (res.ok) { const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy)); }
       return res;

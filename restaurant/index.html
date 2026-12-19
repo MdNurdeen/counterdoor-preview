@@ -217,6 +217,8 @@ footer .version{font-weight:600;margin-top:2px}
 .takeover{position:fixed;inset:0;z-index:100;background:var(--paper);overflow-y:auto;display:none}
 .takeover.is-on{display:block}
 .takeover-head{background:var(--green);color:#fff;padding:18px var(--gutter)}
+.takeover.sched .takeover-head{background:#44403c}
+.order-card.sched{background:#f4f3f1;border-style:dashed}
 .takeover-head h1{font-size:26px;font-weight:750;letter-spacing:-.02em;color:#fff}
 .sheet-backdrop{position:fixed;inset:0;z-index:110;background:rgba(28,25,23,.48);display:none}
 .sheet-backdrop.is-on{display:block}
@@ -248,6 +250,23 @@ footer .version{font-weight:600;margin-top:2px}
 .mini-body{padding:14px 16px;display:grid;gap:10px}
 .mini-block{border:1px dashed var(--line-strong);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--ink-2);display:flex;justify-content:space-between;gap:8px;align-items:center}
 input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
+/* ===== v1.4.0 front-page flow (Noor, Dec 18): auth/setup only
+   until PINs exist; no disabled keypad below. Compact lock spacing
+   so login/create fits one phone screen. ===== */
+#lockScreen .lock-wrap{padding-top:14px;padding-bottom:8px}
+#lockScreen .brand{gap:5px}
+#lockScreen .brand .brand-mark{width:44px;height:44px;border-radius:12px}
+#lockScreen .brand h1{font-size:30px;margin-top:2px}
+#lockScreen .card{margin-top:16px!important;padding:18px!important}
+#lockScreen .field{margin-top:10px}
+#lockScreen .field label{margin-bottom:4px}
+#lockScreen .field input{min-height:48px}
+#lockScreen .btn{min-height:50px}
+#lockScreen footer{padding:12px 0 18px!important}
+.account-row{display:flex;align-items:center;gap:12px}
+.account-row .account-main{flex:1;min-width:0}
+.account-row .account-email{font-weight:700;overflow-wrap:anywhere}
+.account-row .chip-btn{flex:none;min-height:44px}
 /* ===== v1.3.4 visual pass (Noor, Dec 18): header name must not
    truncate to "Punjabi …" on a phone; Pause buttons form one even
    row; lock tab labels readable; sticky bar fully opaque. ===== */
@@ -275,12 +294,12 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
   <div class="lock-wrap">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></div>
-      <h1 id="lockRestaurantName">Restaurant</h1>
+      <h1 id="lockRestaurantName">CounterDoor</h1>
       <p class="muted small" id="lockStatus"></p>
     </div>
-    <div class="card" id="pinSetupCard" style="margin-top:24px;padding:20px" hidden></div>
     <div class="card" id="memberCard" style="margin-top:24px;padding:20px" hidden></div>
-    <div class="card" id="pinLockCard" style="margin-top:24px;padding:20px">
+    <div class="card" id="pinSetupCard" style="margin-top:24px;padding:20px" hidden></div>
+    <div class="card" id="pinLockCard" style="margin-top:24px;padding:20px" hidden>
       <div class="tabs" role="tablist" aria-label="Login type" id="lockTabs"></div>
       <p class="mode-line" id="modeLine"></p>
       <div class="dots" id="dots"></div>
@@ -292,7 +311,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
         <div id="recoveryCard" style="text-align:left"></div>
       </div>
     </div>
-    <footer style="padding:20px 0 30px"><div>CounterDoor restaurant app</div><div class="version">v1.3.4</div></footer>
+    <footer style="padding:20px 0 30px">CounterDoor restaurant app · <span class="version">v1.4.0</span></footer>
   </div>
 </section>
 
@@ -308,7 +327,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
     </div>
   </div></header>
   <main class="wrap" id="main"></main>
-  <footer><div>CounterDoor restaurant app</div><div class="version">v1.3.4</div></footer>
+  <footer><div>CounterDoor restaurant app</div><div class="version">v1.4.0</div></footer>
   <nav class="bottom-nav" aria-label="Main"><div class="bottom-nav-in" id="bottomNav"></div></nav>
 </div>
 
@@ -317,7 +336,7 @@ input[type=range]{width:100%;accent-color:var(--green);min-height:44px}
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sheet-in" id="sheetIn"></div></div>
 <div class="toast" id="toast" role="status"><span id="toastText"></span><button id="toastAction" type="button" hidden>Undo</button><button id="toastClose" type="button">Dismiss</button></div>
 
-<script src="counterdoor-engine.js"></script>
+<script src="counterdoor-engine.js?v=1.4.0"></script>
 <script>
 "use strict";
 /* ============ restaurant state (orders come from the database) ============ */
@@ -477,13 +496,22 @@ function mapEngineOrder(eo){
     items:eo.items.map(i=>({name:i.name,qty:i.qty,price:i.priceCents/100,opt:i.opt})),
     food:eo.foodCents/100,fee:eo.feeCents/100,tip:eo.tipCents/100,
     placed:new Date(eo.placedAt).toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit"}),
-    scheduledFor:eo.scheduledFor?new Date(eo.scheduledFor).toLocaleString("en-CA",{weekday:"short",hour:"numeric",minute:"2-digit"}):"",
+    scheduledFor:eo.scheduledFor?new Date(eo.scheduledFor).toLocaleString("en-CA",{weekday:"short",hour:"numeric",minute:"2-digit"}):"",scheduledAt:eo.scheduledFor||null,acceptedAt:eo.acceptedAt||null,promisedReadyAt:eo.promisedReadyAt||null,prepMinutes:eo.prepMinutes||null,
     readyIn:eo.prepMinutes||S.prep,forwarded:!!eo.forwarded,driver:eo.driver||"",
     messages:(eo.messages||[]).map(m=>({from:m.from,text:m.text,read:m.from==="restaurant"})),
     placedAt:eo.placedAt,updatedAt:eo.updatedAt||"",totalCents:eo.totalCents,
     taxCents:eo.taxCents,discountCents:eo.discountCents,
     refund:eo.refund?{amount:eo.refund.amountCents/100,by:eo.refund.by,reason:eo.refund.reason}:undefined,
     rating:eo.rating||undefined,events:eo.events||[]};
+}
+function knownRestaurantName(){
+  const st=typeof cdStatus==="function"?cdStatus():null;
+  return st&&st.signedIn&&st.memberRole?S.restaurantName:"CounterDoor";
+}
+function renderLockBrand(){
+  const name=knownRestaurantName(),ln=$("lockRestaurantName");
+  if(ln)ln.textContent=name;
+  document.title=name+" — Restaurant app";
 }
 function syncFromEngine(announce){
   if(!CD)return;
@@ -518,8 +546,7 @@ function syncFromEngine(announce){
       stock:!!i.in_stock,overnight:!i.in_stock&&(S.backTodayDismissed||{})[i.client_key||i.id]!==todayKey(),deal:!!i.is_offer,offer:i.offer||{},photo:i.photo_url||"",
       tags:(i.tags||[]).join(", "),tagList:i.tags||[],allergenTags:i.allergen_tags||[],
       options:opts[i.id]||[],initials:i.name.split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase()}));
-    document.title=S.restaurantName+" — Restaurant app";
-    const ln=$("lockRestaurantName");if(ln)ln.textContent=S.restaurantName;
+    renderLockBrand();
     const an=$("appRestaurantName");if(an)an.textContent=S.restaurantName;
   }
   const engineOrders=st.orders.map(mapEngineOrder);
@@ -534,21 +561,21 @@ function syncFromEngine(announce){
             new Date(o.updatedAt)>new Date(S.statusAt[key]||0))
       S.statusAt[key]=o.updatedAt;
   });
-  S.orders=[...engineOrders.reverse()];
+  S.orders=[...engineOrders.filter(o=>o.status!=="awaiting_payment").reverse()];
   seq=Math.max(seq,...S.orders.map(o=>parseInt(String(o.id).replace(/\D/g,""))||0));
   if(announce&&S.role){
-    const fresh=engineOrders.find(o=>o.status==="new"&&!seenNewOrders.has(o.id));
+    const fresh=engineOrders.find(o=>(o.status==="new"||(o.status==="scheduled"&&!o.acceptedAt))&&!seenNewOrders.has(o.id));
     if(fresh){
       seenNewOrders.add(fresh.id);
       if($("takeover").classList.contains("is-on")){
         const q=$("alertQueue");
-        if(q)q.textContent=S.orders.filter(o=>o.status==="new").length+" new orders waiting — this one first.";
+        if(q)q.textContent=S.orders.filter(o=>o.status==="new"||(o.status==="scheduled"&&!o.acceptedAt)).length+" new orders waiting — this one first.";
         beep();
       }else showNewOrder(S.orders.find(o=>o.id===fresh.id));
       return;
     }
   }
-  engineOrders.forEach(o=>{if(o.status!=="new")seenNewOrders.add(o.id);});
+  engineOrders.forEach(o=>{if(!(o.status==="new"||(o.status==="scheduled"&&!o.acceptedAt)))seenNewOrders.add(o.id);});
 }
 if(CD){try{syncFromEngine(false);}catch(e){}
   CD.subscribe(()=>{try{syncFromEngine(true);checkPinVersion();
@@ -566,7 +593,7 @@ if(CD){try{syncFromEngine(false);}catch(e){}
 /* ============ banners / failure states ============ */
 function renderBanners(){
   const alert=$("alertBanner"),off=$("offlineBanner"),pr=$("printerBanner");
-  const pending=S.orders.find(o=>o.status==="new");
+  const pending=S.orders.find(o=>o.status==="new"||(o.status==="scheduled"&&!o.acceptedAt));
   if(pending&&!S.role){alert.className="banner banner-alert is-on";alert.innerHTML=`<span>New order waiting<small>Unlock to view it — no details on a locked screen</small></span><span class="go">Unlock</span>`;}
   else alert.className="banner banner-alert";
   const connError=CD?CD.status().lastError:"";
@@ -577,7 +604,10 @@ function renderBanners(){
   if(S.printerBanner&&S.role){pr.className="banner banner-printer is-on";pr.innerHTML=`<span>Printer not connected<small>Accepting orders is never blocked. Reprint from the order once a printer is connected.</small></span><span class="go">Dismiss</span>`;}
   else pr.className="banner banner-printer";
   const os=openState();
-  const ls=$("lockStatus");if(ls)ls.innerHTML=`<span class="open-badge ${os.state==="open"?"":os.state}"><span class="dot7"></span>${esc(os.label)}</span> &nbsp;${S.online?"Online":"Connection problem"} · Printer ${S.printer?"ready":"not connected"}`;
+  const ls=$("lockStatus");if(ls){const st=cdStatus();renderLockBrand();
+    ls.innerHTML=st.signedIn&&st.memberRole
+      ? `<span class="open-badge ${os.state==="open"?"":os.state}"><span class="dot7"></span>${esc(os.label)}</span> &nbsp;${S.online?"Online":"Connection problem"} · Printer ${S.printer?"ready":"not connected"}`
+      : st.signedIn ? "Set up your restaurant" : "Restaurant log in";}
   const ob=$("openBadge");if(ob){ob.className="open-badge"+(os.state==="open"?"":" "+os.state);ob.innerHTML=`<span class="dot7"></span>${esc(os.short||os.label)}<span class="prep-part">${os.state==="open"?" · till "+esc(fmtHour(S.todayClose)):""} · prep ${S.prep} min</span>`;}
 }
 $("alertBanner").addEventListener("click",()=>{document.querySelector("#lockScreen .card").scrollIntoView({behavior:"smooth",block:"center"});});
@@ -614,6 +644,23 @@ function pinMissing(){
   return ["staff","manager","owner"].filter(r=>!S.pinStatus[r+"_set"]);
 }
 function pinsReady(){const m=pinMissing();return !!m&&m.length===0;}
+/* Daily PIN lock exists only for a signed-in member after all PINs
+   are set. Signed-out, recovery, no-restaurant and setup states get
+   auth/setup only — never tabs or a disabled keypad underneath. */
+function pinLockVisible(){
+  const st=cdStatus();
+  return !!(st.signedIn&&st.memberRole&&!S.recoveryMode&&pinsReady());
+}
+function syncPinLockVisibility(){
+  const card=$("pinLockCard");if(!card)return false;
+  const show=pinLockVisible();
+  card.hidden=!show;
+  if(!show){
+    S.entry="";clearInterval(S.cooldownTimer);
+    ["lockTabs","modeLine","dots","pinMessage","pad","forgotHint","recoveryCard"].forEach(id=>{const el=$(id);if(el)el.innerHTML="";});
+  }
+  return show;
+}
 async function refreshPinStatus(){
   if(!CD||!cdStatus().signedIn){S.pinStatus=null;renderPinSetup();return null;}
   try{
@@ -667,8 +714,7 @@ function renderPinSetup(){
   /* No PIN-entry lock before PINs exist (Noor, Dec 18): while setup
      is incomplete the owner sees the guided wizard, not a pad asking
      for a PIN nobody created yet. */
-  const lockCard=$("pinLockCard");
-  if(lockCard)lockCard.hidden=!!(st.signedIn&&st.memberRole==="owner"&&missing&&missing.length>0);
+  syncPinLockVisibility();
   const steps=setupSteps();
   const missingKey=(st.signedIn&&st.memberRole==="owner")
     ? steps.map(x=>x.key+(x.done?":1":":0")).join(",")+"|"+(missing||[]).join(",")+"|"+S.restaurantName+"|"+(S.menu||[]).length
@@ -792,18 +838,21 @@ function renderMemberCard(){
   if(stateKey===memberCardState&&card.innerHTML)return;
   memberCardState=stateKey;
   const ribbon=$("modeRibbon");
+  renderLockBrand();
   if(ribbon)ribbon.innerHTML=st.lastError
-    ? esc(S.restaurantName)+" — restaurant app <span>· connection problem</span>"
+    ? esc(knownRestaurantName())+" — restaurant app <span>· connection problem</span>"
     : st.signedIn
-      ? esc(S.restaurantName)+" — restaurant app <span>· connected</span>"
-      : esc(S.restaurantName)+" — restaurant app <span>· sign in to connect</span>";
+      ? esc(knownRestaurantName())+" — restaurant app <span>· connected</span>"
+      : "CounterDoor — restaurant app <span>· sign in</span>";
   card.hidden=false;
   if(S.recoveryMode&&st.signedIn){
-    card.innerHTML=`<h2 style="font-size:17px">Choose a new password</h2>
+    card.innerHTML=`<div class="account-row"><div class="account-main"><div class="account-email">${esc(st.email||"Your account")}</div><div class="muted small">Password reset</div></div><button class="chip-btn" id="memberSignOut" type="button">Sign out</button></div>
+      <h2 style="font-size:17px;margin-top:18px">Choose a new password</h2>
       <p class="muted small" style="margin-top:8px">You opened a password reset link for <strong>${esc(st.email||"your account")}</strong>. Choose a new password now.</p>
       <div class="field"><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>
       <div id="recoveryError" aria-live="polite"></div>
       <button class="btn btn-primary btn-block" id="recoverySave" type="button" style="margin-top:16px">Save new password</button>`;
+    $("memberSignOut").onclick=()=>{CD.signOut();S.recoveryMode=false;S.pinStatus=null;memberCardState="";buildLock();renderBanners();toast("Signed out.");};
     $("recoverySave").onclick=async()=>{
       const pw=$("newPassword").value,err=$("recoveryError"),btn=$("recoverySave");
       if(pw.length<8){err.innerHTML=`<div class="note note-error">Use a password of at least 8 characters.</div>`;return;}
@@ -827,8 +876,9 @@ function renderMemberCard(){
        an already-created restaurant. Neither path can see another
        restaurant's data. */
     const prefill=esc(new URLSearchParams(location.search).get("invite")||"");
-    card.innerHTML=`<h2 style="font-size:17px">Set up your restaurant</h2>
-      <p class="muted small" style="margin-top:8px">Signed in as <strong>${esc(st.email||"member")}</strong>. Create your restaurant here — it starts empty and private, only yours. Next you set the Staff, Manager and Owner PINs. Ordering goes live after setup is finished.</p>
+    card.innerHTML=`<div class="account-row"><div class="account-main"><div class="account-email">${esc(st.email||"member")}</div><div class="muted small">Signed in · no restaurant yet</div></div><button class="chip-btn" id="memberSignOut" type="button">Sign out</button></div>
+      <h2 style="font-size:17px;margin-top:18px">Set up your restaurant</h2>
+      <p class="muted small" style="margin-top:8px">Create your restaurant here — it starts empty and private, only yours. Next you set the Staff, Manager and Owner PINs. Ordering goes live after setup is finished.</p>
       <div class="field"><label for="newRestName">Restaurant name</label><input id="newRestName" type="text" autocomplete="organization" placeholder="Your restaurant name"></div>
       <div class="field"><label for="newRestPhone">Restaurant phone <span class="muted">(optional)</span></label><input id="newRestPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="902-555-0100"></div>
       <div id="setupRestError" aria-live="polite"></div>
@@ -836,13 +886,12 @@ function renderMemberCard(){
       <p class="muted small" style="margin-top:20px">Joining a restaurant that already exists? Enter its one-time invite code instead:</p>
       <div class="field"><label for="inviteCode">Invite code</label><input id="inviteCode" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="CD-XXXXX-XXXXX" value="${prefill}"></div>
       <div id="inviteError" aria-live="polite"></div>
-      <button class="btn btn-secondary btn-block" id="inviteRedeem" type="button" style="margin-top:12px">Use invite code</button>
-      <div class="controls" style="margin-bottom:0"><button class="chip-btn" id="memberSignOut" type="button">Sign out</button></div>`;
+      <button class="btn btn-secondary btn-block" id="inviteRedeem" type="button" style="margin-top:12px">Use invite code</button>`;
     $("memberSignOut").onclick=()=>{CD.signOut();S.pinStatus=null;S.pinCodeVersion=null;memberCardState="";buildLock();renderBanners();toast("Signed out.");};
     const finishSetup=async(msg)=>{
       memberCardState="";syncFromEngine(false);
       await refreshPinStatus();buildLock();renderBanners();
-      toast(pinsReady()?msg+" Now pick your PIN tab below.":msg+" Set your PINs above.");
+      toast(pinsReady()?msg+" The daily PIN lock is ready below.":msg+" Set your PINs in setup below.");
     };
     $("setupRestBtn").onclick=async()=>{
       const name=$("newRestName").value.trim(),phone=$("newRestPhone").value.trim();
@@ -873,16 +922,16 @@ function renderMemberCard(){
     return;
   }
   if(st.signedIn){
-    card.innerHTML=`<p class="muted small">Signed in as <strong>${esc(st.email||"member")}</strong> · membership role <strong>${esc(st.memberRole||"—")}</strong>. ${st.memberRole==="owner"&&!pinsReady()
-      ? "Finish setup in the card above — PINs first, then the daily PIN lock starts."
+    card.innerHTML=`<div class="account-row"><div class="account-main"><div class="account-email">${esc(st.email||"member")}</div><div class="muted small">${esc(S.restaurantName)} · ${esc(st.memberRole||"member")}</div></div><button class="chip-btn" id="memberSignOut" type="button">Sign out</button></div>
+      <p class="muted small" style="margin-top:10px">${st.memberRole==="owner"&&!pinsReady()
+      ? "Finish setup below — PINs first, then the daily PIN lock starts."
       : st.memberRole==="owner"
         ? "All PIN tabs are yours once you enter the Owner PIN below."
-        : "PIN tabs above your role stay locked."}</p>
+        : pinsReady() ? "PIN tabs above your role stay locked." : "The owner must finish setup first — PINs are not set yet."}</p>
       <p class="muted small" style="margin-top:6px">${esc(syncLine())}</p>
       ${S.pinStatusError?`<div class="note note-error" style="margin-top:10px">Could not check PIN setup: ${esc(S.pinStatusError)}</div>
-      <div class="controls"><button class="chip-btn" id="pinStatusRetry" type="button">Try again</button></div>`:""}
-      <div class="controls" style="margin-bottom:0"><button class="chip-btn" id="memberSignOut" type="button">Sign out of restaurant account</button></div>`;
-    $("memberSignOut").onclick=()=>{CD.signOut();S.pinStatus=null;S.pinCodeVersion=null;buildLock();renderBanners();toast("Signed out. PIN alone cannot sync orders until you sign in again.");};
+      <div class="controls"><button class="chip-btn" id="pinStatusRetry" type="button">Try again</button></div>`:""}`;
+    $("memberSignOut").onclick=()=>{CD.signOut();S.pinStatus=null;S.pinCodeVersion=null;memberCardState="";buildLock();renderBanners();toast("Signed out. PIN alone cannot sync orders until you sign in again.");};
     const rt=$("pinStatusRetry");if(rt)rt.onclick=()=>refreshPinStatus();
     renderPinSetup();
     return;
@@ -891,8 +940,8 @@ function renderMemberCard(){
   const invitePrefill=new URLSearchParams(location.search).get("invite")||"";
   card.innerHTML=`<h2 style="font-size:17px">${authMode==="create"?"Create your owner account":"Restaurant log in"}</h2>
     <p class="muted small" style="margin-top:8px">${authMode==="create"
-      ? "Create your own account with your email and a password you choose. Then set up your own restaurant and your PINs — or enter an invite code if you are joining a restaurant that already exists. Nobody else needs your password."
-      : "Log in once on this device with your account email and password. Then staff use the PIN tabs below. Your password is never stored on this device."}</p>
+      ? "Create your account, then set up your own restaurant and PINs. Add an invite code only if joining an existing restaurant."
+      : "Log in with your account email and password. Setup comes first; the daily PIN lock appears only after PINs are created."}</p>
     <div class="tabs" role="tablist" aria-label="Account" style="margin-top:14px">
       <button class="tab ${authMode==="login"?"is-active":""}" id="authTabLogin" type="button">Log in</button>
       <button class="tab ${authMode==="create"?"is-active":""}" id="authTabCreate" type="button">Create account</button>
@@ -912,8 +961,8 @@ function renderMemberCard(){
     await refreshPinStatus();buildLock();renderBanners();
     const st2=cdStatus();
     toast(!st2.memberRole?"Signed in. Set up your restaurant to finish."
-      :pinsReady()?"Signed in. Now pick your PIN tab below."
-      :"Signed in. Set your PINs above.");
+      :pinsReady()?"Signed in. The daily PIN lock is ready below."
+      :"Signed in. Finish setup below.");
   };
   const doAuth=async()=>{
     const email=$("memberEmail").value.trim(),pw=$("memberPassword").value;
@@ -986,18 +1035,14 @@ function maybeBuildLock(){
 }
 function buildLock(){
   lastLockKey=lockStateKey();
-  try{renderMemberCard();}catch(e){/* tabs + pad below still render */}
+  try{renderMemberCard();}catch(e){/* auth card fallback below */}
+  if(!syncPinLockVisibility())return;
   const signedIn=cdStatus().signedIn;
   if(CD&&signedIn&&!CD.roleAllowed(S.lockRole))S.lockRole=CD.maxRole()||"staff";
-  if(!signedIn&&S.lockRole!=="owner")S.lockRole="staff";
   $("lockTabs").innerHTML=["staff","manager","owner"].map(r=>{
     const allowed=!!CD&&CD.roleAllowed(r)&&pinsReady();
-    /* Owner tab stays selectable signed-out so Forgot/recovery is
-       reachable on a fresh device; the pad itself stays locked. */
-    const selectable=allowed||(!signedIn&&r==="owner");
-    const reason=allowed?"":!signedIn
-      ?(r==="owner"?"Select to see owner recovery — sign in first to use the PIN":"Sign in with the restaurant account first")
-      :!pinsReady()?"PINs are not set yet":"Locked by your membership role";
+    const selectable=allowed;
+    const reason=allowed?"":"Locked by your membership role";
     return `<button class="tab ${r===S.lockRole?"is-active":""}" role="tab" aria-selected="${r===S.lockRole}" data-role="${r}" type="button" ${selectable?"":"disabled"} aria-disabled="${!selectable}" title="${esc(reason)}" style="${allowed?"":"opacity:.55"}">${ROLE_LABEL[r]} login</button>`;
   }).join("");
   document.querySelectorAll("#lockTabs .tab").forEach(t=>t.onclick=()=>{
@@ -1035,12 +1080,8 @@ function selectLockRole(r){
   document.querySelectorAll("#lockTabs .tab").forEach(t=>{const on=t.dataset.role===r;t.classList.toggle("is-active",on);t.setAttribute("aria-selected",on);});
   $("modeLine").innerHTML=ROLE_INFO[r].mode;$("forgotHint").textContent="";const rc=$("recoveryCard");if(rc)rc.innerHTML="";
   renderDots();
-  if(!cdStatus().signedIn)pinMsg("amber",r==="owner"
-    ? "Owner recovery: tap Forgot code? below. To use the owner PIN, sign in with the restaurant account first."
-    : "Sign in with the restaurant account first — then use the PIN.");
-  else if(S.pinStatusError)pinMsg("error","Could not check PIN setup: "+S.pinStatusError+" Use Try again above.");
-  else if(!pinsReady())pinMsg("amber",cdStatus().memberRole==="owner"?"Set the PINs above first.":"The owner must finish setup first — PINs are not set yet.");
-  else pinMsg("","");
+  if(!pinLockVisible()){syncPinLockVisibility();return;}
+  pinMsg("","");
   refreshCooldown();
 }
 function pressKey(k){
@@ -1103,7 +1144,7 @@ function unlock(r,codeVersion){lastActivity=Date.now();
   $("lockScreen").hidden=true;$("app").hidden=false;document.body.classList.add("app-on");
   const badge=$("modeBadge");badge.className="mode-badge "+r;badge.textContent=ROLE_LABEL[r]+" mode";
   S.screen="orders";renderBanners();render();
-  const pending=S.orders.find(o=>o.status==="new");
+  const pending=S.orders.find(o=>o.status==="new"||(o.status==="scheduled"&&!o.acceptedAt));
   if(pending)showNewOrder(pending);
   else toast(`Signed in as ${ROLE_LABEL[r]}.`);
 }
@@ -1259,7 +1300,7 @@ function render(){
 /* Timers + open/closed stay true without a poll: refresh banners
    every 30s, and the Orders list (waiting / minutes-left) with it. */
 setInterval(()=>{
-  renderBanners();
+  renderBanners();checkStartCooking();
   if(S.role&&S.screen==="orders"&&!$("takeover").classList.contains("is-on")){
     const ae=document.activeElement;
     if(!(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)))render();
@@ -1272,6 +1313,31 @@ function statusSince(o){
   return isNaN(ms)?null:ms;
 }
 function readyWaitMin(o){const s=statusSince(o);return s==null?0:Math.max(0,Math.floor((Date.now()-s)/60000));}
+function schedStartMs(o){return o.scheduledAt?new Date(o.scheduledAt).getTime()-(o.prepMinutes||o.readyIn||S.prep)*60000:0;}
+function schedWaitText(o){
+  const start=schedStartMs(o),left=Math.ceil((start-Date.now())/60000);
+  if(!o.acceptedAt)return "Scheduled — do not prepare yet · for "+o.scheduledFor;
+  return left>0?"Do not prepare yet · start cooking in "+left+" min · prep "+(o.prepMinutes||o.readyIn)+" min"
+    :"Start cooking now · for "+o.scheduledFor+" · prep "+(o.prepMinutes||o.readyIn)+" min";
+}
+const startAlertedOld=new Set();
+function checkStartCooking(){
+  if(!S.role||$("takeover").classList.contains("is-on"))return;
+  const due=S.orders.find(o=>o.status==="scheduled"&&o.acceptedAt&&schedStartMs(o)<=Date.now()&&!startAlertedOld.has(o.id));
+  if(due){startAlertedOld.add(due.id);showStartCooking(due);}
+}
+function showStartCooking(o){
+  $("takeover").className="takeover is-on";
+  $("takeover").innerHTML=`<div class="takeover-head"><p style="font-weight:700;letter-spacing:.04em;font-size:12.5px">START COOKING NOW</p>
+    <h1>${o.id} · ${o.type==="delivery"?"Delivery":"Pickup"}</h1>
+    <p>Scheduled for ${esc(o.scheduledFor)} · prep ${o.prepMinutes||o.readyIn} min · ${esc(o.customer)}</p></div>
+  <div class="wrap" style="padding-top:18px;padding-bottom:40px;max-width:640px">
+    <div class="card"><ul class="order-items">${o.items.map(i=>`<li><strong>${i.qty} ×</strong> ${esc(i.name)}${i.opt?` <span class="opt">— ${esc(i.opt)}</span>`:""}</li>`).join("")}</ul></div>
+    <button class="btn btn-primary" id="startCookBtn" type="button" style="width:100%">Start cooking</button></div>`;
+  beep();stopAlertRepeat();alertOrderId=o.id;
+  alertRepeatTimer=setInterval(()=>{if($("takeover").classList.contains("is-on"))beep();else stopAlertRepeat();},4000);
+  $("startCookBtn").onclick=()=>{orderAction("startcook",o.id);closeTakeoverAndNext();};
+}
 function prepLeftMin(o){
   const s=statusSince(o);if(s==null)return o.readyIn;
   return Math.ceil(o.readyIn-(Date.now()-s)/60000);
@@ -1279,9 +1345,10 @@ function prepLeftMin(o){
 
 /* ============ 2 · Orders ============ */
 function tabOrders(tab){
-  if(tab==="live")return S.orders.filter(o=>["preparing","scheduled","awaiting_payment"].includes(o.status));
-  if(tab==="ready")return S.orders.filter(o=>o.status==="ready");
-  if(tab==="delivery")return S.orders.filter(o=>o.status==="delivery");
+  const gone=o=>["cancelled","rejected","expired"].includes(o.status)||(o.refund&&o.totalCents>0&&o.refund.amount*100>=o.totalCents);
+  if(tab==="live")return S.orders.filter(o=>["preparing","scheduled"].includes(o.status)&&!gone(o));
+  if(tab==="ready")return S.orders.filter(o=>o.status==="ready"&&!gone(o));
+  if(tab==="delivery")return S.orders.filter(o=>o.status==="delivery"&&!gone(o));
   return S.orders.filter(o=>o.status!=="new");
 }
 function statusBadge(o){
@@ -1301,12 +1368,13 @@ function orderCard(o,full){
   else if(o.status==="ready"&&o.type==="pickup")action=`<button class="btn btn-primary" data-act="handed" data-id="${o.id}" type="button">Handed to Customer</button><button class="btn btn-secondary" data-act="noshow" data-id="${o.id}" type="button">No-show</button>`;
   else if(o.status==="ready"&&o.type==="delivery")action=`<button class="btn btn-secondary" data-act="pickedup" data-id="${o.id}" type="button">Driver picked up (“${o.id.slice(-3)}”)</button>`;
   else if(o.status==="delivery")action=`<button class="btn btn-secondary" data-act="delivered" data-id="${o.id}" type="button">Mark Delivered</button>`;
-  else if(o.status==="scheduled")action=`<button class="btn btn-secondary" data-act="startcook" data-id="${o.id}" type="button">Start cooking now</button>`;
+  else if(o.status==="scheduled"&&o.acceptedAt&&schedStartMs(o)<=Date.now())action=`<button class="btn btn-primary" data-act="startcook" data-id="${o.id}" type="button">Start cooking</button>`;
+  else if(o.status==="scheduled"&&!o.acceptedAt)action=`<button class="btn btn-primary" data-act="acceptsched" data-id="${o.id}" type="button">Accept order</button>`;
   const rw=readyWaitMin(o),pl=prepLeftMin(o);
   const wait=o.status==="preparing"?`<span class="wait ${pl<0?"late":""}">${pl>0?pl+" min left":pl===0?"due now":Math.abs(pl)+" min over"}</span>`
     :o.status==="ready"?`<span class="wait ${rw>=10?"late":""}">waiting ${rw} min${rw>=10?" — over 10":""}</span>`
-    :o.status==="scheduled"?`<span class="wait">${esc(o.scheduledFor)}</span>`:"";
-  return `<article class="card order-card ${o.status==="delivered"?"is-done":""}" data-open="${o.id}" tabindex="0" role="button" aria-label="Open order ${o.id}">
+    :o.status==="scheduled"?`<span class="wait">${schedWaitText(o)}</span>`:"";
+  return `<article class="card order-card ${o.status==="delivered"?"is-done":o.status==="scheduled"?"sched":""}" data-open="${o.id}" tabindex="0" role="button" aria-label="Open order ${o.id}">
     <div class="order-top"><span class="order-num">${o.id}</span>${statusBadge(o)}
       <span class="badge">${o.type==="delivery"?"Delivery":"Pickup"}</span>
       ${o.source==="phone"?'<span class="badge">Phone order</span>':""}
@@ -1377,7 +1445,8 @@ function orderAction(act,id){
   else if(act==="noshow")confirmSheet("Mark pickup no-show?","Food is held till closing and staff try WhatsApp and phone first. No refund for food already made. The no-show is recorded on the order.", "Mark no-show",()=>{Engine.transition(o,"noshow","Pickup no-show, held till closing");render();watchSync("No-show",o.id);toast(`${o.id} marked no-show here — syncing.`);});
   else if(act==="pickedup"){Engine.transition(o,"delivery","Driver picked up");o.driver="Driver picked up — recorded here";notifyCustomer(o,"ready");render();watchSync("Driver picked up",o.id);toast(`${o.id} picked up — WhatsApp on-the-way update requested.`);}
   else if(act==="delivered"){Engine.transition(o,"delivered","Delivered");o.driver="Delivered — recorded here";notifyCustomer(o,"delivered");render();watchSync("Delivered",o.id);toast(`${o.id} delivered — WhatsApp delivered update requested.`);}
-  else if(act==="startcook"){Engine.transition(o,"preparing","Start cooking now");o.readyIn=S.prep;S.statusAt[o.id+":preparing"]=new Date().toISOString();render();watchSync("Start cooking",o.id);toast(`${o.id} moved to Being Prepared — syncing.`);}
+  else if(act==="acceptsched"){showNewOrder(o);}
+  else if(act==="startcook"){Engine.transition(o,"preparing","Start cooking",{prepMinutes:o.prepMinutes||o.readyIn});o.readyIn=o.prepMinutes||o.readyIn;S.statusAt[o.id+":preparing"]=new Date().toISOString();render();watchSync("Start cooking",o.id);toast(`${o.id} moved to Being Prepared — syncing.`);}
 }
 /* ============ 3 · New-order alert + pre-accept ============ */
 let alertPrep=25,alertRepeatTimer=null,alertOrderId=null;
@@ -1386,23 +1455,24 @@ function startAlertRepeat(o){
   stopAlertRepeat();alertOrderId=o.id;beep();
   alertRepeatTimer=setInterval(()=>{
     const cur=S.orders.find(x=>x.id===alertOrderId);
-    if(!cur||cur.status!=="new"||!$("takeover").classList.contains("is-on")){stopAlertRepeat();return;}
+    if(!cur||!(cur.status==="new"||(cur.status==="scheduled"&&!cur.acceptedAt))||!$("takeover").classList.contains("is-on")){stopAlertRepeat();return;}
     beep();
   },4000);
 }
 function closeTakeoverAndNext(){
   stopAlertRepeat();$("takeover").classList.remove("is-on");
-  const next=S.orders.find(o=>o.status==="new");
+  const next=S.orders.find(o=>o.status==="new"||(o.status==="scheduled"&&!o.acceptedAt));
   if(next){seenNewOrders.add(next.id);showNewOrder(next);return true;}
   return false;
 }
 function showNewOrder(o){
-  alertPrep=S.prep;
+  const sched=o.status==="scheduled"||!!o.scheduledAt;
+  alertPrep=o.prepMinutes||S.prep;
   const t=orderTotals(o);
   $("takeover").innerHTML=`
-  <div class="takeover-head"><p style="font-weight:700;letter-spacing:.04em;font-size:12.5px">NEW ORDER — PAID ONLINE</p>
+  <div class="takeover-head"><p style="font-weight:700;letter-spacing:.04em;font-size:12.5px">${sched?"SCHEDULED ORDER — DO NOT PREPARE YET":"NEW ORDER — PAID ONLINE"}</p>
     <h1>${o.id} · ${o.type==="delivery"?"Delivery":"Pickup"}</h1>
-    <p>${esc(o.customer)} · ${esc(o.phone)}${o.scheduledFor?" · scheduled "+esc(o.scheduledFor):""}</p><p id="alertQueue" style="font-weight:650">${S.orders.filter(x=>x.status==="new").length>1?S.orders.filter(x=>x.status==="new").length+" new orders waiting — this one first.":""}</p></div>
+    <p>${esc(o.customer)} · ${esc(o.phone)}${o.scheduledFor?" · scheduled for "+esc(o.scheduledFor):""}</p>${sched?`<p>Start cooking at ${new Date(schedStartMs({...o,prepMinutes:alertPrep})).toLocaleString("en-CA",{weekday:"short",hour:"numeric",minute:"2-digit"})} — we will alert you again then.</p>`:""}<p id="alertQueue" style="font-weight:650">${S.orders.filter(x=>x.status==="new"||(x.status==="scheduled"&&!x.acceptedAt)).length>1?S.orders.filter(x=>x.status==="new"||(x.status==="scheduled"&&!x.acceptedAt)).length+" new orders waiting — this one first.":""}</p></div>
   <div class="wrap" style="padding-top:18px;padding-bottom:40px;max-width:640px">
     <div class="card"><h2 style="font-size:17px">Items</h2>
       <ul class="order-items">${o.items.map(i=>`<li><strong>${i.qty} ×</strong> ${esc(i.name)}${i.opt?` <span class="opt">— ${esc(i.opt)}</span>`:""} <span class="num" style="float:right">${money(i.price*i.qty)}</span></li>`).join("")}
@@ -1416,18 +1486,27 @@ function showNewOrder(o){
       <div class="controls" style="margin-bottom:0"><span class="stepper"><button id="alMinus" type="button" aria-label="Lower prep time">−</button><span id="alPrep">${alertPrep} min</span><button id="alPlus" type="button" aria-label="Raise prep time">+</button></span>
       <span class="muted small">Defaults to current prep time. No receipt prints until a printer is connected.</span></div></div>
     <div style="display:grid;gap:10px;margin-top:16px">
-      <button class="btn btn-primary" id="acceptBtn" type="button">Accept order</button>
+      <button class="btn btn-primary" id="acceptBtn" type="button">${sched?"Accept scheduled order":"Accept order"}</button>
       <button class="btn btn-secondary" id="oosBtn" type="button">Item out of stock — cancel + call customer</button>
       <button class="btn btn-danger" id="rejectBtn" type="button">Reject order…</button>
       <p class="muted small" style="text-align:center">The alert repeats until you accept, reject or cancel. Pause Orders is the busy tool.</p>
     </div>
   </div>`;
-  $("takeover").classList.add("is-on");
+  $("takeover").className="takeover is-on"+(sched?" sched":"");
   startAlertRepeat(o);
   $("alMinus").onclick=()=>{alertPrep=Math.max(5,alertPrep-5);$("alPrep").textContent=alertPrep+" min";};
   $("alPlus").onclick=()=>{alertPrep=Math.min(90,alertPrep+5);$("alPrep").textContent=alertPrep+" min";};
   $("acceptBtn").onclick=()=>{
     o.readyIn=alertPrep;
+    if(sched){
+      o.prepMinutes=alertPrep;o.acceptedAt=new Date().toISOString();
+      Engine.transition(o,"scheduled","Accepted scheduled order",{prepMinutes:alertPrep,acceptedAt:o.acceptedAt});
+      S.screen="orders";S.orderTab="live";
+      const hadNextS=closeTakeoverAndNext();if(!hadNextS)render();
+      watchSync("Accept scheduled",o.id);
+      toast(o.id+" accepted. Do not prepare yet — start cooking "+new Date(schedStartMs(o)).toLocaleTimeString("en-CA",{hour:"numeric",minute:"2-digit"})+".");
+      return;
+    }
     const canForward=o.type==="delivery"&&S.autoSend&&S.deliveryConnected;
     o.forwarded=!!canForward;
     Engine.transition(o,"preparing","Accepted",{prepMinutes:alertPrep,forwarded:!!o.forwarded,
@@ -2310,7 +2389,7 @@ function bindSettings(){
     S.todayClose=v||S.todayClose;render();
     toast(`Today closes ${S.todayClose} on this device only. Owner hours in business settings change the customer page.`);
   };
-  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v1.3.4 · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
+  $("helpBtn").onclick=()=>openSheet(`<h2>Help / support</h2><p class="muted" style="margin-top:8px">App v1.4.0 · ${S.online?"Online":"Offline"} · Printer ${S.printer?"ready":"not connected"} · Signed in as ${ROLE_LABEL[S.role]}.</p>
     <p class="muted" style="margin-top:8px">Support contact and training videos connect here. For disputes, Noor helps clients and shows them how to handle them.</p>
     <div class="actions"><button class="btn btn-secondary" onclick="closeSheet()" type="button">Close</button></div>`);
   const lo=$("lockToOwner");if(lo){lo.onclick=()=>{lockNow();selectLockRole("owner");};return;}
@@ -2392,10 +2471,9 @@ function bindSetup(){
 
 /* ============ init ============ */
 try{buildLock();}catch(e){
-  /* Last-resort lock render: tabs + sign-in must never be blank. */
+  /* Last-resort render: sign-in only, never a disabled keypad. */
   try{
-    $("lockTabs").innerHTML=["staff","manager","owner"].map(r=>
-      `<button class="tab ${r==="staff"?"is-active":""}" data-role="${r}" type="button" disabled>${ROLE_LABEL[r]} login</button>`).join("");
+    syncPinLockVisibility();
     const card=$("memberCard");card.hidden=false;
     card.innerHTML=`<h2 style="font-size:17px">Restaurant sign-in</h2>
       <p class="muted small" style="margin-top:8px">Something did not load. Check the internet, then reload this page.</p>
@@ -2412,7 +2490,7 @@ if(CD&&CD.handleAuthCallback)CD.handleAuthCallback().then(async out=>{
   memberCardState="";syncFromEngine(false);
   await refreshPinStatus();buildLock();renderBanners();
   if(out.type!=="recovery")toast(cdStatus().memberRole
-    ?(pinsReady()?"Signed in. Now pick your PIN tab below.":"Signed in. Set your PINs above.")
+    ?(pinsReady()?"Signed in. The daily PIN lock is ready below.":"Signed in. Finish setup below.")
     :"Signed in. Set up your restaurant to finish.");
 }).catch(e=>{toast(CD.plainError(e&&e.message||e));});
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
