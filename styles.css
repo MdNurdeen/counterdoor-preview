@@ -71,6 +71,9 @@ mark{background:var(--mark-bg);color:inherit;border-radius:3px;padding:0 1px}
 
 /* Stripe Payment Element mount (card + wallets, hosted by Stripe) */
 #paymentElement,#trackingPaymentElement{margin:12px 0;min-height:44px}
+#expressCheckoutElement,#trackingExpressCheckoutElement{margin:12px 0 4px}
+.express-divider{display:flex;align-items:center;gap:12px;margin:14px 0 2px;color:var(--ink-2);font-size:13px}
+.express-divider::before,.express-divider::after{content:"";flex:1;border-top:1px solid var(--line)}
 
 /* ---------- header ---------- */
 .site-header{

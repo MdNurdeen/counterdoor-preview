@@ -1585,9 +1585,10 @@ $("phoneInput").addEventListener("blur", () => {
 let placingOrder = false;
 let checkoutAttemptKey = null;
 window.__resetPlacing = () => { placingOrder = false; };
-$("placeOrderButton").addEventListener("click", async () => {
-  if (placingOrder) return;
-  if (pendingPaymentOrderId) { await confirmPendingPayment("checkout"); return; }
+$("placeOrderButton").addEventListener("click", () => placeCheckoutOrder(false));
+async function placeCheckoutOrder(useExpress) {
+  if (placingOrder) return false;
+  if (pendingPaymentOrderId) { return confirmPendingPayment("checkout", useExpress); }
   if (cartTotals().count === 0) { setPlaceNote("Your cart is empty — add something from the menu first.", "warning"); return; }
   if (state.fulfilment === "delivery" && cartTotals().subtotal < RESTAURANT.minimumDeliveryCents) {
     setPlaceNote(`Delivery minimum is ${money(RESTAURANT.minimumDeliveryCents)} — add ${money(RESTAURANT.minimumDeliveryCents - cartTotals().subtotal)} more, or switch to pickup.`, "warning");
@@ -1632,7 +1633,7 @@ $("placeOrderButton").addEventListener("click", async () => {
     if (!paymentPanelOpen() && window.__openCheckoutCard)
       window.__openCheckoutCard($("placeOrderButton"));
     await ensurePaymentElement("checkout", t.total);
-    await submitPaymentElement("checkout");
+    await submitPaymentElement("checkout", useExpress);
     try {
       localStorage.setItem("counterdoor-details", JSON.stringify({
         name: $("nameInput").value.trim(), phone: $("phoneInput").value.trim(),
@@ -1677,23 +1678,24 @@ $("placeOrderButton").addEventListener("click", async () => {
        checkout), update the Elements amount and re-submit before
        confirming — never charge a different figure silently. */
     if (pendingPaymentTotalCents !== paySurfaces.checkout.amount) {
-      paySurfaces.checkout.elements.update({ amount: pendingPaymentTotalCents });
-      paySurfaces.checkout.amount = pendingPaymentTotalCents;
+      updateSurfaceAmount(paySurfaces.checkout, pendingPaymentTotalCents);
       renderCart();
-      await submitPaymentElement("checkout");
+      await submitPaymentElement("checkout", useExpress);
     }
-    await confirmWithElements("checkout", currentOrderId);
+    await confirmWithElements("checkout", currentOrderId, useExpress);
+    return true;
   } catch (e) {
     setPlaceNote(plainPaymentError(e) +
       (pendingPaymentOrderId
         ? " Your order is waiting unpaid — check the card and tap Pay again, or call the restaurant."
         : " Your cart is saved — nothing was charged."), "error");
+    return false;
   } finally {
     placingOrder = false;
     $("placeOrderButton").disabled = false;
     updatePlaceOrderButton();
   }
-});
+}
 function stepForStatus(status) {
   const pickup = state.fulfilment === "pickup";
   const map = pickup
@@ -2035,9 +2037,14 @@ if ($("editCartButton")) $("editCartButton").addEventListener("click", openCart)
 let pendingPaymentOrderId = null, pendingPaymentTotalCents = 0;
 let stripePromise = null, stripeClient = null;
 const paySurfaces = {
-  checkout: { boxId: "paymentElement", elements: null, amount: 0, mounting: null },
-  tracking: { boxId: "trackingPaymentElement", elements: null, amount: 0, mounting: null },
+  checkout: { boxId: "paymentElement", expressBoxId: "expressCheckoutElement", expressWrapId: "expressCheckoutBox", elements: null, expressElements: null, amount: 0, mounting: null },
+  tracking: { boxId: "trackingPaymentElement", expressBoxId: "trackingExpressCheckoutElement", expressWrapId: "trackingExpressCheckoutBox", elements: null, expressElements: null, amount: 0, mounting: null },
 };
+function updateSurfaceAmount(surf, amount) {
+  if (surf.elements) surf.elements.update({ amount });
+  if (surf.expressElements) surf.expressElements.update({ amount });
+  surf.amount = amount;
+}
 function paymentConfigured() {
   return !!(CD && CD.config && CD.config.stripePublishableKey);
 }
@@ -2083,10 +2090,7 @@ async function ensurePaymentElement(surface, amountCents) {
   const surf = paySurfaces[surface];
   const amount = Math.max(0, Math.round(amountCents || 0));
   if (surf.elements) {
-    if (amount > 0 && amount !== surf.amount) {
-      surf.elements.update({ amount });
-      surf.amount = amount;
-    }
+    if (amount > 0 && amount !== surf.amount) updateSurfaceAmount(surf, amount);
     return surf.elements;
   }
   if (surf.mounting) { await surf.mounting; return ensurePaymentElement(surface, amount); }
@@ -2106,11 +2110,62 @@ async function ensurePaymentElement(surface, amountCents) {
     const box = $(surf.boxId);
     box.innerHTML = "";
     el.mount(box);
+    mountExpressCheckout(surface, amount);
   })();
   try { await surf.mounting; }
-  catch (e) { surf.elements = null; surf.amount = 0; throw e; }
+  catch (e) { surf.elements = null; surf.expressElements = null; surf.amount = 0; throw e; }
   finally { surf.mounting = null; }
   return surf.elements;
+}
+/* Express Checkout Element: the one-click Apple Pay / Google Pay
+   buttons above the card fields. It gets its OWN Elements instance
+   (same deferred mode/amount/currency) so elements.submit() for a
+   wallet never validates the empty card form, and the proven card
+   flow is untouched. The wrap stays hidden until Stripe reports a
+   wallet is actually available on this device/domain — no empty
+   box, and no fake button when Apple Pay domain registration or
+   the device wallet is missing. */
+function mountExpressCheckout(surface, amount) {
+  const surf = paySurfaces[surface];
+  try {
+    surf.expressElements = stripeClient.elements({
+      mode: "payment", amount, currency: "cad",
+    });
+    const express = surf.expressElements.create("expressCheckout", {
+      paymentMethods: { link: "never", paypal: "never", amazonPay: "never", klarna: "never" },
+    });
+    express.on("ready", (e) => {
+      const m = (e && e.availablePaymentMethods) || {};
+      const wrap = $(surf.expressWrapId);
+      if (wrap) wrap.hidden = !(m.applePay || m.googlePay);
+    });
+    express.on("click", (event) => {
+      if (surface === "checkout" && !pendingPaymentOrderId &&
+          (placingOrder || cartTotals().count === 0 || !moneyConfigReady() || !validateCheckout())) {
+        if (!placingOrder && cartTotals().count > 0 && moneyConfigReady())
+          setPlaceNote("Check the highlighted fields above, then tap Apple Pay or Google Pay again.", "error");
+        event.reject();
+        return;
+      }
+      event.resolve({ lineItems: [{ name: "Order total", amount: surf.amount }] });
+    });
+    express.on("confirm", async (event) => {
+      const ok = surface === "checkout"
+        ? await placeCheckoutOrder(true)
+        : await confirmPendingPayment("tracking", true);
+      if (!ok && event.paymentFailed) {
+        try { event.paymentFailed({ reason: "fail" }); } catch (e) { /* note already shown */ }
+      }
+    });
+    express.on("cancel", () => { /* customer closed the wallet sheet; nothing sent */ });
+    const box = $(surf.expressBoxId);
+    if (box) { box.innerHTML = ""; express.mount(box); }
+  } catch (e) {
+    /* Wallets are an addition, never a blocker: card flow continues. */
+    surf.expressElements = null;
+    const wrap = $(surf.expressWrapId);
+    if (wrap) wrap.hidden = true;
+  }
 }
 function paymentPanelOpen() {
   const panel = document.querySelector(".payment-panel");
@@ -2132,23 +2187,23 @@ function ensureCheckoutPaymentElement() {
 function syncCheckoutPaymentAmount(totalCents) {
   const surf = paySurfaces.checkout;
   if (surf.elements && totalCents > 0 && totalCents !== surf.amount && !placingOrder) {
-    surf.elements.update({ amount: totalCents });
-    surf.amount = totalCents;
+    updateSurfaceAmount(surf, totalCents);
   } else if (!surf.elements && state.view === "checkout" && paymentPanelOpen() && totalCents > 0 && paymentConfigured()) {
     ensureCheckoutPaymentElement().catch(() => {});
   }
 }
-async function submitPaymentElement(surface) {
+async function submitPaymentElement(surface, useExpress) {
   const surf = paySurfaces[surface];
-  if (!surf.elements)
+  const elements = useExpress ? surf.expressElements : surf.elements;
+  if (!elements)
     throw new Error("Card payment could not load. Check the internet and try again — nothing was charged.");
-  const { error } = await surf.elements.submit();
+  const { error } = await elements.submit();
   if (error) throw new Error(error.message || "Check the card details and try again.");
 }
-async function confirmWithElements(surface, orderId) {
+async function confirmWithElements(surface, orderId, useExpress) {
   const clientSecret = await CD.createPaymentIntent(orderId);
   const result = await stripeClient.confirmPayment({
-    elements: paySurfaces[surface].elements,
+    elements: useExpress ? paySurfaces[surface].expressElements : paySurfaces[surface].elements,
     clientSecret,
     confirmParams: { return_url: location.href.split("?")[0] + "?paid=" + encodeURIComponent(orderId) },
     redirect: "if_required",
@@ -2196,8 +2251,8 @@ async function finishPaidOrder(orderId) {
 /* Retry path: order already created and waiting unpaid (checkout
    retry or tracking/payment-link panel). Same deferred pattern:
    element mounted with the order total, submit() first on Pay. */
-async function confirmPendingPayment(where) {
-  if (!pendingPaymentOrderId || placingOrder) return;
+async function confirmPendingPayment(where, useExpress) {
+  if (!pendingPaymentOrderId || placingOrder) return false;
   const orderId = pendingPaymentOrderId;
   const note = (msg, kind) => {
     if (where === "tracking") $("trackingPaymentNote").textContent = msg;
@@ -2210,10 +2265,12 @@ async function confirmPendingPayment(where) {
     if (where === "checkout" && !paymentPanelOpen() && window.__openCheckoutCard)
       window.__openCheckoutCard($("placeOrderButton"));
     await ensurePaymentElement(where, pendingPaymentTotalCents);
-    await submitPaymentElement(where);
-    await confirmWithElements(where, orderId);
+    await submitPaymentElement(where, useExpress);
+    await confirmWithElements(where, orderId, useExpress);
+    return true;
   } catch (e) {
     note(plainPaymentError(e) + " If money left your account, do not pay again — call the restaurant. Otherwise check the card and try again.", "error");
+    return false;
   } finally {
     placingOrder = false;
     $("placeOrderButton").disabled = false;
