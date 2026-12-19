@@ -666,6 +666,19 @@ function moneyConfigReady() {
   return true;
 }
 let lastConfigRefreshAt = 0;
+/* Time-bound the guard (Noor Dec 18 21:56: "Updating..." forever).
+   After 10s of bad money config the summary stops pretending and
+   says prices aren't loading, with the Pay button as Try again. */
+let moneyBadSince = 0;
+function moneyConfigStuck() {
+  if (moneyConfigReady()) { moneyBadSince = 0; return false; }
+  if (!contentLoaded) return false;
+  if (!moneyBadSince) {
+    moneyBadSince = Date.now();
+    setTimeout(() => { if (!moneyConfigReady()) renderCart(); }, 10500);
+  }
+  return Date.now() - moneyBadSince > 10000;
+}
 function refreshMoneyConfig() {
   if (!CD || !CD.syncNow) return Promise.resolve();
   const now = Date.now();
@@ -794,15 +807,15 @@ function renderCart() {
   const taxLabel = $("sumTaxLabel");
   if (taxLabel) taxLabel.textContent = RESTAURANT.taxRate > 0
     ? `Tax (${Math.round(RESTAURANT.taxRate * 1000) / 10}% HST)` : "Tax (HST)";
-  $("sumTax").textContent = !moneyReady ? "Updating\u2026" : taxReady ? money(t.tax) : "At payment";
+  $("sumTax").textContent = !moneyReady ? (moneyConfigStuck() ? "\u2014" : "Updating\u2026") : taxReady ? money(t.tax) : "At payment";
   if (!moneyReady && state.fulfilment === "delivery" && t.deliveryFeeKnown)
-    $("sumDelivery").textContent = "Updating\u2026";
+    $("sumDelivery").textContent = moneyConfigStuck() ? "\u2014" : "Updating\u2026";
   /* Once the server created the order, its total is the amount charged —
      the summary must show exactly that, never a re-estimated figure. */
   const lockedTotal = (typeof pendingPaymentOrderId !== "undefined" && pendingPaymentOrderId && pendingPaymentTotalCents)
     ? pendingPaymentTotalCents : null;
   $("sumTotal").textContent = lockedTotal != null ? money(lockedTotal)
-    : !moneyReady ? "Updating\u2026"
+    : !moneyReady ? (moneyConfigStuck() ? "\u2014" : "Updating\u2026")
     : taxReady ? money(t.total) : money(t.subtotal + t.tip) + " + tax";
   if ($("stickyTotal")) $("stickyTotal").textContent = !moneyReady ? "\u2026" : taxReady ? money(t.total) : money(t.subtotal + t.tip);
   const stickyLabel = document.querySelector(".checkout-sticky-total span");
@@ -1153,7 +1166,7 @@ function updatePlaceOrderButton() {
   const moneyReady = moneyConfigReady();
   btn.classList.toggle("is-blocked", t.count === 0 || belowMin || (!moneyReady && !pendingPaymentOrderId));
   btn.textContent = pendingPaymentOrderId ? `Pay ${money(pendingPaymentTotalCents || t.total)}`
-    : !moneyReady && t.count > 0 ? "Updating prices\u2026"
+    : !moneyReady && t.count > 0 ? (moneyConfigStuck() ? "Prices not loading \u2014 try again" : "Updating prices\u2026")
     : belowMin ? `Add ${money(RESTAURANT.minimumDeliveryCents - t.subtotal)} more for delivery`
     : `Pay ${money(t.total)}`;
   const sticky = $("stickyPlaceButton");
@@ -1162,7 +1175,9 @@ function updatePlaceOrderButton() {
     setPlaceNote(pendingPaymentOrderId
       ? "Your order is created and waiting for payment. Pay above to send it to the kitchen."
       : !moneyReady && t.count > 0
-        ? "Updating tax and delivery prices from the restaurant \u2014 one moment."
+        ? (moneyConfigStuck()
+          ? "Tax and delivery prices aren't loading. Check your internet, then tap Try again \u2014 or call the restaurant to order. Nothing was sent or charged."
+          : "Updating tax and delivery prices from the restaurant \u2014 one moment.")
         : !paymentConfigured()
         ? "Card payment isn't connected yet — the restaurant can't take online orders yet."
         : "The kitchen starts once payment is confirmed.");
@@ -1602,7 +1617,7 @@ async function placeCheckoutOrder(useExpress) {
     openCart(); return;
   }
   if (!moneyConfigReady()) {
-    lastConfigRefreshAt = 0;
+    lastConfigRefreshAt = 0; moneyBadSince = 0;
     await refreshMoneyConfig();
     renderCart();
     if (!moneyConfigReady()) {
@@ -2146,7 +2161,12 @@ async function ensurePaymentElement(surface, amountCents) {
       mode: "payment", amount, currency: "cad",
     });
     surf.amount = amount;
-    const el = surf.elements.create("payment");
+    /* Wallets live ONLY in the Express Checkout button above
+       (Noor Dec 18: Apple Pay showed twice — black Express button
+       AND an Apple Pay tab here). Payment Element = card only. */
+    const el = surf.elements.create("payment", {
+      wallets: { applePay: "never", googlePay: "never" },
+    });
     const box = $(surf.boxId);
     box.innerHTML = "";
     el.mount(box);
