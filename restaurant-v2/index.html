@@ -98,17 +98,46 @@ main{padding:6px 0 110px}
 footer{padding:22px 18px 34px;text-align:center;color:var(--ink3);font-size:12.5px}
 .banner{border-radius:var(--rb);padding:12px 14px;font-size:14px;font-weight:600;margin:12px 0}
 .banner-amber{background:var(--amberbg);color:var(--amber)}.banner-red{background:var(--redbg);color:var(--red)}
+.btn-danger{background:#fff;border-color:#f0c9c5;color:var(--red)}
+.order.sched{background:#f4f3f1;border-style:dashed}
+.count-line{margin-top:8px;font-size:15px;font-weight:700}
+.count-line.late{color:var(--red)}.count-line.wait{color:var(--ink2)}
+.takeover{position:fixed;inset:0;z-index:90;background:var(--bg);overflow-y:auto}
+.takeover-head{background:var(--green);color:#fff;padding:22px 18px}
+.takeover.sched .takeover-head{background:#44403c}
+.takeover-head .kicker{font-weight:800;letter-spacing:.05em;font-size:13px}
+.takeover-head h1{color:#fff;margin:6px 0}
+.takeover-head p{margin:4px 0;font-size:15.5px}
+.takeover-in{max-width:640px;margin:0 auto;padding:6px 18px 40px}
+.prep-chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.prep-chip{border:1px solid var(--line2);background:#fff;border-radius:12px;padding:12px 16px;font-size:16px;font-weight:700;min-height:52px}
+.prep-chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.order.done{opacity:.62}
+.msg-btn{position:relative;flex:none!important;width:52px;padding:0!important}
+.msg-badge{position:absolute;top:-7px;right:-7px;background:var(--red);color:#fff;font-size:11px;font-weight:800;border-radius:99px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 5px}
+.chat-sheet{display:flex;flex-direction:column;height:92vh}
+.chat-list{flex:1;overflow-y:auto;padding:14px 2px;display:flex;flex-direction:column}
+.chat-row{display:flex;flex-direction:column;margin:4px 0}
+.chat-row.me{align-items:flex-end}.chat-row.them{align-items:flex-start}
+.chat-msg{max-width:82%;padding:11px 14px;border-radius:16px;white-space:pre-wrap;word-break:break-word;font-size:15px}
+.chat-row.me .chat-msg{background:var(--greenbg);border-bottom-right-radius:5px}
+.chat-row.them .chat-msg{background:#fff;border:1.5px solid var(--line);border-bottom-left-radius:5px}
+.chat-time{font-size:11.5px;color:var(--ink3);margin:3px 6px 0}
+.chat-input-row{display:flex;gap:10px;align-items:center;padding-top:12px;border-top:1px solid var(--line)}
+.chat-input-row input{flex:1;min-width:0;height:54px;padding:0 18px;border:1.5px solid var(--line2);border-radius:999px;font-size:16px;outline:none}
+.chat-send{height:54px;padding:0 22px;border-radius:999px;background:var(--green);color:#fff;font-weight:800;border:0;flex:none}
+.quick-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 @media(max-width:420px){.grid2{grid-template-columns:1fr 1fr}.grid2.stack{grid-template-columns:1fr}h1{font-size:24px}.card{padding:18px}}
 </style></head>
 <body>
 <div id="root"></div>
-<div id="sheet"></div>
+<div id="sheet"></div><div id="alertRoot"></div>
 <div class="toast" id="toast" role="status"></div>
 <script>window.CounterDoorConfig={restaurantApp:true};</script>
-<script src="counterdoor-engine.js"></script>
+<script src="counterdoor-engine.js?v=2.1.0"></script>
 <script>
 "use strict";
-const VERSION="v2.0.1";
+const VERSION="v2.1.0";
 const CD=window.CounterDoorEngine;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -279,7 +308,9 @@ function setupIdentity(){
     <div class="field"><label for="rName">Restaurant name</label>
       <input id="rName" type="text" autocomplete="organization" placeholder="e.g. Punjabi Kitchen" value="${esc(r.name||"")}"></div>
     <div class="field"><label for="rAddress">Address</label>
-      <input id="rAddress" type="text" autocomplete="street-address" placeholder="Street, city, province" value="${esc(r.address||"")}"></div>
+      <input id="rAddress" type="text" autocomplete="street-address" placeholder="Start typing your address…" value="${esc(r.address||"")}">
+      <div id="addrSuggest" role="listbox" hidden></div>
+      <p class="hint" id="addrHint">Pick a suggestion to pin your location for delivery distance, or type it yourself. Address search © OpenStreetMap contributors.</p></div>
     <div class="field"><label for="rPhone">Restaurant phone</label>
       <input id="rPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="902-555-0100" value="${esc(r.phone||"")}"></div>
     <div class="grid2 stack">
@@ -304,9 +335,14 @@ function hoursPrefill(){
 }
 function setupHours(){
   const hp=hoursPrefill();
+  const alwaysDays=DAYS.filter(([d])=>{const h=(cfg().hours||{})[d];return h&&h.always;}).map(([d])=>d);
   return `<h1>Opening hours</h1>
   <p class="sub">One set of hours for now. Holiday changes live in Settings later.</p>
   <div class="card">
+    ${switchRow("alwaysOpen","Always open (24 hours)","Every day, around the clock. Pause orders still overrides.",alwaysDays.length===7)}
+    <div class="field"><label>Or 24 hours on these days only</label>
+      <div class="days">${DAYS.map(([d,label])=>
+        `<button class="day ${alwaysDays.includes(d)?"on":""}" data-always-day="${d}" type="button" aria-pressed="${alwaysDays.includes(d)}">${label} 24h</button>`).join("")}</div></div>
     <div class="grid2">
       <div class="field"><label for="openTime">Opens</label><input id="openTime" type="time" value="${esc(hp.open)}"></div>
       <div class="field"><label for="closeTime">Closes</label><input id="closeTime" type="time" value="${esc(hp.close)}"></div>
@@ -330,7 +366,7 @@ function setupMenu(){
   }).join("");
   const ungrouped=items.filter(i=>!gname[i.group_id]);
   return `<h1>Your menu</h1>
-  <p class="sub">Items and prices are enough to start. Photos and deals come later in the app.</p>
+  <p class="sub">Items and prices are enough to start. Add a photo now or later — no photo means a clean placeholder, never another dish's picture.</p>
   <div class="card">
     ${items.length?`<p style="margin-top:0"><b>${items.length} item${items.length===1?"":"s"}</b> on the menu.</p>
       <div class="menu-list">${list}${ungrouped.length?`<div class="menu-group">Menu</div>`+ungrouped.map(i=>
@@ -345,6 +381,8 @@ function setupMenu(){
         <input id="itemGroup" type="text" list="groupList" placeholder="Mains">
         <datalist id="groupList">${groups.map(g=>`<option value="${esc(g.name)}">`).join("")}</datalist></div>
     </div>
+    <div class="field"><label for="itemPhoto">Photo <span class="hint">optional — camera or library, square crop, never stretched</span></label>
+      <input id="itemPhoto" type="file" accept="image/*"></div>
     <button class="btn btn-s btn-block" id="addItemBtn" type="button">Add item</button>
     <div class="field" style="margin-top:18px"><label for="pasteMenu">Or paste a list <span class="hint">one per line: Name | price | group</span></label>
       <textarea id="pasteMenu" placeholder="Butter Chicken | 16.99 | Mains&#10;Garlic Naan | 4.49 | Breads"></textarea></div>
@@ -370,7 +408,7 @@ function setupOrdering(){
       <div class="field"><label for="prepMin">Prep time (minutes)</label>
         <input id="prepMin" type="number" min="1" max="180" inputmode="numeric" value="${esc(c.prep_default_min||25)}"></div>
       <div class="field"><label for="taxRate">Tax rate (%)</label>
-        <input id="taxRate" type="number" min="0" max="30" step="0.01" inputmode="decimal" value="${esc(((c.tax_rate_bp||0)/100).toFixed(2).replace(/\.?0+$/,"")||"0")}"></div>
+        <input id="taxRate" type="number" min="0" max="30" step="0.01" inputmode="decimal" value="${esc(((c.tax_rate_bp||1500)/100).toFixed(2).replace(/\.?0+$/,"")||"15")}"></div>
     </div>
     <div class="field"><label for="minimum">Minimum order ($) <span class="hint">0 for none</span></label>
       <input id="minimum" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(((c.minimum_order_cents||0)/100).toFixed(2))}"></div>
@@ -462,11 +500,11 @@ const NAV=[
   ["history","History",'<path d="M4 12a8 8 0 1 1 2.3 5.6M4 12H2m2 0 1.5-3M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
   ["settings","Settings",'<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'],
 ];
-function orders(){return CD?CD.listOrders():[];}
-function newCount(){return orders().filter(o=>o.status==="new").length;}
+function orders(){return CD?CD.listOrders().filter(o=>o.status!=="awaiting_payment"):[];}
+function newCount(){return orders().filter(o=>unaccepted(o)).length;}
 function viewApp(){
   const r=rest(),st=status();
-  const body=S.nav==="orders"?viewOrders():S.nav==="menu"?viewMenu():
+  const body=S.nav==="yourpage"?viewYourPage():S.nav==="orders"?viewOrders():S.nav==="menu"?viewMenu():
     S.nav==="money"?viewMoney():S.nav==="history"?viewHistory():viewSettings();
   const nav=NAV.filter(([id])=>id!=="money"||S.role!=="staff").map(([id,label,icon])=>
     `<button class="nav-btn ${S.nav===id?"on":""}" data-nav="${id}" type="button">
@@ -490,9 +528,13 @@ const STATUS_LABEL={awaiting_payment:"Awaiting payment",new:"New order",schedule
   preparing:"Being prepared",ready:"Ready",delivery:"Being delivered",delivered:"Delivered",
   rejected:"Rejected",cancelled:"Cancelled",noshow:"No-show",expired:"Expired"};
 function orderAction(o){
-  if(o.status==="new")return`<button class="btn btn-p" data-act="accept" data-id="${esc(o.id)}" type="button">Accept order</button>
+  if(o.status==="new"||(o.status==="scheduled"&&!o.acceptedAt))
+    return`<button class="btn btn-p" data-act="accept" data-id="${esc(o.id)}" type="button">Accept order</button>
     <button class="btn btn-s" data-act="reject" data-id="${esc(o.id)}" type="button">Reject</button>`;
-  if(o.status==="scheduled")return`<button class="btn btn-p" data-act="accept" data-id="${esc(o.id)}" type="button">Start cooking</button>`;
+  if(o.status==="scheduled"){
+    if(startCookAt(o)>Date.now())return"";
+    return`<button class="btn btn-p" data-act="startcook" data-id="${esc(o.id)}" type="button">Start cooking</button>`;
+  }
   if(o.status==="preparing")return`<button class="btn btn-p" data-act="ready" data-id="${esc(o.id)}" type="button">Mark ready</button>`;
   if(o.status==="ready"&&o.fulfilment==="pickup")return`<button class="btn btn-p" data-act="handed" data-id="${esc(o.id)}" type="button">Handed to customer</button>`;
   if(o.status==="ready")return`<button class="btn btn-p" data-act="pickedup" data-id="${esc(o.id)}" type="button">Driver picked up · code ${esc(String(o.id).slice(-3))}</button>`;
@@ -501,34 +543,45 @@ function orderAction(o){
 }
 function orderCard(o,full){
   const when=o.placedAt?new Date(o.placedAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
-  return `<article class="order"><div class="head">
+  return `<article class="order ${o.status==="scheduled"?"sched":""} ${fullyRefunded(o)||["cancelled","rejected"].includes(o.status)?"done":""}"><div class="head">
     <span class="num">${esc(o.id)}</span>
     <span class="badge ${o.status==="new"?"amber":o.status==="delivered"?"green":""}">${STATUS_LABEL[o.status]||esc(o.status)}</span>
     <span class="badge">${o.fulfilment==="delivery"?"Delivery":"Pickup"}</span>
+    ${fullyRefunded(o)?`<span class="badge red">Refunded ${money(o.refund.amountCents)}</span>`
+      :o.refund?`<span class="badge amber">Partial refund ${money(o.refund.amountCents)}</span>`:""}
+    ${o.substituteRequest&&o.substituteRequest.state==="pending"?`<span class="badge amber">Substitute waiting</span>`
+      :o.substituteRequest?`<span class="badge">Substitute ${esc(o.substituteRequest.state)}</span>`:""}
     <span class="spacer"></span><span class="who">${esc(when)} · ${money(o.totalCents)}</span></div>
     <div class="who" style="margin-top:4px">${esc(o.customer||"Customer")}${o.phone?" · "+esc(o.phone):""}</div>
     ${full?`<ul>${(o.items||[]).map(i=>`<li>${i.qty} × ${esc(i.name)}${i.opt?` <span class="opt">(${esc(i.opt)})</span>`:""}</li>`).join("")}</ul>
     ${o.allergy?`<div class="note note-amber" style="margin:8px 0">Allergy: ${esc(o.allergy)}</div>`:""}
     ${o.notes?`<div class="who">Note: ${esc(o.notes)}</div>`:""}`:""}
+    ${countLine(o)}
     <div class="act">${orderAction(o)}
+      <button class="btn btn-s msg-btn" data-chat="${esc(o.id)}" type="button" aria-label="Message customer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        ${unreadCount(o)?`<span class="msg-badge">${unreadCount(o)}</span>`:""}</button>
       <button class="btn btn-s" data-open-order="${esc(o.id)}" type="button">Details</button></div>
   </article>`;
 }
 function viewOrders(){
   const all=orders().slice().reverse();
   const tabs=[["live","Live"],["ready","Ready"],["delivery","In delivery"],["all","All"]];
-  const inTab=o=>S.orderTab==="live"?["new","preparing","scheduled","awaiting_payment"].includes(o.status)
-    :S.orderTab==="ready"?o.status==="ready"
-    :S.orderTab==="delivery"?o.status==="delivery"
-    :o.status!=="awaiting_payment";
+  const inTab=o=>fullyRefunded(o)||["cancelled","rejected","expired"].includes(o.status)
+      ?S.orderTab==="all"
+      :S.orderTab==="live"?["new","preparing","scheduled"].includes(o.status)
+      :S.orderTab==="ready"?o.status==="ready"
+      :S.orderTab==="delivery"?o.status==="delivery"
+      :true;
   const list=all.filter(inTab);
   const paused=CD.getConfig().pausedUntil>Date.now();
   return `<h1>Orders</h1>
   ${paused?`<div class="banner banner-amber">Orders are paused until ${new Date(CD.getConfig().pausedUntil).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}.
     <button class="quiet" id="resumeBtn" type="button" style="color:inherit;text-decoration:underline">Resume now</button></div>`:""}
   <div class="chips">${tabs.map(([id,label])=>{
-    const n=all.filter(o=>id==="live"?["new","preparing","scheduled","awaiting_payment"].includes(o.status)
-      :id==="ready"?o.status==="ready":id==="delivery"?o.status==="delivery":o.status!=="awaiting_payment").length;
+    const n=all.filter(o=>{const gone=fullyRefunded(o)||["cancelled","rejected","expired"].includes(o.status);
+      return gone?id==="all":id==="live"?["new","preparing","scheduled"].includes(o.status)
+      :id==="ready"?o.status==="ready":id==="delivery"?o.status==="delivery":true;}).length;
     return`<button class="chip ${S.orderTab===id?"on":""}" data-order-tab="${id}" type="button">${label}${n?" · "+n:""}</button>`;}).join("")}</div>
   ${list.length?list.map(o=>orderCard(o,S.orderTab==="live")).join("")
     :`<div class="empty">No orders here right now.</div>`}`;
@@ -603,7 +656,8 @@ function viewSettings(){
   </div>
   ${owner?`<div class="card"><h2>Restaurant</h2>
     <p>${esc(r.name||"")} · ${esc(r.address||"")} · ${esc(r.phone||"")}</p>
-    <button class="btn btn-s btn-block" id="editSetupBtn" type="button">Edit identity, hours, menu and ordering</button>
+    <button class="btn btn-p btn-block" id="yourPageBtn" type="button">Your Page — logo, colours, sections</button>
+    <button class="btn btn-s btn-block" id="editSetupBtn" type="button" style="margin-top:10px">Edit identity, hours, menu and ordering</button>
     <div class="field" style="margin-top:16px"><label>Customer ordering link</label>
       <div class="link-box"><input id="orderLink2" type="text" readonly value="${esc(customerLink())}">
       <button class="btn btn-s" id="copyLinkBtn2" type="button">Copy</button></div></div>
@@ -624,30 +678,490 @@ function viewSettings(){
   </div>`;
 }
 
+
+/* ---------- New-order alerts (Noor Dec 18: pop-up + sound + prep choice) ---------- */
+const PREP_CHOICES=[15,20,25,30,40,45,60];
+let alertQueue=[],alertCurrent=null,alertPrep=null,audioCtx=null,alertBeepTimer=null;
+const seenKey="cd-v2-seen-orders",startKey="cd-v2-start-alerted";
+const loadSet=k=>{try{return new Set(JSON.parse(localStorage.getItem(k)||"[]"));}catch(e){return new Set();}};
+const saveSet=(k,set)=>{try{localStorage.setItem(k,JSON.stringify([...set].slice(-200)));}catch(e){}};
+const seenOrders=loadSet(seenKey),startAlerted=loadSet(startKey);
+function armAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==="suspended")audioCtx.resume();}catch(e){}}
+["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,armAudio,{passive:true}));
+function beep(){if(!audioCtx)return;try{const t=audioCtx.currentTime;
+  [880,1174].forEach((f,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.frequency.value=f;g.gain.setValueAtTime(.14,t+i*.22);
+    g.gain.exponentialRampToValueAtTime(.001,t+i*.22+.2);
+    o.connect(g);g.connect(audioCtx.destination);o.start(t+i*.22);o.stop(t+i*.22+.22);});}catch(e){}}
+function isSched(o){return !!(o.scheduledFor&&new Date(o.scheduledFor).getTime()>Date.now()-60000
+  &&["new","scheduled"].includes(o.status));}
+function prepOf(o){return o.prepMinutes||CD.getConfig().prepMinutes||25;}
+function startCookAt(o){return o.scheduledFor?new Date(o.scheduledFor).getTime()-prepOf(o)*60000:null;}
+function fmtTime(ms){return new Date(ms).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"});}
+function minsUntil(ms){return Math.ceil((ms-Date.now())/60000);}
+function unaccepted(o){return (o.status==="new"||o.status==="scheduled")&&!o.acceptedAt;}
+function queueAlert(o,type){
+  if(alertCurrent&&alertCurrent.id===o.id)return;
+  if(alertQueue.some(a=>a.id===o.id&&a.type===type))return;
+  alertQueue.push({id:o.id,type});showNextAlert();
+}
+function checkAlerts(surfaceAll){
+  if(!S.role||S.screen!=="app")return;
+  for(const o of orders()){
+    if(unaccepted(o)&&(surfaceAll||!seenOrders.has(o.id))){
+      seenOrders.add(o.id);saveSet(seenKey,seenOrders);queueAlert(o,"new");
+    }
+    if(o.status==="scheduled"&&o.acceptedAt&&startCookAt(o)<=Date.now()&&!startAlerted.has(o.id)){
+      startAlerted.add(o.id);saveSet(startKey,startAlerted);queueAlert(o,"start");
+    }
+  }
+}
+function stopBeeping(){clearInterval(alertBeepTimer);alertBeepTimer=null;}
+function closeAlert(){stopBeeping();alertCurrent=null;$("alertRoot").innerHTML="";}
+function advanceAlert(){closeAlert();showNextAlert();}
+function showNextAlert(){
+  if(alertCurrent||!alertQueue.length)return;
+  const next=alertQueue.shift();
+  const o=CD.getOrder(next.id);
+  if(!o||o.status==="awaiting_payment"){showNextAlert();return;}
+  if(next.type==="new"&&!unaccepted(o)){showNextAlert();return;}
+  if(next.type==="start"&&o.status!=="scheduled"){showNextAlert();return;}
+  alertCurrent=next;alertPrep=prepOf(o);
+  renderAlert(o,next.type);
+  beep();stopBeeping();alertBeepTimer=setInterval(beep,4000);
+}
+function renderAlert(o,type){
+  const sched=isSched(o),startMs=startCookAt(o);
+  const waiting=alertQueue.length;
+  const head=type==="start"
+    ?`<div class="kicker">START COOKING NOW</div><h1>${esc(o.id)} · ${o.fulfilment==="delivery"?"Delivery":"Pickup"}</h1>
+      <p>Scheduled for ${fmtTime(new Date(o.scheduledFor).getTime())} · prep ${prepOf(o)} min</p>`
+    :sched
+    ?`<div class="kicker">SCHEDULED ORDER — DO NOT PREPARE YET</div><h1>${esc(o.id)} · ${o.fulfilment==="delivery"?"Delivery":"Pickup"}</h1>
+      <p>Scheduled for <b>${fmtTime(new Date(o.scheduledFor).getTime())}</b></p>
+      <p>Start cooking at <b>${fmtTime(startMs)}</b> with ${alertPrep} min prep. We will alert you again then.</p>`
+    :`<div class="kicker">NEW ORDER — PAID ONLINE</div><h1>${esc(o.id)} · ${o.fulfilment==="delivery"?"Delivery":"Pickup"}</h1>
+      <p>Paid and waiting for you to accept.</p>`;
+  $("alertRoot").innerHTML=`<div class="takeover ${sched&&type!=="start"?"sched":""}" role="dialog" aria-modal="true">
+    <div class="takeover-head">${head}
+    <p>${esc(o.customer||"Customer")}${o.phone?" · "+esc(o.phone):""}${waiting?` · ${waiting} more waiting after this one`:""}</p></div>
+    <div class="takeover-in">
+    <div class="card"><h2>Items</h2><ul style="list-style:none;margin:10px 0;padding:0">
+      ${(o.items||[]).map(i=>`<li style="padding:4px 0">${i.qty} × ${esc(i.name)}${i.opt?` <span style="color:var(--ink2)">(${esc(i.opt)})</span>`:""}
+      <span style="float:right">${money(i.priceCents*i.qty)}</span></li>`).join("")}</ul>
+      ${o.allergy?`<div class="note note-amber">Allergy: ${esc(o.allergy)}</div>`:""}
+      ${o.address?`<p>${esc(o.address)}</p>`:""}${o.notes?`<p>Note: ${esc(o.notes)}</p>`:""}
+      <div class="kv"><span class="k"><b>Total paid</b></span><span><b>${money(o.totalCents)}</b></span></div></div>
+    ${type==="start"
+      ?`<button class="btn btn-p btn-block" id="alertStart" type="button">Start cooking</button>`
+      :`<div class="card"><h2>How much prep time?</h2>
+        <p>${sched?"This sets the start-cooking time. The customer keeps the scheduled time above.":"The customer sees this ready time."}</p>
+        <div class="prep-chips">${PREP_CHOICES.map(m=>
+          `<button class="prep-chip ${m===alertPrep?"on":""}" data-prep="${m}" type="button">${m} min</button>`).join("")}</div>
+        <button class="btn btn-p btn-block" id="alertAccept" type="button">${sched?"Accept scheduled order":"Accept and start cooking"}</button>
+        <button class="btn btn-danger btn-block" id="alertReject" type="button" style="margin-top:10px">Reject order…</button>
+        <p style="color:var(--ink2);font-size:13.5px;text-align:center">The alert repeats until you accept or reject.</p></div>`}
+    <div id="alertError"></div></div></div>`;
+  document.querySelectorAll("[data-prep]").forEach(b=>b.onclick=()=>{
+    alertPrep=+b.dataset.prep;renderAlert(CD.getOrder(o.id)||o,type);});
+  const fail=e=>{const el=$("alertError");if(el)el.innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;};
+  const acc=$("alertAccept");if(acc)acc.onclick=async()=>{
+    try{
+      if(sched){CD.transition(o.id,"scheduled","Accepted scheduled order",S.role,
+        {prepMinutes:alertPrep,acceptedAt:new Date().toISOString()});
+        toast(o.id+" accepted. Do not prepare yet — start cooking "+fmtTime(startCookAt({...o,prepMinutes:alertPrep}))+".");
+      }else{CD.transition(o.id,"preparing","Accepted",S.role,
+        {prepMinutes:alertPrep,acceptedAt:new Date().toISOString(),
+         promisedReadyAt:new Date(Date.now()+alertPrep*60000).toISOString()});
+        toast(o.id+" accepted, "+alertPrep+" min prep.");}
+      render();await CD.whenSynced(o.id);advanceAlert();render();
+    }catch(e){fail(e);}};
+  const st=$("alertStart");if(st)st.onclick=async()=>{
+    try{CD.transition(o.id,"preparing","Start cooking",S.role,
+      {prepMinutes:prepOf(o),promisedReadyAt:new Date(Date.now()+prepOf(o)*60000).toISOString()});
+      render();await CD.whenSynced(o.id);advanceAlert();render();toast(o.id+" is being prepared.");
+    }catch(e){fail(e);}};
+  const rj=$("alertReject");if(rj)rj.onclick=()=>{closeAlert();rejectSheet(o);};
+}
+function countLine(o){
+  if(o.status==="preparing"){
+    const due=o.promisedReadyAt?new Date(o.promisedReadyAt).getTime()
+      :(o.acceptedAt?new Date(o.acceptedAt).getTime():new Date(o.updatedAt||o.placedAt).getTime())+prepOf(o)*60000;
+    const left=minsUntil(due);
+    return `<div class="count-line ${left<0?"late":""}">${left>0?left+" min left":left===0?"Due now":Math.abs(left)+" min over"} · prep ${prepOf(o)} min · ready by ${fmtTime(due)}</div>`;
+  }
+  if(o.status==="scheduled"||(o.status==="new"&&isSched(o))){
+    const startMs=startCookAt(o),schedMs=new Date(o.scheduledFor).getTime();
+    if(!o.acceptedAt)return `<div class="count-line wait">Scheduled order — do not prepare yet · for ${fmtTime(schedMs)} · start cooking ${fmtTime(startMs)}</div>`;
+    const left=minsUntil(startMs);
+    return left>0
+      ?`<div class="count-line wait">Do not prepare yet · start cooking in ${left} min (${fmtTime(startMs)}) · prep ${prepOf(o)} min</div>`
+      :`<div class="count-line late">Start cooking now · scheduled for ${fmtTime(schedMs)} · prep ${prepOf(o)} min</div>`;
+  }
+  if(o.status==="new"){
+    const waited=Math.max(0,Math.floor((Date.now()-new Date(o.placedAt).getTime())/60000));
+    return `<div class="count-line ${waited>=5?"late":""}">Waiting ${waited} min for accept</div>`;
+  }
+  return "";
+}
+
+
+/* ---------- Chat (RoadMate pattern), substitute, cancel, refunds ---------- */
+const readKey="cd-v2-msg-read";
+const loadRead=()=>{try{return JSON.parse(localStorage.getItem(readKey)||"{}");}catch(e){return{};}};
+function unreadCount(o){const read=loadRead()[o.id]||0;
+  return (o.messages||[]).filter(m=>m.from!=="restaurant"&&new Date(m.at).getTime()>read).length;}
+function markRead(o){const r=loadRead();r[o.id]=Date.now();
+  try{localStorage.setItem(readKey,JSON.stringify(r));}catch(e){}}
+let lastMsgCounts={};
+function checkNewMessages(){
+  if(!S.role)return;
+  for(const o of orders()){
+    const n=(o.messages||[]).filter(m=>m.from!=="restaurant").length;
+    if(lastMsgCounts[o.id]!=null&&n>lastMsgCounts[o.id]&&unreadCount(o)>0){armAudio();beep();}
+    lastMsgCounts[o.id]=n;
+  }
+}
+function fullyRefunded(o){return !!(o.refund&&o.totalCents>0&&o.refund.amountCents>=o.totalCents);}
+function chatSheet(o){
+  markRead(o);
+  const quick=["Your order is being prepared.","Almost ready — a few more minutes.","Driver is on the way.","Sorry for the delay, thank you for waiting."];
+  openSheet(`<div class="chat-sheet">
+  <h2>${esc(o.customer||"Customer")} · ${esc(o.id)}</h2>
+  <p class="sub">${o.fulfilment==="delivery"?"Delivery":"Pickup"} · ${STATUS_LABEL[o.status]||esc(o.status)}</p>
+  <div class="chat-list" id="chatList">${(o.messages||[]).length?(o.messages||[]).map(m=>
+    `<div class="chat-row ${m.from==="restaurant"?"me":"them"}"><div class="chat-msg">${esc(m.text)}</div>
+     <div class="chat-time">${m.at?new Date(m.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):""}</div></div>`).join("")
+    :`<p style="margin:auto;color:var(--ink2)">No messages yet. Say hello below.</p>`}</div>
+  <div class="quick-row">${quick.map(q=>`<button class="chip" data-quick="${esc(q)}" type="button">${esc(q)}</button>`).join("")}</div>
+  <div id="chatError"></div>
+  <div class="chat-input-row"><input id="chatInput" type="text" maxlength="500" placeholder="Message…" autocomplete="off" enterkeyhint="send">
+  <button class="chat-send" id="chatSend" type="button">Send</button></div>
+  <button class="quiet btn-block" id="sheetClose" type="button">Close</button></div>`);
+  const list=$("chatList");list.scrollTop=list.scrollHeight;
+  $("sheetClose").onclick=()=>{closeSheet();render();};
+  const send=async text=>{
+    text=String(text||"").trim();if(!text)return;
+    try{CD.addMessage(o.id,"restaurant",text);await CD.whenSynced(o.id);
+      chatSheet(CD.getOrder(o.id)||o);}
+    catch(e){$("chatError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
+  $("chatSend").onclick=()=>send($("chatInput").value);
+  $("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")send($("chatInput").value);});
+  document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>send(b.dataset.quick));
+  render();
+}
+function substituteSheet(o){
+  openSheet(`<h2>Ask for a substitute — ${esc(o.id)}</h2>
+  <p class="sub">The customer approves or declines on their tracking page. No reply in 5 minutes: call ${esc(o.phone||"the customer")} and record what they say. If they decline and the item comes off, record a partial refund for that item.</p>
+  <div class="field"><label for="subItem">Item that is not available</label>
+    <select id="subItem">${(o.items||[]).map(i=>`<option>${esc(i.name)}</option>`).join("")}</select></div>
+  <div class="field"><label for="subProposal">What do you propose?</label>
+    <input id="subProposal" type="text" placeholder="e.g. Replace with Chicken Biryani, same price — or remove it and refund that item"></div>
+  <div id="subError"></div>
+  <button class="btn btn-p btn-block" id="subSend" type="button">Send substitute request</button>
+  <button class="quiet btn-block" id="sheetClose" type="button">Go back</button>`);
+  $("sheetClose").onclick=closeSheet;
+  $("subSend").onclick=async()=>{
+    const proposal=$("subProposal").value.trim();
+    if(!proposal){$("subError").innerHTML=`<div class="note note-err">Write what you propose first.</div>`;return;}
+    try{CD.requestSubstitute(o.id,$("subItem").value,proposal);await CD.whenSynced(o.id);
+      closeSheet();toast("Substitute request sent — customer can approve or decline. Call them if no reply in 5 minutes.");render();}
+    catch(e){$("subError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
+}
+function cancelSheet(o){
+  const beforeAccept=!o.acceptedAt;
+  openSheet(`<h2>Cancel ${esc(o.id)}?</h2>
+  <p class="sub">${beforeAccept
+    ?"Before accept, the customer is refunded in full — food, tax, delivery fee and tip."
+    :"After accept, cancelling refunds in full unless you record a smaller partial refund first. The customer sees Cancelled on tracking."}
+  The refund is recorded here; card refund sending connects with payouts in Settings → Payments — it is not sent instantly.</p>
+  <div class="field"><label for="cancelReason">Reason (required)</label>
+    <select id="cancelReason"><option>Kitchen cannot cook this order</option>
+    <option>Item unavailable, no substitute</option><option>Delivery problem</option>
+    <option>Customer asked to cancel</option><option>Duplicate order</option><option>Other — called the customer</option></select></div>
+  <div id="cancelError"></div>
+  <button class="btn btn-danger btn-block" id="cancelYes" type="button">Cancel order and record full refund</button>
+  <button class="quiet btn-block" id="sheetClose" type="button">Keep the order</button>`);
+  $("sheetClose").onclick=closeSheet;
+  $("cancelYes").onclick=async()=>{
+    try{CD.transition(o.id,"cancelled","Cancelled: "+$("cancelReason").value,S.role);
+      await CD.whenSynced(o.id);closeSheet();
+      toast(o.id+" cancelled. Full refund recorded — card refund sends with payouts connection.");render();}
+    catch(e){$("cancelError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
+}
+
+
+/* ---------- Your Page (owner) + photo crop/upload ---------- */
+const FONTS=[["system","Clean (system)"],["Georgia,serif","Classic serif"],
+  ["'Trebuchet MS',sans-serif","Friendly"],["Verdana,sans-serif","Wide and clear"]];
+const COLOURS=["#166534","#14532d","#b42318","#92400e","#1d4ed8","#6d28d9","#0f766e","#111827"];
+let pageDraft=null;
+function pageCfg(){const sh=cfg().shelf||{};return sh.page||{};}
+function viewYourPage(){
+  if(S.role!=="owner")return`<h1>Your Page</h1><div class="card"><p>Your Page needs owner access.</p></div>`;
+  const c=cfg(),pc=pageCfg(),r=rest()||{};
+  if(!pageDraft)pageDraft={
+    logo:c.logo_url||"",primary:(c.colour_theme||{}).primary||"#166534",
+    font:c.font||"system",header:pc.header!==false,cartSide:pc.cartSide||"right",
+    groups:menuGroups().map(g=>({id:g.id,name:g.name}))};
+  const d=pageDraft;
+  return `<h1>Your Page</h1><p class="sub">How your ordering website looks. Save publishes it to your customer page.</p>
+  <div class="card"><h2>Preview</h2>
+    <div style="border:1px solid var(--line);border-radius:14px;overflow:hidden;font-family:${esc(d.font)}">
+      ${d.header?`<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)">
+        ${d.logo?`<img src="${esc(d.logo)}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:8px">`
+          :`<span style="width:34px;height:34px;border-radius:8px;background:${esc(d.primary)};color:#fff;display:grid;place-items:center;font-weight:800">${esc((r.name||"R").slice(0,1))}</span>`}
+        <b>${esc(r.name||"Restaurant")}</b><span style="margin-left:auto;color:var(--ink2)">Cart</span></div>`:""}
+      <div style="padding:14px"><b style="font-size:19px">${esc(r.name||"Restaurant")}</b>
+        <div style="display:flex;gap:6px;margin:10px 0;flex-wrap:wrap">${d.groups.map(g=>
+          `<span class="chip" style="min-height:34px;padding:6px 12px">${esc(g.name)}</span>`).join("")}</div>
+        <button class="btn" type="button" style="background:${esc(d.primary)};color:#fff;min-height:44px">Add</button>
+        <span style="float:${d.cartSide};font-weight:700;color:${esc(d.primary)}">View cart</span></div>
+    </div>
+    <p><a href="${esc(customerLink())}" target="_blank" rel="noopener">Open your live customer page</a></p></div>
+  <div class="card"><h2>Logo</h2>
+    ${d.logo?`<img src="${esc(d.logo)}" alt="Logo" style="width:72px;height:72px;object-fit:cover;border-radius:14px">`:`<p>No logo yet — your first letter shows instead.</p>`}
+    <div class="field"><label for="logoFile">Upload logo (camera or library)</label>
+      <input id="logoFile" type="file" accept="image/*"></div>
+    ${d.logo?`<button class="btn btn-s" id="logoRemove" type="button">Remove logo</button>`:""}</div>
+  <div class="card"><h2>Colour and font</h2>
+    <div class="prep-chips">${COLOURS.map(col=>
+      `<button type="button" data-colour="${col}" aria-label="Colour ${col}"
+        style="width:48px;height:48px;border-radius:12px;background:${col};border:${d.primary===col?"3px solid var(--ink)":"1px solid var(--line2)"}"></button>`).join("")}
+      <input id="customColour" type="color" value="${esc(d.primary)}" style="width:48px;height:48px;border:0;background:none" aria-label="Custom colour"></div>
+    <div class="field"><label for="pageFont">Font</label>
+      <select id="pageFont">${FONTS.map(([v,l])=>`<option value="${esc(v)}" ${d.font===v?"selected":""}>${l}</option>`).join("")}</select></div>
+    ${switchRow("pageHeader","Show header bar","Turn off when ordering sits inside your own website header",d.header)}
+    <div class="field"><label for="cartSide">Cart button side (phone)</label>
+      <select id="cartSide"><option value="right" ${d.cartSide==="right"?"selected":""}>Right</option>
+      <option value="left" ${d.cartSide==="left"?"selected":""}>Left</option></select></div></div>
+  <div class="card"><h2>Menu sections and filter tabs</h2>
+    <p>First section shows first — put Deals or Recommended at the top if you want. Rename tabs to your words.</p>
+    ${d.groups.map((g,i)=>`<div style="display:flex;gap:8px;align-items:center;margin:8px 0">
+      <input data-group-name="${i}" type="text" value="${esc(g.name)}" style="flex:1;min-height:48px;padding:0 12px;border:1px solid var(--line2);border-radius:12px;font-size:16px">
+      <button class="btn btn-s" data-group-up="${i}" type="button" ${i===0?"disabled":""} aria-label="Move up">↑</button>
+      <button class="btn btn-s" data-group-down="${i}" type="button" ${i===d.groups.length-1?"disabled":""} aria-label="Move down">↓</button></div>`).join("")}
+  </div>
+  <div id="pageError"></div>
+  <button class="btn btn-p btn-block" id="pageSave" type="button">Save and publish</button>
+  <button class="quiet btn-block" id="pageBack" type="button">Back to Settings</button>`;
+}
+function bindYourPage(){
+  const d=pageDraft;if(!d)return;
+  const rerender=()=>render();
+  document.querySelectorAll("[data-colour]").forEach(b=>b.onclick=()=>{d.primary=b.dataset.colour;rerender();});
+  const cc=$("customColour");if(cc)cc.oninput=()=>{d.primary=cc.value;};
+  const pf=$("pageFont");if(pf)pf.onchange=()=>{d.font=pf.value;rerender();};
+  const ph=$("pageHeader");if(ph)ph.onclick=()=>{d.header=!d.header;rerender();};
+  const cs=$("cartSide");if(cs)cs.onchange=()=>{d.cartSide=cs.value;rerender();};
+  document.querySelectorAll("[data-group-name]").forEach(inp=>inp.oninput=()=>{
+    d.groups[+inp.dataset.groupName].name=inp.value;});
+  document.querySelectorAll("[data-group-up]").forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.groupUp;[d.groups[i-1],d.groups[i]]=[d.groups[i],d.groups[i-1]];rerender();});
+  document.querySelectorAll("[data-group-down]").forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.groupDown;[d.groups[i+1],d.groups[i]]=[d.groups[i],d.groups[i+1]];rerender();});
+  const lf=$("logoFile");if(lf)lf.onchange=async()=>{
+    const f=lf.files[0];if(!f)return;
+    try{const blob=await cropSquare(f,1);d.logo=await CD.uploadImage(blob,"logo");rerender();toast("Logo uploaded — Save to publish.");}
+    catch(e){$("pageError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
+  const lr=$("logoRemove");if(lr)lr.onclick=()=>{d.logo="";rerender();};
+  $("pageBack").onclick=()=>{pageDraft=null;S.nav="settings";render();};
+  $("pageSave").onclick=async()=>{
+    try{
+      for(let i=0;i<d.groups.length;i++)
+        await CD.upsertMenuGroup({id:d.groups[i].id,name:d.groups[i].name.trim()||"Menu",sort_order:i+1});
+      await CD.updateRestaurantContent({logo_url:d.logo||null,
+        colour_theme:{primary:d.primary},font:d.font,
+        shelf:{page:{header:d.header,cartSide:d.cartSide,groupOrder:d.groups.map(g=>g.id)}}});
+      pageDraft=null;toast("Your Page saved — customer page updated.");S.nav="settings";render();
+    }catch(e){$("pageError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
+}
+/* Square crop, never stretched: centre-crop with zoom, max 800px JPEG. */
+async function cropSquare(file,zoom){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{const i=new Image();
+      i.onload=()=>res(i);i.onerror=()=>rej(new Error("That photo could not be read."));i.src=url;});
+    const side=Math.min(img.naturalWidth,img.naturalHeight)/(zoom||1);
+    const out=Math.min(800,Math.round(side));
+    const cv=document.createElement("canvas");cv.width=out;cv.height=out;
+    cv.getContext("2d").drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,out,out);
+    return await new Promise(res=>cv.toBlob(res,"image/jpeg",0.85));
+  }finally{URL.revokeObjectURL(url);}
+}
+
+
+/* Smart address picker: keyless Photon/OpenStreetMap, Canada-biased,
+   debounced, manual typing always allowed. Pick stores lat/lng. */
+let pickedAddress=null,addrTimer=null;
+function bindAddressPicker(){
+  const input=$("rAddress"),box=$("addrSuggest");
+  if(!input||!box)return;
+  input.addEventListener("input",()=>{
+    pickedAddress=null;clearTimeout(addrTimer);
+    const q=input.value.trim();
+    if(q.length<4){box.hidden=true;box.innerHTML="";return;}
+    addrTimer=setTimeout(async()=>{
+      try{
+        const url="https://photon.komoot.io/api/?q="+encodeURIComponent(q)
+          +"&limit=6&lang=en&bbox=-141,42,-52,72";
+        const res=await fetch(url);if(!res.ok)throw new Error("search");
+        const data=await res.json();
+        const feats=(data.features||[]).filter(f=>f.geometry&&f.geometry.coordinates);
+        if(!feats.length){box.hidden=true;return;}
+        box.innerHTML=feats.map((f,i)=>{
+          const p=f.properties||{};
+          const label=[p.housenumber&&p.street?p.housenumber+" "+p.street:p.name,
+            p.city||p.town||p.village,p.state,p.postcode].filter(Boolean).join(", ");
+          return `<button type="button" role="option" data-addr-pick="${i}"
+            style="display:block;width:100%;text-align:left;min-height:48px;padding:10px 12px;
+            background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:6px 0;font-size:16px">${esc(label)}</button>`;
+        }).join("");
+        box.hidden=false;
+        box.querySelectorAll("[data-addr-pick]").forEach(btn=>btn.onclick=()=>{
+          const f=feats[+btn.dataset.addrPick],p=f.properties||{};
+          const label=[p.housenumber&&p.street?p.housenumber+" "+p.street:p.name,
+            p.city||p.town||p.village,p.state,p.postcode].filter(Boolean).join(", ");
+          input.value=label;
+          pickedAddress={text:label,lng:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]};
+          box.hidden=true;box.innerHTML="";
+          const hint=$("addrHint");if(hint)hint.textContent="Location pinned for delivery distance. Address search © OpenStreetMap contributors.";
+        });
+      }catch(e){box.hidden=true;/* manual entry fallback: typing still works */}
+    },350);
+  });
+}
+
 /* ---------- Sheets ---------- */
 function closeSheet(){$("sheet").innerHTML="";}
 function openSheet(html){$("sheet").innerHTML=`<div class="sheet-bg" id="sheetBg"><div class="sheet">${html}</div></div>`;
   $("sheetBg").addEventListener("click",e=>{if(e.target.id==="sheetBg")closeSheet();});}
-function itemSheet(item){
+let optDraft=[];
+function itemOptions(item){
+  const sh=shelf();if(!item||!sh||!sh.options)return[];
+  return sh.options.filter(o=>o.item_id===item.id).map(o=>({
+    name:o.name,required:!!o.required,max_picks:o.max_picks||1,
+    choices:(o.choices||[]).map(c=>({name:c.name||c.label||"",
+      price_cents:c.price_cents||0}))}));
+}
+const OPT_PRESETS={
+  spice:{name:"Spice level",required:true,max_picks:1,choices:[
+    {name:"Mild",price_cents:0},{name:"Medium",price_cents:0},{name:"Hot",price_cents:0}]},
+  size:{name:"Size",required:true,max_picks:1,choices:[
+    {name:"Small",price_cents:0},{name:"Medium",price_cents:200},{name:"Large",price_cents:400}]},
+  drink:{name:"Drink size",required:true,max_picks:1,choices:[
+    {name:"Regular",price_cents:0},{name:"Large",price_cents:100}]},
+  extras:{name:"Extras",required:false,max_picks:99,choices:[
+    {name:"Extra cheese",price_cents:150},{name:"Extra sauce",price_cents:75}]}};
+function optEditorHtml(){
+  return `<div class="field"><label>Options for this item</label>
+  <p class="hint">Spice, sizes, extras — customer picks on the ordering page. Price change can be $0.</p>
+  <div class="prep-chips">
+    <button class="chip" data-preset="spice" type="button">+ Spice level</button>
+    <button class="chip" data-preset="size" type="button">+ Sizes</button>
+    <button class="chip" data-preset="drink" type="button">+ Drink sizes</button>
+    <button class="chip" data-preset="extras" type="button">+ Extras</button>
+    <button class="chip" id="optAddGroup" type="button">+ New group</button></div>
+  <div id="optGroups">${optDraft.map((g,gi)=>`
+    <div style="border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0">
+      <div style="display:flex;gap:8px">
+        <input data-opt-name="${gi}" type="text" value="${esc(g.name)}" placeholder="Group title, e.g. Pizza size"
+          style="flex:1;min-height:48px;padding:0 12px;border:1px solid var(--line2);border-radius:12px;font-size:16px">
+        <button class="btn btn-s" data-opt-del="${gi}" type="button">Remove</button></div>
+      <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap">
+        <label style="display:flex;gap:6px;align-items:center;min-height:44px">
+          <input data-opt-required="${gi}" type="checkbox" ${g.required?"checked":""} style="width:22px;height:22px"> Required</label>
+        <select data-opt-pick="${gi}" style="min-height:48px;border:1px solid var(--line2);border-radius:12px;padding:0 10px;font-size:16px">
+          <option value="1" ${g.max_picks===1?"selected":""}>Pick one</option>
+          <option value="99" ${g.max_picks>1?"selected":""}>Pick many</option></select></div>
+      ${g.choices.map((c,ci)=>`<div style="display:flex;gap:8px;margin:6px 0">
+        <input data-choice-name="${gi}:${ci}" type="text" value="${esc(c.name)}" placeholder="Choice name"
+          style="flex:1;min-height:48px;padding:0 12px;border:1px solid var(--line2);border-radius:12px;font-size:16px">
+        <input data-choice-price="${gi}:${ci}" type="number" step="0.01" min="0" inputmode="decimal"
+          value="${(c.price_cents/100).toFixed(2)}" aria-label="Price change in dollars"
+          style="width:96px;min-height:48px;padding:0 10px;border:1px solid var(--line2);border-radius:12px;font-size:16px">
+        <button class="btn btn-s" data-choice-del="${gi}:${ci}" type="button" aria-label="Remove choice">✕</button></div>`).join("")}
+      <button class="btn btn-s" data-choice-add="${gi}" type="button">+ Add choice</button>
+    </div>`).join("")}</div></div>`;
+}
+function bindOptEditor(reopen){
+  const read=()=>{
+    document.querySelectorAll("[data-opt-name]").forEach(el=>optDraft[+el.dataset.optName].name=el.value);
+    document.querySelectorAll("[data-opt-required]").forEach(el=>optDraft[+el.dataset.optRequired].required=el.checked);
+    document.querySelectorAll("[data-opt-pick]").forEach(el=>optDraft[+el.dataset.optPick].max_picks=+el.value);
+    document.querySelectorAll("[data-choice-name]").forEach(el=>{
+      const[gi,ci]=el.dataset.choiceName.split(":").map(Number);optDraft[gi].choices[ci].name=el.value;});
+    document.querySelectorAll("[data-choice-price]").forEach(el=>{
+      const[gi,ci]=el.dataset.choicePrice.split(":").map(Number);
+      optDraft[gi].choices[ci].price_cents=Math.round((parseFloat(el.value)||0)*100);});
+  };
+  document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{
+    read();optDraft.push(JSON.parse(JSON.stringify(OPT_PRESETS[b.dataset.preset])));reopen();});
+  const ag=$("optAddGroup");if(ag)ag.onclick=()=>{read();
+    optDraft.push({name:"",required:false,max_picks:1,choices:[{name:"",price_cents:0}]});reopen();};
+  document.querySelectorAll("[data-opt-del]").forEach(b=>b.onclick=()=>{
+    read();optDraft.splice(+b.dataset.optDel,1);reopen();});
+  document.querySelectorAll("[data-choice-add]").forEach(b=>b.onclick=()=>{
+    read();optDraft[+b.dataset.choiceAdd].choices.push({name:"",price_cents:0});reopen();});
+  document.querySelectorAll("[data-choice-del]").forEach(b=>b.onclick=()=>{
+    read();const[gi,ci]=b.dataset.choiceDel.split(":").map(Number);
+    optDraft[gi].choices.splice(ci,1);reopen();});
+  return read;
+}
+let eiKeep=null;
+function itemSheet(item,keepDraft){
   const groups=menuGroups();
+  if(keepDraft&&$("eiName"))eiKeep={name:$("eiName").value,price:$("eiPrice").value,
+    group:$("eiGroup").value,desc:$("eiDesc").value};
+  if(!keepDraft){optDraft=itemOptions(item);eiKeep=null;}
   openSheet(`<h2>${item?"Edit item":"Add menu item"}</h2>
-  <div class="field"><label for="eiName">Name</label><input id="eiName" type="text" value="${esc(item?item.name:"")}"></div>
+  <div class="field"><label for="eiName">Name</label><input id="eiName" type="text" value="${esc(eiKeep?eiKeep.name:item?item.name:"")}"></div>
   <div class="grid2">
     <div class="field"><label for="eiPrice">Price ($)</label>
-      <input id="eiPrice" type="number" min="0" step="0.01" inputmode="decimal" value="${item?(item.price_cents/100).toFixed(2):""}"></div>
+      <input id="eiPrice" type="number" min="0" step="0.01" inputmode="decimal" value="${eiKeep?esc(eiKeep.price):item?(item.price_cents/100).toFixed(2):""}"></div>
     <div class="field"><label for="eiGroup">Group</label>
-      <input id="eiGroup" type="text" list="eiGroups" value="${esc(item?(groups.find(g=>g.id===item.group_id)||{}).name||"":"")}">
+      <input id="eiGroup" type="text" list="eiGroups" value="${esc(eiKeep?eiKeep.group:item?(groups.find(g=>g.id===item.group_id)||{}).name||"":"")}">
       <datalist id="eiGroups">${groups.map(g=>`<option value="${esc(g.name)}">`).join("")}</datalist></div>
   </div>
   <div class="field"><label for="eiDesc">Description <span class="hint">optional</span></label>
-    <input id="eiDesc" type="text" value="${esc(item?item.description||"":"")}"></div>
+    <input id="eiDesc" type="text" value="${esc(eiKeep?eiKeep.desc:item?item.description||"":"")}"></div>
+  <div class="field"><label>Photo</label>
+    <div id="eiPhotoWrap">${item&&item.photo_url
+      ?`<img id="eiPhotoImg" src="${esc(item.photo_url)}" alt="" style="width:140px;height:140px;object-fit:cover;border-radius:14px">`
+      :`<p style="color:var(--ink2)">No photo yet.</p>`}</div>
+    <label for="eiPhoto" style="font-weight:400">Upload from camera or library — square crop, never stretched</label>
+    <input id="eiPhoto" type="file" accept="image/*">
+    <label for="eiZoom" style="font-weight:400">Zoom</label>
+    <input id="eiZoom" type="range" min="1" max="2.5" step="0.1" value="1">
+    ${item&&item.photo_url?`<button class="btn btn-s" id="eiPhotoRemove" type="button">Remove photo</button>`:""}
+  </div>
   <div id="eiError"></div>
+  ${optEditorHtml()}
   <button class="btn btn-p btn-block" id="eiSave" type="button">Save item</button>
   ${item?`<button class="btn btn-s btn-block" id="eiArchive" type="button" style="margin-top:10px">Remove from menu</button>`:""}
   <button class="quiet btn-block" id="eiClose" type="button">Close</button>`);
   $("eiClose").onclick=closeSheet;
+  const readOpts=bindOptEditor(()=>itemSheet(item,true));
+  let photoUrl=item?item.photo_url||"":"",photoFile=null;
+  const pf=$("eiPhoto");if(pf)pf.onchange=()=>{
+    photoFile=pf.files[0]||null;
+    if(photoFile)$("eiPhotoWrap").innerHTML=
+      `<img src="${URL.createObjectURL(photoFile)}" alt="" style="width:140px;height:140px;object-fit:cover;border-radius:14px">`;};
+  const pr=$("eiPhotoRemove");if(pr)pr.onclick=()=>{photoUrl="";photoFile=null;
+    $("eiPhotoWrap").innerHTML=`<p style="color:var(--ink2)">Photo will be removed on save.</p>`;};
   $("eiSave").onclick=async()=>{
-    try{await saveMenuItem($("eiName").value,$("eiPrice").value,$("eiGroup").value,$("eiDesc").value,item);
+    try{
+      if(photoFile){const blob=await cropSquare(photoFile,parseFloat($("eiZoom").value)||1);
+        photoUrl=await CD.uploadImage(blob,"item");}
+      readOpts();
+      const options=optDraft.filter(g=>g.name.trim()).map((g,i)=>({
+        name:g.name.trim(),required:!!g.required,
+        min_picks:g.required?1:0,max_picks:g.max_picks||1,sort_order:i,
+        choices:g.choices.filter(c=>c.name.trim()).map(c=>({
+          name:c.name.trim(),price_cents:Math.max(0,c.price_cents|0),in_stock:true}))}))
+        .filter(g=>g.choices.length);
+      await saveMenuItem($("eiName").value,$("eiPrice").value,$("eiGroup").value,$("eiDesc").value,item,photoUrl,options);
       closeSheet();toast("Menu item saved.");render();}
     catch(e){$("eiError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
   if(item)$("eiArchive").onclick=async()=>{
@@ -670,12 +1184,17 @@ function orderSheet(o){
   ${o.refund?`<div class="kv"><span class="k">Refunded</span><span>${money(o.refund.amountCents)}</span></div>`:""}
   ${o.allergy?`<div class="note note-amber">Allergy: ${esc(o.allergy)}</div>`:""}
   ${o.notes?`<p>Note: ${esc(o.notes)}</p>`:""}
-  <h2 style="font-size:16px;margin-top:20px">Messages</h2>
-  ${(o.messages||[]).length?o.messages.map(m=>`<p style="margin:6px 0"><b>${m.from==="restaurant"?"Restaurant":"Customer"}:</b> ${esc(m.text)}</p>`).join("")
-    :`<p style="color:var(--ink2)">No messages on this order.</p>`}
-  <div class="field"><label for="msgText">Message the customer</label>
-    <input id="msgText" type="text" placeholder="e.g. Your order is being prepared"></div>
-  <button class="btn btn-s btn-block" id="sendMsgBtn" type="button">Send message</button>
+  ${o.substituteRequest?`<div class="note ${o.substituteRequest.state==="pending"?"note-amber":"note-info"}">
+    Substitute: ${esc(o.substituteRequest.item)} — ${esc(o.substituteRequest.proposal)} · <b>${esc(o.substituteRequest.state)}</b>
+    ${o.substituteRequest.state==="pending"?"· no reply in 5 minutes, call the customer":""}</div>`:""}
+  <h2 style="font-size:16px;margin-top:20px">Order actions</h2>
+  <button class="btn btn-s btn-block" id="chatBtn" type="button">Message customer${unreadCount(o)?" ("+unreadCount(o)+" new)":""}</button>
+  ${["new","scheduled","preparing"].includes(o.status)
+    ?`<button class="btn btn-s btn-block" id="subBtn" type="button" style="margin-top:10px">Ask for substitute</button>`:""}
+  ${canRefund&&["new","scheduled","preparing","ready"].includes(o.status)&&!fullyRefunded(o)
+    ?`<button class="btn btn-danger btn-block" id="cancelBtn" type="button" style="margin-top:10px">Cancel order…</button>`
+    :["new","scheduled","preparing","ready"].includes(o.status)
+    ?`<p style="color:var(--ink2)">Cancelling a paid order needs manager or owner access.</p>`:""}
   ${canRefund?`<h2 style="font-size:16px;margin-top:20px">Refund</h2>
   <div class="grid2">
     <div class="field"><label for="refundAmt">Amount ($)</label>
@@ -689,17 +1208,15 @@ function orderSheet(o){
   <div id="sheetError"></div>
   <button class="quiet btn-block" id="sheetClose" type="button">Close</button>`);
   $("sheetClose").onclick=closeSheet;
-  $("sendMsgBtn").onclick=async()=>{
-    const text=$("msgText").value.trim();if(!text)return;
-    try{CD.addMessage(o.id,"restaurant",text);await CD.whenSynced(o.id);
-      toast("Message sent.");closeSheet();render();}
-    catch(e){$("sheetError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
+  $("chatBtn").onclick=()=>chatSheet(o);
+  const sb=$("subBtn");if(sb)sb.onclick=()=>substituteSheet(o);
+  const cb=$("cancelBtn");if(cb)cb.onclick=()=>cancelSheet(o);
   if(canRefund)$("refundBtn").onclick=async()=>{
     const amt=Math.round(parseFloat($("refundAmt").value||"0")*100);
     const reason=$("refundReason").value.trim();
     if(!amt||!reason){$("sheetError").innerHTML=`<div class="note note-err">Enter a refund amount and a reason.</div>`;return;}
     try{CD.refund(o.id,amt,reason,S.role);await CD.whenSynced(o.id);
-      toast("Refund recorded.");closeSheet();render();}
+      toast(amt>=o.totalCents?"Full refund recorded — order leaves Live. Card refund sends with payouts connection.":"Partial refund recorded — order stays live.");closeSheet();render();}
     catch(e){$("sheetError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
 }
 function rejectSheet(o){
@@ -711,7 +1228,7 @@ function rejectSheet(o){
   $("sheetClose").onclick=closeSheet;
   document.querySelectorAll("[data-reject-reason]").forEach(b=>b.onclick=async()=>{
     try{CD.transition(o.id,"rejected","Rejected: "+b.dataset.rejectReason,S.role);
-      await CD.whenSynced(o.id);closeSheet();toast("Order rejected. Full refund recorded.");render();}
+      await CD.whenSynced(o.id);closeSheet();toast("Order rejected. Full refund recorded.");render();showNextAlert();}
     catch(e){S.error=plain(e);closeSheet();render();}});
 }
 function forgotPinSheet(){
@@ -745,7 +1262,7 @@ function signOut(){
   CD.signOut();S.role=null;S.entry="";S.pinStatus=null;S.nav="orders";S.authMode="login";
   S.error="";S.notice="";closeSheet();route();
 }
-async function saveMenuItem(name,price,groupName,desc,existing){
+async function saveMenuItem(name,price,groupName,desc,existing,photoUrl,options){
   name=String(name||"").trim();
   const cents=Math.round(parseFloat(price||"0")*100);
   if(!name)throw new Error("Type the item name first.");
@@ -760,7 +1277,8 @@ async function saveMenuItem(name,price,groupName,desc,existing){
   await CD.upsertMenuItem({id:existing?existing.id:undefined,
     client_key:existing?existing.client_key:undefined,group_id:groupId,
     name,description:desc||"",price_cents:cents,
-    photo_url:existing?existing.photo_url||"":"",is_offer:existing?!!existing.is_offer:false,
+    photo_url:photoUrl!==undefined?photoUrl:(existing?existing.photo_url||"":""),is_offer:existing?!!existing.is_offer:false,
+    ...(options!==undefined?{options}:{}),
     offer:existing?existing.offer||{}:{},tags:existing?existing.tags||[]:[],
     allergen_tags:existing?existing.allergen_tags||[]:[],
     in_stock:existing?!!existing.in_stock:true,sort_order:existing?existing.sort_order||0:menuItems().length});
@@ -781,13 +1299,18 @@ async function setupNext(){
     if(!status().memberRole)await CD.createOwnRestaurant(name,phone);
     await CD.updateRestaurantContent({name,address,phone,
       logo_url:$("rLogo").value.trim()||null,
-      shelf:{gst_hst:$("rGst").value.trim()}});
+      shelf:{gst_hst:$("rGst").value.trim(),
+        ...(pickedAddress&&pickedAddress.text===address
+          ?{location:{lat:pickedAddress.lat,lng:pickedAddress.lng}}:{})}});
   }else if(step===3){
     const open=$("openTime").value,close=$("closeTime").value;
-    if(!open||!close)throw new Error("Pick opening and closing times.");
+    const alwaysAll=$("alwaysOpen")&&$("alwaysOpen").classList.contains("on");
+    const alwaysDays=[...document.querySelectorAll("[data-always-day].on")].map(b=>b.dataset.alwaysDay);
+    if(!alwaysAll&&(!open||!close))throw new Error("Pick opening and closing times.");
     const days=[...document.querySelectorAll("[data-day].on")].map(b=>b.dataset.day);
-    if(!days.length)throw new Error("Pick at least one open day.");
-    const hours={};DAYS.forEach(([d])=>{hours[d]=days.includes(d)?{open,close}:{closed:true};});
+    if(!alwaysAll&&!days.length&&!alwaysDays.length)throw new Error("Pick at least one open day.");
+    const hours={};DAYS.forEach(([d])=>{hours[d]=(alwaysAll||alwaysDays.includes(d))?{always:true}
+      :days.includes(d)?{open,close}:{closed:true};});
     await CD.updateRestaurantContent({hours});
   }else if(step===4){
     if(!menuItems().length)throw new Error("Add at least one menu item with a price to continue.");
@@ -875,12 +1398,22 @@ function bind(){
   on("nextBtn",()=>guard(setupNext));
   document.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{
     b.classList.toggle("on");b.setAttribute("aria-pressed",b.classList.contains("on"));});
+  document.querySelectorAll("[data-always-day]").forEach(b=>b.onclick=()=>{
+    b.classList.toggle("on");b.setAttribute("aria-pressed",b.classList.contains("on"));});
+  on("alwaysOpen",()=>{const el=$("alwaysOpen");el.classList.toggle("on");
+    el.setAttribute("aria-checked",el.classList.contains("on"));
+    if(el.classList.contains("on"))document.querySelectorAll("[data-always-day]")
+      .forEach(b=>{b.classList.add("on");b.setAttribute("aria-pressed","true");});});
+  bindAddressPicker();
   ["swPickup","swDelivery","setPause"].forEach(id=>on(id,()=>{
     const el=$(id);el.classList.toggle("on");
     el.setAttribute("aria-checked",el.classList.contains("on"));
     if(id==="swDelivery"){const card=$("deliveryCard");if(card)card.hidden=!el.classList.contains("on");}}));
   on("addItemBtn",()=>guard(async()=>{
-    await saveMenuItem($("itemName").value,$("itemPrice").value,$("itemGroup").value,"",null);
+    let photoUrl="";
+    const pf=$("itemPhoto");
+    if(pf&&pf.files[0])photoUrl=await CD.uploadImage(await cropSquare(pf.files[0],1),"item");
+    await saveMenuItem($("itemName").value,$("itemPrice").value,$("itemGroup").value,"",null,photoUrl);
     S.notice="Item added to the menu.";}));
   on("pasteBtn",()=>guard(async()=>{
     const lines=$("pasteMenu").value.split(/\n/).map(l=>l.trim()).filter(Boolean);
@@ -916,6 +1449,8 @@ function bind(){
   document.querySelectorAll("[data-money-range]").forEach(b=>b.onclick=()=>{S.moneyRange=b.dataset.moneyRange;render();});
   document.querySelectorAll("[data-open-order]").forEach(b=>b.onclick=()=>{
     const o=CD.getOrder(b.dataset.openOrder);if(o)orderSheet(o);});
+  document.querySelectorAll("[data-chat]").forEach(b=>b.onclick=()=>{
+    const o=CD.getOrder(b.dataset.chat);if(o)chatSheet(o);});
   document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>orderAct(b.dataset.act,b.dataset.id));
   on("resumeBtn",()=>guard(async()=>{CD.setConfig({pausedUntil:0});await CD.whenSettled();}));
   const ms=$("menuSearch");if(ms)ms.oninput=()=>{S.menuSearch=ms.value;render();};
@@ -935,11 +1470,18 @@ function bind(){
     await CD.whenSettled();S.notice=pause?"Orders paused for 30 minutes.":"Today’s settings saved.";
   }));
   on("editSetupBtn",()=>{saveProgress({done:false,step:2});S.step=2;S.screen="setup";render();});
+  on("yourPageBtn",()=>{pageDraft=null;S.nav="yourpage";render();});
+  if(S.nav==="yourpage")bindYourPage();
   on("bankBtn",()=>{S.notice="Bank and payout connection is not switched on yet. It will open with the payment provider from here — never type bank details into CounterDoor.";render();});
 }
 async function orderAct(act,id){
   const o=CD.getOrder(id);if(!o)return;
   if(act==="reject"){rejectSheet(o);return;}
+  if(act==="accept"){armAudio();queueAlert(o,"new");return;}
+  if(act==="startcook"){try{CD.transition(id,"preparing","Start cooking",S.role,
+    {prepMinutes:prepOf(o),promisedReadyAt:new Date(Date.now()+prepOf(o)*60000).toISOString()});
+    render();await CD.whenSynced(id);toast(id+" is being prepared.");}
+    catch(e){S.error=plain(e);render();}return;}
   const map={accept:["preparing","Accepted"],ready:["ready","Mark ready"],
     handed:["delivered","Handed to customer"],pickedup:["delivery","Driver picked up"],
     delivered:["delivered","Delivered"]};
@@ -959,7 +1501,7 @@ async function pressKey(k){
   try{
     const out=await CD.verifyPin(role,pin);
     if(out&&(out.ok===false||out.valid===false))throw new Error("That PIN is not right. Check it and try again.");
-    S.role=role;S.nav="orders";S.error="";S.notice="";
+    S.role=role;S.nav="orders";S.error="";S.notice="";armAudio();setTimeout(()=>checkAlerts(true),50);
     toast(ROLE_LABEL[role]+" access open.");
   }catch(e){S.error=plain(e);}
   finally{S.lockBusy=false;route();}
@@ -975,6 +1517,12 @@ async function pressKey(k){
   await refreshPinStatus();
   route();
   CD.subscribe(async()=>{
+    /* Never wipe a form the owner is typing in (Noor Dec 18 glitch):
+       poll updates wait until the sheet closes / field loses focus. */
+    const ae=document.activeElement;
+    const typing=ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&ae.type!=="checkbox";
+    const sheetOpen=!!document.querySelector("#sheet .sheet");
+    if(typing||sheetOpen){checkAlerts(false);checkNewMessages();return;}
     const before=S.lastKey;
     if(status().signedIn&&status().memberRole&&!S.pinStatus)await refreshPinStatus();
     if(stateKey()!==before||S.screen==="app"||S.screen==="lock"){
@@ -982,8 +1530,12 @@ async function pressKey(k){
         if(stateKey()!==before)route();
       }else route();
     }
+    checkAlerts(false);checkNewMessages();
   });
-  setInterval(()=>{if(S.screen==="app"&&S.nav==="orders")render();},30000);
+  setInterval(()=>{checkAlerts(false);checkNewMessages();
+    const ae=document.activeElement;
+    const busy=(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))||document.querySelector("#sheet .sheet");
+    if(!busy&&S.screen==="app"&&S.nav==="orders"&&!alertCurrent)render();},15000);
   if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
     navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();

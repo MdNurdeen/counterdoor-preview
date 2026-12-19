@@ -25,7 +25,7 @@
     pollMs: OVERRIDE.pollMs || 5000,
     restaurantApp: OVERRIDE.restaurantApp === true,
   };
-  const KEY = "counterdoor-platform-v1";
+  const KEY = CONFIG.restaurantApp ? "counterdoor-restaurant-v2" : "counterdoor-platform-v1";
   const SESSION_KEY = "counterdoor-session-v1";
   const listeners = new Set();
   let channel = null;
@@ -168,8 +168,11 @@
           body: JSON.stringify({ refresh_token: sess.refresh_token }),
         });
         if (res.ok) { sess = await res.json(); setSession(sess); }
-        else setSession(null);
+        else { setSession(null); sess = null; }
       } catch (e) { /* keep old token; request below surfaces the error */ }
+    }
+    if (sess && sess.expires_at && sess.expires_at * 1000 < Date.now() && !sess.refresh_token) {
+      setSession(null); sess = null;
     }
     return "Bearer " + ((sess && sess.access_token) || CONFIG.anonKey);
   }
@@ -246,7 +249,8 @@
       totalCents: r.total_cents,
       payment: { mode: "card", status: status === "awaiting_payment" ? "awaiting_payment" : "paid" },
       scheduledFor: r.scheduled_for || null,
-      prepMinutes: r.prep_minutes || null, forwarded: false, driver: "",
+      acceptedAt: r.accepted_at || null, promisedReadyAt: r.promised_ready_at || null,
+      prepMinutes: r.prep_minutes || null, substituteRequest: r.substitute_request || null, forwarded: false, driver: "",
       messages: (r.messages || []).map((m) => ({ from: m.from, text: m.text, at: m.at })),
       events: r.events || [],
       refund: r.refund_cents > 0 ? { amountCents: r.refund_cents, reason: "", by: "", at: r.updated_at } : null,
@@ -310,6 +314,7 @@
          the shelf still load; the owner sees plain words, never the
          raw database error. */
       try {
+        try { await rpc("expire_stale_unpaid", {}); } catch (e) {}
         const rows = await request(
           "/rest/v1/orders?select=*&order=placed_at.desc&limit=100", { method: "GET" });
         remoteOrders = await memberOrders(rows);
@@ -389,7 +394,8 @@
       address: (r.delivery_address || {}).text || "",
       notes: (r.delivery_address || {}).notes || "",
       allergy: r.allergy_note || "", scheduled_for: r.scheduled_for,
-      prep_minutes: r.prep_minutes, food_cents: r.food_cents,
+      prep_minutes: r.prep_minutes, accepted_at: r.accepted_at,
+      promised_ready_at: r.promised_ready_at, substitute_request: r.substitute_request, food_cents: r.food_cents,
       discount_cents: r.discount_cents, fee_cents: r.delivery_fee_cents,
       tip_cents: r.tip_cents, tax_cents: r.tax_cents, total_cents: r.total_cents,
       rating: r.rating, rating_comment: r.rating_comment,
@@ -528,6 +534,7 @@
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(plainError(
         (data && (data.error_description || data.msg || data.message)) || "Sign-in failed"));
+      mutate((st) => clearRestaurantIdentity(st)); // purge prior account cache first
       setSession(data); // session token only — password is never stored
       membership = null;
       await fetchMembership();
@@ -561,6 +568,7 @@
       if (!res.ok) throw new Error(plainError(
         (data && (data.error_description || data.msg || data.message)) || "Could not create the account"));
       if (data && data.access_token) {
+        mutate((st) => clearRestaurantIdentity(st));
         setSession(data); membership = null;
         await fetchMembership(); await refresh();
         save(load(), false, true);
@@ -597,6 +605,7 @@
         if (errDesc) throw new Error(plainError(decodeURIComponent(errDesc.replace(/\+/g, " "))));
         const access = q.get("access_token"), refreshTok = q.get("refresh_token");
         if (!access) return null;
+        mutate((st) => clearRestaurantIdentity(st));
         setSession({ access_token: access, refresh_token: refreshTok,
           expires_at: Math.floor(Date.now() / 1000) + (parseInt(q.get("expires_in") || "3600", 10) || 3600),
           user: null });
@@ -660,7 +669,33 @@
     syncNow() { return track(refresh()); },
     _flush() { return inflight; },
     getConfig() { return load().config; },
-    getShelf() { return load().shelf || null; },
+    getShelf() {
+      const sh = load().shelf || null;
+      /* Isolation (Noor Dec 18): restaurant app never shows a shelf
+         until membership confirms it is THIS account's restaurant. */
+      if (CONFIG.restaurantApp) {
+        if (!membership || !membership.role || !sh || !sh.restaurant) return null;
+        if (membership.restaurantId && sh.restaurant.id !== membership.restaurantId) return null;
+      }
+      return sh;
+    },
+    async uploadImage(blob, kind) {
+      const rid = load().restaurantUuid || (membership && membership.restaurantId);
+      if (!rid) throw new Error("Restaurant not loaded yet — try again in a moment.");
+      const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
+      const name = rid + "/" + (kind || "item") + "-" + Date.now() + "." + ext;
+      const res = await fetch(CONFIG.supabaseUrl + "/storage/v1/object/counterdoor-images/" + name, {
+        method: "POST",
+        headers: { apikey: CONFIG.anonKey, Authorization: await authHeader(),
+                   "Content-Type": blob.type || "image/jpeg", "x-upsert": "true" },
+        body: blob });
+      if (!res.ok) {
+        let msg = "Photo upload failed. Check the connection and try again.";
+        try { const d = await res.json(); if (d && d.message) msg = plainError(d.message); } catch (e) {}
+        throw new Error(msg);
+      }
+      return CONFIG.supabaseUrl + "/storage/v1/object/public/counterdoor-images/" + name;
+    },
     async updateRestaurantContent(patch) {
       const out = await rpc("member_update_restaurant_content", { p_patch: patch || {} });
       await refresh(); return out;
@@ -800,6 +835,35 @@
           }
         })(), id);
       }
+      return out;
+    },
+    requestSubstitute(id, item, proposal) {
+      const s = load(); const rid = resolveId(s, id);
+      const out = mutate((st) => { const o = findOrder(st, id);
+        if (o) o.substituteRequest = { item, proposal, state: "pending",
+          asked_at: nowIso(), expires_at: new Date(Date.now()+5*60000).toISOString() };
+        return o ? clone(o) : null; });
+      if (out) track((async () => {
+        if (getSession() && s.uuids[rid]) {
+          const ro = mapRemoteOrder(await rpc("member_request_substitute",
+            { p_order_id: s.uuids[rid], p_item: item, p_proposal: proposal }));
+          mutate((st) => mergeRemoteOrders(st, [ro]));
+        } else throw new Error("Restaurant sign-in needed to sync this change");
+      })(), id);
+      return out;
+    },
+    respondSubstitute(id, approve) {
+      const s = load(); const rid = resolveId(s, id);
+      const out = mutate((st) => { const o = findOrder(st, id);
+        if (o && o.substituteRequest) o.substituteRequest.state = approve ? "approved" : "declined";
+        return o ? clone(o) : null; });
+      if (out) track((async () => {
+        if (s.tokens[rid]) {
+          const ro = mapRemoteOrder(await rpc("respond_substitute_by_token",
+            { p_token: s.tokens[rid], p_approve: !!approve }));
+          mutate((st) => mergeRemoteOrders(st, [ro]));
+        } else throw new Error("Tracking link needed to answer");
+      })(), id);
       return out;
     },
     addMessage(id, from, text) {
