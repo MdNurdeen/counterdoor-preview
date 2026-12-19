@@ -1,11 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#166534"><title>CounterDoor — Restaurant app</title>
+<meta name="theme-color" content="#166534"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://rdvoqnplljmwikmqquuw.supabase.co https://photon.komoot.io https://api.stripe.com; frame-src https://js.stripe.com https://hooks.stripe.com; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>CounterDoor — Restaurant app</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
-:root{--ink:#1c1917;--ink2:#57534e;--ink3:#8a8580;--line:#e7e2dc;--line2:#d6d0c8;--bg:#f7f6f4;--surface:#fff;--green:#166534;--green2:#14532d;--greenbg:#eef6f0;--amber:#92400e;--amberbg:#fdf3e3;--red:#b42318;--redbg:#fdf0ef;--r:16px;--rb:12px}
+:root{--ink:#171a17;--ink2:#4b5563;--ink3:#6b7280;--line:#e3e8e3;--line2:#cbd5d1;--bg:#f6f8f7;--surface:#fff;--green:#166534;--green2:#14532d;--greenbg:#eaf4ec;--amber:#92400e;--amberbg:#fdf3e3;--red:#b42318;--redbg:#fdf0ef;--r:16px;--rb:12px;--headbg:rgba(246,248,247,.95);--navbg:rgba(255,255,255,.97);--chipbg:#fff;--tabbg:#e9efec}
 *{box-sizing:border-box}html,body{margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit}button{cursor:pointer}
 .wrap{max-width:520px;margin:0 auto;padding:0 18px}
@@ -128,16 +130,66 @@ footer{padding:22px 18px 34px;text-align:center;color:var(--ink3);font-size:12.5
 .chat-send{height:54px;padding:0 22px;border-radius:999px;background:var(--green);color:#fff;font-weight:800;border:0;flex:none}
 .quick-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 @media(max-width:420px){.grid2{grid-template-columns:1fr 1fr}.grid2.stack{grid-template-columns:1fr}h1{font-size:24px}.card{padding:18px}}
+/* v2.2.0 design pass: cool white, softened rectangles, 44px targets,
+   sticky action bars, dark mode, print receipt */
+.brand-sub{font-size:14px}.step-label{font-size:14px}.field .hint{font-size:14px}
+.account-row{font-size:14px}footer{font-size:13px}.stat .l{font-size:14px}
+.switch-row .d{font-size:14px}.menu-group{font-size:14px}.badge{font-size:12.5px;white-space:nowrap}
+.btn{white-space:nowrap}.btn-row .btn{min-width:0}
+.day{border-radius:12px;min-height:44px;padding:10px 14px}
+.chip{border-radius:12px;min-height:44px;background:var(--chipbg)}
+.sw{width:60px;height:44px;background:transparent}
+.sw::before{content:"";position:absolute;left:3px;top:6px;width:54px;height:32px;border-radius:99px;background:#cbd5d1;transition:background .18s}
+.sw.on{background:transparent}.sw.on::before{background:var(--green)}
+.sw i{top:9px;left:6px;z-index:1}.sw.on i{left:28px}
+.tabs{background:var(--tabbg)}.tab.on{background:var(--surface)}
+.field input,.field select,.field textarea{background:var(--surface);color:var(--ink)}
+.day,.key,.btn-s,.order,.stat{background:var(--surface);color:var(--ink)}
+.app-head{background:var(--headbg)}.bottom-nav{background:var(--navbg)}
+.order.sched{background:var(--bg)}.link-box input{background:var(--bg);color:var(--ink)}
+.note-info{background:var(--tabbg)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(22,101,52,.45);outline-offset:2px}
+.action-bar{position:sticky;bottom:0;background:var(--bg);padding:12px 0 calc(14px + env(safe-area-inset-bottom));z-index:25;margin-top:6px}
+.action-bar .btn-row{margin-top:0}.card .action-bar{background:transparent;padding-bottom:6px}
+.app-head-in{gap:8px}.app-name{flex:1;min-width:0}
+@media(max-width:430px){.online-pill{display:none}}
+@media(max-width:360px){.role-pill{display:none}.app-name{font-size:16px}}
+.order-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;overflow:visible}
+.order-tabs .chip{padding:9px 4px;font-size:13.5px;text-align:center}
+.order .act .btn{padding:0 10px}.order .act .btn-p{flex:1.4}
+.count-line{font-size:14.5px;line-height:1.4}
+.menu-item .n{overflow-wrap:anywhere}
+.toast{bottom:auto;top:calc(10px + env(safe-area-inset-top));display:none;align-items:center;gap:12px;background:#171a17;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.25)}
+.toast button{background:#fff;color:var(--ink);border:0;border-radius:9px;min-height:44px;padding:0 16px;font-weight:750;flex:none}
+.chat-sheet{height:min(92vh,760px)}
+.quick-row{display:grid;grid-template-columns:1fr 1fr}
+.quick-row .chip{white-space:normal;text-align:left;line-height:1.3}
+.field-err{color:var(--red);font-size:14px;margin:6px 0 0;font-weight:600}
+.pw-wrap{position:relative}.pw-wrap input{padding-right:76px}
+.pw-show{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--green);font-weight:700;min-height:44px;padding:0 10px}
+.history-chips{flex-wrap:wrap;overflow:visible}
+#printRoot{display:none}
+@media print{body>*{display:none!important}#printRoot{display:block!important;color:#000;font-size:14px;padding:16px}
+#printRoot h1{font-size:20px}#printRoot .kv{border-bottom:1px solid #999}}
+@media(prefers-color-scheme:dark){
+:root{--ink:#f2f5f2;--ink2:#b6c0b8;--ink3:#93a198;--line:#2b332d;--line2:#435047;--bg:#101511;--surface:#1a211c;--green:#2e9e5b;--green2:#7fd6a4;--greenbg:#173324;--amber:#f5c177;--amberbg:#3a2a12;--red:#ff9d94;--redbg:#3d1a16;--headbg:rgba(16,21,17,.95);--navbg:rgba(26,33,28,.97);--chipbg:#1a211c;--tabbg:#232b25}
+.chip.on{background:#f2f5f2;color:#101511;border-color:#f2f5f2}
+.prep-chip{background:var(--surface);color:var(--ink)}.prep-chip.on{background:#f2f5f2;color:#101511}
+.chat-row.them .chat-msg{background:var(--surface)}
+.btn-danger{background:var(--surface)}
+.progress{background:#2b332d}.key:active{background:#232b25}.badge{background:#2b332d;color:var(--ink2)}.badge.green{background:var(--greenbg);color:var(--green2)}.badge.amber{background:var(--amberbg);color:var(--amber)}.badge.red{background:var(--redbg);color:var(--red)}
+}
+
 </style></head>
 <body>
 <div id="root"></div>
-<div id="sheet"></div><div id="alertRoot"></div>
+<div id="sheet"></div><div id="alertRoot"></div><div id="printRoot"></div>
 <div class="toast" id="toast" role="status"></div>
 <script>window.CounterDoorConfig={restaurantApp:true};</script>
-<script src="counterdoor-engine.js?v=2.1.1"></script>
+<script src="counterdoor-engine.js?v=2.2.0"></script>
 <script>
 "use strict";
-const VERSION="v2.1.1";
+const VERSION="v2.2.0";
 const CD=window.CounterDoorEngine;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -146,9 +198,31 @@ const DAYS=[["mon","Mon"],["tue","Tue"],["wed","Wed"],["thu","Thu"],["fri","Fri"
 const ROLE_LABEL={staff:"Staff",manager:"Manager",owner:"Owner"};
 const S={screen:"boot",authMode:"login",step:2,role:null,lockRole:"staff",entry:"",lockBusy:false,
   pinStatus:null,pinError:"",nav:"orders",orderTab:"live",menuSearch:"",moneyRange:"today",
-  historySearch:"",inviteMode:false,notice:"",error:"",busy:false,setupDone:false,lastKey:"",cooldownUntil:{}};
+  historySearch:"",historyFilter:"all",inviteMode:false,notice:"",error:"",busy:false,setupDone:false,lastKey:"",
+  cooldownUntil:{},triesLeft:{},editingSetup:false,fieldError:null,focusField:"",linkExpired:false,
+  chatOrderId:null,pauseMins:30,lastActivity:Date.now()};
 let toastTimer=null;
-function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display="none",3800);}
+function toast(msg,action){
+  const t=$("toast");t.innerHTML="";
+  const span=document.createElement("span");span.textContent=msg;span.style.flex="1";t.appendChild(span);
+  if(action){const b=document.createElement("button");b.type="button";b.textContent=action.label;
+    b.onclick=()=>{t.style.display="none";action.fn();};t.appendChild(b);}
+  t.style.display="flex";clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.style.display="none",action?8000:3800);
+}
+function fieldFail(id,msg){const e=new Error(msg);e.field=id;throw e;}
+function fieldErr(id){return S.fieldError&&S.fieldError.id===id
+  ?`<p class="field-err" role="alert">${esc(S.fieldError.msg)}</p>`:"";}
+function strictMoneyCents(v){
+  const t=String(v==null?"":v).trim().replace(/^\$/,"");
+  if(!/^\d+(\.\d{1,2})?$/.test(t))return null;
+  return Math.round(parseFloat(t)*100);
+}
+function validEmail(v){return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v||"").trim());}
+function offlineBanner(){
+  const off=(typeof navigator!=="undefined"&&navigator.onLine===false);
+  return off?`<div class="banner banner-amber" role="status">You are offline. Changes will not save until the connection returns.</div>`:"";
+}
 function status(){return CD?CD.status():{signedIn:false,memberRole:null,email:""};}
 function membership(){return CD&&CD.membership?CD.membership():null;}
 function shelf(){return CD&&CD.getShelf?CD.getShelf():null;}
@@ -182,12 +256,16 @@ function route(){
   if(!st.signedIn){S.screen="auth";S.role=null;}
   else if(!st.memberRole){S.screen="setup";S.step=2;}
   else if(st.memberRole!=="owner"&&!pinsReady()){S.screen="waiting";}
-  else if(!setupComplete()||(loadProgress().step&&!loadProgress().done)){
+  else if(!setupComplete()||S.editingSetup||(S.screen==="setup"&&S.step>=6)){
+    /* A3: a completed setup never traps the owner in the wizard on
+       reload/sign-in; edit mode is an in-session flag with an exit. */
     S.screen="setup";
-    const p=loadProgress();
-    if(p.step&&p.step>=2&&p.step<=7)S.step=p.step;
-    else{const r=rest(),sh=shelf();
-      S.step=!(r&&r.address&&r.phone)?2:!(sh&&(sh.items||[]).length)?4:!pinsReady()?6:7;}
+    if(!S.editingSetup){
+      const p=loadProgress();
+      if(p.step&&p.step>=2&&p.step<=7&&!setupComplete())S.step=p.step;
+      else{const r=rest(),sh=shelf();
+        S.step=!(r&&r.address&&r.phone)?2:!(sh&&(sh.items||[]).length)?4:!pinsReady()?6:7;}
+    }
   }
   else if(!S.role){S.screen="lock";}
   else{S.screen="app";}
@@ -199,22 +277,40 @@ function stateKey(){
   return [st.signedIn,st.memberRole,r?r.slug:"",pinsReady(),S.screen,S.step,S.role].join("|");
 }
 function captureForm(){
-  const vals={};let focus=null;
+  const vals={},switches={},days={};let focus=null;
   document.querySelectorAll("#root input,#root textarea,#root select").forEach(el=>{
-    if(el.id){
-      /* Only preserve values the owner actually changed. Capturing an
-         untouched blank and restoring it after the shelf arrives
-         overwrote DB-prefilled identity fields (Noor, Dec 18). */
-      const untouched=el.type==="checkbox"?el.checked===el.defaultChecked:el.value===el.defaultValue;
-      if(!untouched)vals[el.id]=el.type==="checkbox"?el.checked:el.value;
-      if(document.activeElement===el)focus=el.id;}});
-  return{vals,focus};
+    if(!el.id||el.type==="file")return; /* A2: never capture/restore file inputs */
+    const untouched=el.type==="checkbox"?el.checked===el.defaultChecked:el.value===el.defaultValue;
+    if(!untouched)vals[el.id]=el.type==="checkbox"?el.checked:el.value;
+    if(document.activeElement===el)focus=el.id;});
+  /* A1: switch + day-pill state is form state. Capturing it before
+     any re-render is what makes Pause/pickup/delivery/hours persist. */
+  document.querySelectorAll('#root [role="switch"][id]').forEach(el=>switches[el.id]=el.classList.contains("on"));
+  document.querySelectorAll("#root [data-day],#root [data-always-day],#root [data-set-day],#root [data-set-always-day],#root [data-pause-mins]").forEach(el=>{
+    const k=el.dataset.day?"day:"+el.dataset.day:el.dataset.alwaysDay?"always:"+el.dataset.alwaysDay
+      :el.dataset.setDay?"setday:"+el.dataset.setDay:el.dataset.setAlwaysDay?"setalways:"+el.dataset.setAlwaysDay
+      :"pause:"+el.dataset.pauseMins;
+    days[k]=el.classList.contains("on");});
+  return{vals,focus,switches,days};
 }
 function restoreForm(c){
   if(!c)return;
-  Object.entries(c.vals).forEach(([id,v])=>{const el=$(id);if(!el)return;
+  Object.entries(c.vals||{}).forEach(([id,v])=>{const el=$(id);
+    if(!el||el.type==="file")return;
     if(el.type==="checkbox")el.checked=!!v;else if(el.value!==v)el.value=v;});
-  if(c.focus&&$(c.focus)){const el=$(c.focus);el.focus();
+  Object.entries(c.switches||{}).forEach(([id,on])=>{const el=$(id);if(!el)return;
+    el.classList.toggle("on",!!on);el.setAttribute("aria-checked",!!on);});
+  Object.entries(c.days||{}).forEach(([k,on])=>{
+    const [kind,val]=k.split(":");
+    const el=document.querySelector(kind==="day"?`[data-day="${val}"]`
+      :kind==="always"?`[data-always-day="${val}"]`
+      :kind==="setday"?`[data-set-day="${val}"]`
+      :kind==="setalways"?`[data-set-always-day="${val}"]`:`[data-pause-mins="${val}"]`);
+    if(el){el.classList.toggle("on",!!on);el.setAttribute("aria-pressed",!!on);}});
+  const dc=$("deliveryCard"),sd=$("swDelivery");
+  if(dc&&sd)dc.hidden=!sd.classList.contains("on");
+  const focusId=S.focusField||c.focus;S.focusField="";
+  if(focusId&&$(focusId)){const el=$(focusId);el.focus();
     try{el.setSelectionRange(el.value.length,el.value.length);}catch(e){}}
 }
 function render(){
@@ -235,13 +331,13 @@ function brand(sub){
   return `<div class="top"><div class="logo" aria-hidden="true">C</div>
     <div><div class="brand">CounterDoor</div><div class="brand-sub">${esc(sub||"Restaurant app")}</div></div></div>`;
 }
-function accountRow(){
+function accountRow(hideEmail){
   const st=status();
-  return `<div class="account-row"><span>Signed in as <b>${esc(st.email||"owner")}</b></span><span class="spacer"></span>
+  return `<div class="account-row"><span>${hideEmail?"Restaurant account on this device":"Signed in as <b>"+esc(st.email||"owner")+"</b>"}</span><span class="spacer"></span>
     <button class="quiet" id="signOutBtn" type="button">Sign out</button></div>`;
 }
 function errNote(){return S.error?`<div class="note note-err" role="alert">${esc(S.error)}</div>`:"";}
-function okNote(){return S.notice?`<div class="note note-ok">${esc(S.notice)}</div>`:"";}
+function okNote(){return !S.error&&S.notice?`<div class="note note-ok">${esc(S.notice)}</div>`:"";}
 
 /* ---------- 1 · Account ---------- */
 function viewAuth(){
@@ -253,30 +349,37 @@ function viewAuth(){
     <button class="tab ${!create?"on":""}" id="tabLogin" type="button">Log in</button>
     <button class="tab ${create?"on":""}" id="tabCreate" type="button">Create account</button>
   </div>
-  ${errNote()}${okNote()}
+  ${offlineBanner()}${errNote()}${okNote()}
   <div class="field"><label for="email">Email</label>
-    <input id="email" type="email" autocomplete="username" inputmode="email" placeholder="owner@example.com"></div>
+    <input id="email" type="email" autocomplete="username" inputmode="email" placeholder="owner@example.com">${fieldErr("email")}</div>
   <div class="field"><label for="password">Password</label>
-    <input id="password" type="password" autocomplete="${create?"new-password":"current-password"}" placeholder="Password"></div>
+    <div class="pw-wrap"><input id="password" type="password" autocomplete="${create?"new-password":"current-password"}" placeholder="Password">
+    <button class="pw-show" data-show-pw="password" type="button">Show</button></div>${fieldErr("password")}</div>
   <button class="btn btn-p btn-block" id="authBtn" type="button" ${S.busy?"disabled":""}>${S.busy?"Please wait…":create?"Create account":"Log in"}</button>
-  <button class="btn btn-s btn-block" id="googleBtn" type="button" style="margin-top:10px">Continue with Google</button>
+  <button class="btn btn-s btn-block" id="googleBtn" type="button" style="margin-top:10px">${googleG()} Continue with Google</button>
+  ${S.linkExpired?`<button class="btn btn-s btn-block" id="resendBtn" type="button" style="margin-top:10px">Resend confirmation email</button>
+  <p class="sub" style="margin-top:10px">For a password reset link, type your email above and tap Forgot password.</p>`:""}
   ${create?"":`<div style="text-align:center;margin-top:6px"><button class="quiet" id="forgotBtn" type="button">Forgot password?</button></div>`}
   <footer>CounterDoor restaurant app · ${VERSION}</footer></div>`;
 }
+function googleG(){return `<svg width="19" height="19" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>`;}
 function viewRecovery(){
   return `<div class="wrap">${brand()}${accountRow()}
   <h1>Choose a new password</h1><p class="sub">Use at least 8 characters.</p>
-  ${errNote()}${okNote()}
+  ${offlineBanner()}${errNote()}${okNote()}
   <div class="field"><label for="newPassword">New password</label>
-    <input id="newPassword" type="password" autocomplete="new-password" placeholder="New password"></div>
+    <div class="pw-wrap"><input id="newPassword" type="password" autocomplete="new-password" placeholder="New password">
+    <button class="pw-show" data-show-pw="newPassword" type="button">Show</button></div>${fieldErr("newPassword")}</div>
   <button class="btn btn-p btn-block" id="savePasswordBtn" type="button">Save new password</button>
   <footer>CounterDoor restaurant app · ${VERSION}</footer></div>`;
 }
 function viewWaiting(){
   const r=rest();
   return `<div class="wrap">${brand(r?r.name:"Restaurant app")}${accountRow()}
+  ${offlineBanner()}${errNote()}
   <div class="card"><h2>Setup is not finished yet</h2>
-  <p>The owner needs to finish setup and create the staff PINs before this device can open the order app.</p></div>
+  <p>The owner needs to finish setup and create the staff PINs before this device can open the order app. This screen checks again on its own.</p>
+  <button class="btn btn-p btn-block" id="waitingRetryBtn" type="button">Check again</button></div>
   <footer>CounterDoor restaurant app · ${VERSION}</footer></div>`;
 }
 
@@ -286,18 +389,20 @@ function viewSetup(){
   const step=S.step;
   const body=step===2?setupIdentity():step===3?setupHours():step===4?setupMenu():
     step===5?setupOrdering():step===6?setupPins():setupLink();
-  return `<div class="wrap">${brand("Set up your restaurant")}${accountRow()}
-  <div class="step-label" style="margin-top:10px">Step ${step} of 7 · ${STEP_TITLES[step]}</div>
-  <div class="progress"><i style="width:${Math.round(step/7*100)}%"></i></div>
-  ${errNote()}${okNote()}${body}
+  return `<div class="wrap">${brand(S.editingSetup?"Edit restaurant setup":"Set up your restaurant")}${accountRow()}
+  <div class="step-label" style="margin-top:10px">Step ${step-1} of 6</div>
+  <div class="progress"><i style="width:${Math.round((step-1)/6*100)}%"></i></div>
+  ${S.editingSetup?`<button class="quiet" id="exitSetupBtn" type="button">Back to app</button>`:""}
+  ${offlineBanner()}${offlineBanner()}${errNote()}${okNote()}${body}
   <footer>Progress saves as you go · ${VERSION}</footer></div>`;
 }
 function setupNav(nextLabel,opts){
   opts=opts||{};
-  return `<div class="btn-row">
+  return `<div class="action-bar"><div class="btn-row">
     ${S.step>2?`<button class="btn btn-s" id="backBtn" type="button">Back</button>`:""}
+    ${S.editingSetup?`<button class="btn btn-s" id="cancelSetupBtn" type="button">Cancel</button>`:""}
     <button class="btn btn-p" id="nextBtn" type="button" ${S.busy?"disabled":""}>${S.busy?"Saving…":esc(nextLabel)}</button></div>
-    ${opts.skip?`<div style="text-align:center"><button class="quiet" id="skipBtn" type="button">${esc(opts.skip)}</button></div>`:""}`;
+    ${opts.skip?`<div style="text-align:center"><button class="quiet" id="skipBtn" type="button">${esc(opts.skip)}</button></div>`:""}</div>`;
 }
 function setupIdentity(){
   const r=rest()||{},sh=cfg().shelf||{};
@@ -306,22 +411,22 @@ function setupIdentity(){
   <p class="sub">The basics customers see. Logo and GST/HST can wait.</p>
   <div class="card">
     <div class="field"><label for="rName">Restaurant name</label>
-      <input id="rName" type="text" autocomplete="organization" placeholder="e.g. Punjabi Kitchen" value="${esc(r.name||"")}"></div>
+      <input id="rName" type="text" autocomplete="organization" placeholder="e.g. Punjabi Kitchen" value="${esc(r.name||"")}">${fieldErr("rName")}</div>
     <div class="field"><label for="rAddress">Address</label>
       <input id="rAddress" type="text" autocomplete="street-address" placeholder="Start typing your address…" value="${esc(r.address||"")}">
       <div id="addrSuggest" role="listbox" hidden></div>
-      <p class="hint" id="addrHint">Pick a suggestion to pin your location for delivery distance, or type it yourself. Address search © OpenStreetMap contributors.</p></div>
+      <p class="hint" id="addrHint">Pick a suggestion to pin your location for delivery distance, or type it yourself. Address search © OpenStreetMap contributors.</p>${fieldErr("rAddress")}</div>
     <div class="field"><label for="rPhone">Restaurant phone</label>
-      <input id="rPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="902-555-0100" value="${esc(r.phone||"")}"></div>
+      <input id="rPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="902-555-0100" value="${esc(r.phone||"")}">${fieldErr("rPhone")}</div>
     <div class="grid2 stack">
       <div class="field"><label for="rLogo">Logo link <span class="hint">optional</span></label>
-        <input id="rLogo" type="url" placeholder="https://…" value="${esc(cfg().logo_url||"")}"></div>
+        <input id="rLogo" type="url" placeholder="https://…" value="${esc(cfg().logo_url||"")}">${fieldErr("rLogo")}</div>
       <div class="field"><label for="rGst">GST/HST number <span class="hint">optional</span></label>
-        <input id="rGst" type="text" placeholder="Add later if unsure" value="${esc(sh.gst_hst||"")}"></div>
+        <input id="rGst" type="text" placeholder="Add later if unsure" value="${esc(sh.gst_hst||"")}">${fieldErr("rGst")}</div>
     </div>
   </div>
   ${noRest?`<div class="note note-info">Joining a restaurant that already exists?
-    <button class="quiet" id="inviteToggle" type="button" style="min-height:0;padding:2px">Use an invite code</button></div>
+    <button class="quiet" id="inviteToggle" type="button">Use an invite code</button></div>
     ${S.inviteMode?`<div class="card"><div class="field"><label for="inviteCode">Invite code</label>
       <input id="inviteCode" type="text" autocapitalize="characters" spellcheck="false" placeholder="CD-XXXXX-XXXXX"></div>
       <button class="btn btn-s btn-block" id="inviteBtn" type="button">Join with invite code</button></div>`:""}`:""}
@@ -333,24 +438,45 @@ function hoursPrefill(){
   const openDays=DAYS.filter(([d])=>h[d]&&h[d].open&&!h[d].closed).map(([d])=>d);
   return{open:first.open,close:first.close,days:openDays.length?openDays:DAYS.map(([d])=>d)};
 }
-function setupHours(){
+function hoursFields(p){
+  p=p||"";
   const hp=hoursPrefill();
   const alwaysDays=DAYS.filter(([d])=>{const h=(cfg().hours||{})[d];return h&&h.always;}).map(([d])=>d);
-  return `<h1>Opening hours</h1>
-  <p class="sub">One set of hours for now. Holiday changes live in Settings later.</p>
-  <div class="card">
-    ${switchRow("alwaysOpen","Always open (24 hours)","Every day, around the clock. Pause orders still overrides.",alwaysDays.length===7)}
+  const overnight=hp.close<=hp.open;
+  return `<div class="card">
+    ${switchRow(p+"alwaysOpen","Always open (24 hours)","Every day, around the clock. Pause orders still overrides.",alwaysDays.length===7)}
     <div class="field"><label>Or 24 hours on these days only</label>
       <div class="days">${DAYS.map(([d,label])=>
-        `<button class="day ${alwaysDays.includes(d)?"on":""}" data-always-day="${d}" type="button" aria-pressed="${alwaysDays.includes(d)}">${label} 24h</button>`).join("")}</div></div>
+        `<button class="day ${alwaysDays.includes(d)?"on":""}" data-${p}always-day="${d}" type="button" aria-pressed="${alwaysDays.includes(d)}">${label} 24h</button>`).join("")}</div></div>
     <div class="grid2">
-      <div class="field"><label for="openTime">Opens</label><input id="openTime" type="time" value="${esc(hp.open)}"></div>
-      <div class="field"><label for="closeTime">Closes</label><input id="closeTime" type="time" value="${esc(hp.close)}"></div>
+      <div class="field"><label for="${p}openTime">Opens</label><input id="${p}openTime" type="time" value="${esc(hp.open)}"></div>
+      <div class="field"><label for="${p}closeTime">Closes</label><input id="${p}closeTime" type="time" value="${esc(hp.close)}">${fieldErr(p+"closeTime")}</div>
     </div>
+    <p class="hint" id="${p}overnightHint">${overnight?"Closing time is after midnight — for example 10:00 a.m. to 2:00 a.m. the next morning.":"If you close after midnight, set the closing time to the early-morning time, for example 2:00 a.m."}</p>
     <div class="field"><label>Open on</label>
       <div class="days">${DAYS.map(([d,label])=>
-        `<button class="day ${hp.days.includes(d)?"on":""}" data-day="${d}" type="button" aria-pressed="${hp.days.includes(d)}">${label}</button>`).join("")}</div></div>
-  </div>
+        `<button class="day ${hp.days.includes(d)?"on":""}" data-${p}day="${d}" type="button" aria-pressed="${hp.days.includes(d)}">${label}</button>`).join("")}</div>
+      ${fieldErr(p+"openDays")}</div>
+    <p class="hint">One set of hours for every open day. For a holiday, pause orders that day from Settings → Today.</p>
+  </div>`;
+}
+function readHours(p){
+  p=p||"";
+  const open=$(p+"openTime").value,close=$(p+"closeTime").value;
+  const alwaysAll=$(p+"alwaysOpen")&&$(p+"alwaysOpen").classList.contains("on");
+  const alwaysDays=[...document.querySelectorAll(`[data-${p}always-day].on`)].map(b=>b.dataset[p+"alwaysDay"]||b.getAttribute("data-"+p+"always-day"));
+  if(!alwaysAll&&(!open||!close))fieldFail(p+"closeTime","Pick opening and closing times.");
+  if(!alwaysAll&&open===close)fieldFail(p+"closeTime","Opening and closing times are the same. Pick different times, or turn on Always open.");
+  const days=[...document.querySelectorAll(`[data-${p}day].on`)].map(b=>b.getAttribute("data-"+p+"day"));
+  if(!alwaysAll&&!days.length&&!alwaysDays.length)fieldFail(p+"openDays","Pick at least one open day.");
+  const hours={};DAYS.forEach(([d])=>{hours[d]=(alwaysAll||alwaysDays.includes(d))?{always:true}
+    :days.includes(d)?{open,close}:{closed:true};});
+  return{hours,overnight:!alwaysAll&&close<open};
+}
+function setupHours(){
+  return `<h1>Opening hours</h1>
+  <p class="sub">When customers can order.</p>
+  ${hoursFields("")}
   ${setupNav("Save and continue")}`;
 }
 function menuGroups(){const sh=shelf();return sh&&sh.groups?sh.groups:[];}
@@ -362,7 +488,9 @@ function setupMenu(){
     const gi=items.filter(i=>i.group_id===g.id);
     if(!gi.length)return"";
     return `<div class="menu-group">${esc(g.name)}</div>`+gi.map(i=>
-      `<div class="menu-item"><span class="grow"><span class="n">${esc(i.name)}</span></span><span class="p">${money(i.price_cents)}</span></div>`).join("");
+      `<div class="menu-item"><span class="grow"><span class="n">${esc(i.name)}</span><br><span class="p">${money(i.price_cents)}</span></span>
+       <button class="quiet" data-wiz-edit="${esc(i.id)}" type="button">Edit</button>
+       <button class="quiet" data-wiz-del="${esc(i.id)}" type="button">Delete</button></div>`).join("");
   }).join("");
   const ungrouped=items.filter(i=>!gname[i.group_id]);
   return `<h1>Your menu</h1>
@@ -370,13 +498,15 @@ function setupMenu(){
   <div class="card">
     ${items.length?`<p style="margin-top:0"><b>${items.length} item${items.length===1?"":"s"}</b> on the menu.</p>
       <div class="menu-list">${list}${ungrouped.length?`<div class="menu-group">Menu</div>`+ungrouped.map(i=>
-        `<div class="menu-item"><span class="grow"><span class="n">${esc(i.name)}</span></span><span class="p">${money(i.price_cents)}</span></div>`).join(""):""}</div>`
+        `<div class="menu-item"><span class="grow"><span class="n">${esc(i.name)}</span><br><span class="p">${money(i.price_cents)}</span></span>
+         <button class="quiet" data-wiz-edit="${esc(i.id)}" type="button">Edit</button>
+         <button class="quiet" data-wiz-del="${esc(i.id)}" type="button">Delete</button></div>`).join(""):""}</div>`
       :`<p style="margin-top:0">No items yet. Add your first item below, or paste a list.</p>`}
   </div>
   <div class="card"><h2>Add an item</h2>
-    <div class="field"><label for="itemName">Item name</label><input id="itemName" type="text" placeholder="e.g. Butter Chicken"></div>
+    <div class="field"><label for="itemName">Item name</label><input id="itemName" type="text" placeholder="e.g. Butter Chicken">${fieldErr("itemName")}</div>
     <div class="grid2">
-      <div class="field"><label for="itemPrice">Price ($)</label><input id="itemPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="16.99"></div>
+      <div class="field"><label for="itemPrice">Price ($)</label><input id="itemPrice" type="text" inputmode="decimal" placeholder="16.99">${fieldErr("itemPrice")}</div>
       <div class="field"><label for="itemGroup">Group</label>
         <input id="itemGroup" type="text" list="groupList" placeholder="Mains">
         <datalist id="groupList">${groups.map(g=>`<option value="${esc(g.name)}">`).join("")}</datalist></div>
@@ -388,47 +518,95 @@ function setupMenu(){
       <textarea id="pasteMenu" placeholder="Butter Chicken | 16.99 | Mains&#10;Garlic Naan | 4.49 | Breads"></textarea></div>
     <button class="btn btn-s btn-block" id="pasteBtn" type="button">Add pasted items</button>
   </div>
-  ${setupNav(items.length?"Save and continue":"Add at least one item to continue")}`;
+  ${items.length?"":`<p class="hint">Add at least one item to continue.</p>`}${setupNav("Save and continue")}`;
 }
 function switchRow(id,title,desc,on){
   return `<div class="switch-row"><span class="grow"><span class="t">${esc(title)}</span>
     ${desc?`<br><span class="d">${esc(desc)}</span>`:""}</span>
     <button class="sw ${on?"on":""}" id="${id}" type="button" role="switch" aria-checked="${!!on}" aria-label="${esc(title)}"><i></i></button></div>`;
 }
-function setupOrdering(){
+function orderingFields(p){
+  p=p||"";
   const c=cfg();
   const pickup=c.pickup_enabled!==false,delivery=c.delivery_enabled!==false;
   const zone=c.delivery_zone||{};
+  return `<div class="card">
+    ${switchRow(p+"swPickup","Pickup","Customers collect at the counter",pickup)}
+    ${switchRow(p+"swDelivery","Delivery","Orders go out with a delivery company",delivery)}
+    ${fieldErr(p+"swDelivery")}
+    <div class="grid2">
+      <div class="field"><label for="${p}prepMin">Prep time (minutes)</label>
+        <input id="${p}prepMin" type="number" min="1" max="180" inputmode="numeric" value="${esc(c.prep_default_min||25)}">${fieldErr(p+"prepMin")}</div>
+      <div class="field"><label for="${p}taxRate">Tax rate (%)</label>
+        <input id="${p}taxRate" type="number" min="0" max="30" step="0.01" inputmode="decimal" value="${esc(((c.tax_rate_bp||1500)/100).toFixed(2).replace(/\.?0+$/,"")||"15")}">${fieldErr(p+"taxRate")}</div>
+    </div>
+    <div class="field"><label for="${p}minimum">Minimum order ($) <span class="hint">0 for none</span></label>
+      <input id="${p}minimum" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(((c.minimum_order_cents==null?1500:c.minimum_order_cents)/100).toFixed(2))}">${fieldErr(p+"minimum")}</div>
+  </div>
+  <div class="card" id="${p}deliveryCard" ${delivery?"":"hidden"}><h2>Delivery area and fee</h2>
+    <div class="field"><label for="${p}zoneLabel">Area you deliver to</label>
+      <input id="${p}zoneLabel" type="text" placeholder="e.g. Halifax peninsula and nearby" value="${esc(zone.label||"")}"></div>
+    <div class="grid2">
+      <div class="field"><label for="${p}feeBase">Base fee ($)</label>
+        <input id="${p}feeBase" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(((c.fee_base_cents||500)/100).toFixed(2))}">${fieldErr(p+"feeBase")}</div>
+      <div class="field"><label for="${p}feeKm">Covers up to (km)</label>
+        <input id="${p}feeKm" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(c.fee_base_km||3)}">${fieldErr(p+"feeKm")}</div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="${p}feePerKm">Extra per km ($)</label>
+        <input id="${p}feePerKm" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(((c.fee_per_km_cents||100)/100).toFixed(2))}">${fieldErr(p+"feePerKm")}</div>
+      <div class="field"><label for="${p}zoneMax">Farthest delivery (km)</label>
+        <input id="${p}zoneMax" type="number" min="1" step="1" inputmode="numeric" value="${esc(zone.max_km||20)}">${fieldErr(p+"zoneMax")}</div>
+    </div>
+  </div>`;
+}
+function readOrdering(p){
+  p=p||"";
+  const pickup=$(p+"swPickup").classList.contains("on");
+  const delivery=$(p+"swDelivery").classList.contains("on");
+  if(!pickup&&!delivery)fieldFail(p+"swDelivery","Turn on pickup, delivery, or both.");
+  /* Blank = keep the saved value. Typed 0 for tax/fee is never sent
+     as a silent zero (money rule) — plain message instead. Minimum
+     0 is the one allowed zero: it means no minimum. */
+  const num=(id,label,opts)=>{
+    opts=opts||{};const raw=$(p+id).value.trim();
+    if(raw==="")return null;
+    const v=Number(raw);
+    if(!isFinite(v))fieldFail(p+id,label+" must be a number.");
+    if(v<0)fieldFail(p+id,label+" cannot be below 0.");
+    if(opts.noZero&&v===0)fieldFail(p+id,label+" cannot be set to 0 here — the saved amount stays. Leave it blank to keep the current amount.");
+    if(opts.max!=null&&v>opts.max)fieldFail(p+id,label+" looks too high. Check it and try again.");
+    return v;
+  };
+  const prepRaw=$(p+"prepMin").value.trim();
+  if(prepRaw==="")fieldFail(p+"prepMin","Type the prep time in minutes, between 1 and 180.");
+  const prep=parseInt(prepRaw,10);
+  if(!(prep>=1&&prep<=180))fieldFail(p+"prepMin","Prep time must be between 1 and 180 minutes.");
+  const patch={pickup_enabled:pickup,delivery_enabled:delivery,prep_default_min:prep};
+  const tax=num("taxRate","Tax rate",{noZero:true,max:30});
+  if(tax!=null)patch.tax_rate_bp=Math.round(tax*100);
+  const min=num("minimum","Minimum order",{});
+  if(min!=null)patch.minimum_order_cents=Math.round(min*100);
+  if(delivery){
+    const fb=num("feeBase","Base fee",{noZero:true});
+    if(fb!=null)patch.fee_base_cents=Math.round(fb*100);
+    const fk=num("feeKm","Base distance",{noZero:true,max:100});
+    if(fk!=null)patch.fee_base_km=fk;
+    const fp=num("feePerKm","Extra per km",{noZero:true});
+    if(fp!=null)patch.fee_per_km_cents=Math.round(fp*100);
+    const zm=num("zoneMax","Farthest delivery",{noZero:true,max:200});
+    const oldZone=cfg().delivery_zone||{};
+    const label=$(p+"zoneLabel").value.trim();
+    patch.delivery_zone={...oldZone,
+      label:label||oldZone.label||"",
+      max_km:zm!=null?zm:(oldZone.max_km||20)};
+  }
+  return patch;
+}
+function setupOrdering(){
   return `<h1>Ordering basics</h1>
   <p class="sub">How customers can order, and what they pay.</p>
-  <div class="card">
-    ${switchRow("swPickup","Pickup","Customers collect at the counter",pickup)}
-    ${switchRow("swDelivery","Delivery","Orders go out with a delivery company",delivery)}
-    <div class="grid2">
-      <div class="field"><label for="prepMin">Prep time (minutes)</label>
-        <input id="prepMin" type="number" min="1" max="180" inputmode="numeric" value="${esc(c.prep_default_min||25)}"></div>
-      <div class="field"><label for="taxRate">Tax rate (%)</label>
-        <input id="taxRate" type="number" min="0" max="30" step="0.01" inputmode="decimal" value="${esc(((c.tax_rate_bp||1500)/100).toFixed(2).replace(/\.?0+$/,"")||"15")}"></div>
-    </div>
-    <div class="field"><label for="minimum">Minimum order ($) <span class="hint">0 for none</span></label>
-      <input id="minimum" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(((c.minimum_order_cents==null?1500:c.minimum_order_cents)/100).toFixed(2))}"></div>
-  </div>
-  <div class="card" id="deliveryCard" ${delivery?"":"hidden"}><h2>Delivery area and fee</h2>
-    <div class="field"><label for="zoneLabel">Area you deliver to</label>
-      <input id="zoneLabel" type="text" placeholder="e.g. Halifax peninsula and nearby" value="${esc(zone.label||"")}"></div>
-    <div class="grid2">
-      <div class="field"><label for="feeBase">Base fee ($)</label>
-        <input id="feeBase" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(((c.fee_base_cents||500)/100).toFixed(2))}"></div>
-      <div class="field"><label for="feeKm">Covers up to (km)</label>
-        <input id="feeKm" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(c.fee_base_km||3)}"></div>
-    </div>
-    <div class="grid2">
-      <div class="field"><label for="feePerKm">Extra per km ($)</label>
-        <input id="feePerKm" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(((c.fee_per_km_cents||100)/100).toFixed(2))}"></div>
-      <div class="field"><label for="zoneMax">Farthest delivery (km)</label>
-        <input id="zoneMax" type="number" min="1" step="1" inputmode="numeric" value="${esc(zone.max_km||20)}"></div>
-    </div>
-  </div>
+  ${orderingFields("")}
   ${setupNav("Save and continue")}`;
 }
 function setupPins(){
@@ -436,13 +614,13 @@ function setupPins(){
   const row=(role,set)=>`<div class="field"><label for="pin-${role}">${ROLE_LABEL[role]} PIN
     ${set?`<span class="badge green">already set</span>`:""}</label>
     <input id="pin-${role}" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6"
-      placeholder="${set?"Leave blank to keep":"6 digits"}"></div>`;
+      placeholder="${set?"Leave blank to keep":"6 digits"}">${fieldErr("pin-"+role)}</div>`;
   return `<h1>Staff access</h1>
   <p class="sub">Three different 6-digit PINs for the shared tablet. Staff see orders and stock; managers can refund; the owner sees everything.</p>
   <div class="card">
     ${row("staff",p.staff_set)}${row("manager",p.manager_set)}${row("owner",p.owner_set)}
     <div class="field"><label for="ownerPhone">Owner recovery phone <span class="hint">optional, for a forgotten owner PIN</span></label>
-      <input id="ownerPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="902-555-0100"></div>
+      <input id="ownerPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="902-555-0100" value="${esc((cfg().shelf||{}).owner_phone||"")}">${fieldErr("ownerPhone")}</div>
     <p style="margin-bottom:0">PINs are stored hashed on the server, never on this device. Five wrong tries pause that login.</p>
   </div>
   ${setupNav("Save PINs and continue")}`;
@@ -470,25 +648,34 @@ function setupLink(){
 }
 
 /* ---------- Daily PIN lock ---------- */
+function cooldownLeftMs(role){return Math.max(0,(S.cooldownUntil[role]||0)-Date.now());}
 function viewLock(){
   const r=rest();
+  const cool=cooldownLeftMs(S.lockRole);
+  const tries=S.triesLeft[S.lockRole];
   const tabs=["staff","manager","owner"].map(role=>{
     const allowed=CD.roleAllowed(role);
     return `<button class="tab ${S.lockRole===role?"on":""}" data-lock-role="${role}" type="button"
       ${allowed?"":"disabled"}>${ROLE_LABEL[role]}</button>`;}).join("");
+  const capNote=CD.roleAllowed("owner")?""
+    :`<p class="sub" style="text-align:center">This device is signed in as ${esc(status().memberRole||"staff")}, so higher logins are locked here.</p>`;
   const keys=["1","2","3","4","5","6","7","8","9","","0","back"].map(k=>{
     if(k==="")return`<span class="key key-blank"></span>`;
-    if(k==="back")return`<button class="key" data-key="back" type="button" aria-label="Delete last digit">⌫</button>`;
-    return`<button class="key" data-key="${k}" type="button">${k}</button>`;}).join("");
-  return `<div class="lock">${brand(r?r.name:"Restaurant app")}${accountRow()}
+    if(k==="back")return`<button class="key" data-key="back" type="button" aria-label="Delete last digit" ${cool||S.lockBusy?"disabled":""}>
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="m12 9.5 5 5M17 9.5l-5 5"/></svg></button>`;
+    return`<button class="key" data-key="${k}" type="button" ${cool||S.lockBusy?"disabled":""}>${k}</button>`;}).join("");
+  return `<div class="lock">${brand(r?r.name:"Restaurant app")}${accountRow(true)}
   <h1 style="text-align:center">${ROLE_LABEL[S.lockRole]} login</h1>
   <p class="sub" style="text-align:center;margin-bottom:0">Enter the 6-digit ${ROLE_LABEL[S.lockRole].toLowerCase()} PIN.</p>
-  ${errNote()}${okNote()}
-  <div class="tabs" role="tablist">${tabs}</div>
+  ${offlineBanner()}${errNote()}${okNote()}
+  <div class="tabs" role="tablist">${tabs}</div>${capNote}
+  ${cool?`<div class="note note-amber" role="alert">Paused after wrong tries — try again in ${Math.ceil(cool/1000)} seconds.</div>`
+    :tries!=null&&tries<5?`<p class="sub" style="text-align:center">${tries} ${tries===1?"try":"tries"} left before this login pauses.</p>`:""}
   <div class="dots">${Array.from({length:6},(_,i)=>`<span class="dot ${i<S.entry.length?"f":""}"></span>`).join("")}</div>
   <div class="pad">${keys}</div>
   ${S.lockRole==="owner"?`<div style="text-align:center;margin-top:10px">
-    <button class="quiet" id="forgotPinBtn" type="button">Forgot owner PIN?</button></div>`:""}
+    <button class="quiet" id="forgotPinBtn" type="button">Forgot owner PIN?</button></div>`
+    :`<p class="sub" style="text-align:center;margin-top:12px">Forgot the ${ROLE_LABEL[S.lockRole].toLowerCase()} PIN? The owner can reset it in Settings.</p>`}
   <footer>${esc(r?r.name:"")} · ${VERSION}</footer></div>`;
 }
 
@@ -510,11 +697,13 @@ function viewApp(){
     `<button class="nav-btn ${S.nav===id?"on":""}" data-nav="${id}" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${label}
       ${id==="orders"&&newCount()?`<span class="nav-badge">${newCount()}</span>`:""}</button>`).join("");
+  const logoUrl=/^(https:|data:)/.test(cfg().logo_url||"")?cfg().logo_url:"";
   return `<div class="app-head"><div class="app-head-in">
-    <div class="logo" style="width:34px;height:34px;font-size:16px" aria-hidden="true">C</div>
+    ${logoUrl?`<img src="${esc(logoUrl)}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:9px;flex:none">`
+      :`<div class="logo" style="width:34px;height:34px;font-size:16px" aria-hidden="true">${esc((r&&r.name?r.name:"C").slice(0,1).toUpperCase())}</div>`}
     <span class="app-name">${esc(r?r.name:"Restaurant")}</span>
-    <span class="badge ${st.lastError?"red":"green"}">${st.lastError?"Connection problem":"Online"}</span>
-    <span class="spacer"></span><span class="badge">${ROLE_LABEL[S.role]||""}</span>
+    <span class="badge online-pill ${st.lastError?"red":"green"}">${st.lastError?"Connection problem":"Online"}</span>
+    <span class="badge role-pill">${ROLE_LABEL[S.role]||""}</span>
     <button class="quiet" id="lockBtn" type="button">Lock</button></div></div>
   <div class="wrap wide"><main>
     ${st.lastError?`<div class="banner banner-red">${esc(st.lastError)}
@@ -525,9 +714,10 @@ function viewApp(){
   <nav class="bottom-nav"><div class="bottom-nav-in">${nav}</div></nav>`;
 }
 const STATUS_LABEL={awaiting_payment:"Awaiting payment",new:"New order",scheduled:"Scheduled",
-  preparing:"Being prepared",ready:"Ready",delivery:"Being delivered",delivered:"Delivered",
+  preparing:"Preparing",ready:"Ready",delivery:"On its way",delivered:"Delivered",
   rejected:"Rejected",cancelled:"Cancelled",noshow:"No-show",expired:"Expired"};
 function orderAction(o){
+  if(fullyRefunded(o)||["cancelled","rejected","expired","noshow","delivered","awaiting_payment"].includes(o.status))return"";
   if(o.status==="new"||(o.status==="scheduled"&&!o.acceptedAt))
     return`<button class="btn btn-p" data-act="accept" data-id="${esc(o.id)}" type="button">Accept order</button>
     <button class="btn btn-s" data-act="reject" data-id="${esc(o.id)}" type="button">Reject</button>`;
@@ -547,8 +737,7 @@ function orderCard(o,full){
     <span class="num">${esc(o.id)}</span>
     <span class="badge ${o.status==="new"?"amber":o.status==="delivered"?"green":""}">${STATUS_LABEL[o.status]||esc(o.status)}</span>
     <span class="badge">${o.fulfilment==="delivery"?"Delivery":"Pickup"}</span>
-    ${fullyRefunded(o)?`<span class="badge red">Refunded ${money(o.refund.amountCents)}</span>`
-      :o.refund?`<span class="badge amber">Partial refund ${money(o.refund.amountCents)}</span>`:""}
+    ${refundBadge(o)}
     ${o.substituteRequest&&o.substituteRequest.state==="pending"?`<span class="badge amber">Substitute waiting</span>`
       :o.substituteRequest?`<span class="badge">Substitute ${esc(o.substituteRequest.state)}</span>`:""}
     <span class="spacer"></span><span class="who">${esc(when)} · ${money(o.totalCents)}</span></div>
@@ -566,6 +755,7 @@ function orderCard(o,full){
 }
 function viewOrders(){
   const all=orders().slice().reverse();
+  const waiting=CD.listOrders().filter(o=>o.status==="awaiting_payment").slice().reverse();
   const tabs=[["live","Live"],["ready","Ready"],["delivery","In delivery"],["all","All"]];
   const inTab=o=>fullyRefunded(o)||["cancelled","rejected","expired"].includes(o.status)
       ?S.orderTab==="all"
@@ -578,22 +768,30 @@ function viewOrders(){
   return `<h1>Orders</h1>
   ${paused?`<div class="banner banner-amber">Orders are paused until ${new Date(CD.getConfig().pausedUntil).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}.
     <button class="quiet" id="resumeBtn" type="button" style="color:inherit;text-decoration:underline">Resume now</button></div>`:""}
-  <div class="chips">${tabs.map(([id,label])=>{
+  ${status().ordersCapped?`<div class="banner banner-amber">Showing the newest 100 orders. Older orders may not appear in History or Money yet.</div>`:""}
+  ${waiting.length?`<div class="card"><h2>Waiting for payment (${waiting.length})</h2>
+    <p>Not paid yet — do not prepare. Unpaid orders expire on their own; cancel one here if the customer will not pay.</p>
+    ${waiting.map(o=>`<div class="kv"><span>${esc(o.id)} · ${esc(o.customer||"Customer")} · ${money(o.totalCents)}</span>
+      ${(S.role==="manager"||S.role==="owner")?`<button class="quiet" data-cancel-waiting="${esc(o.id)}" type="button">Cancel</button>`:""}</div>`).join("")}
+  </div>`:""}
+  <div class="chips order-tabs">${tabs.map(([id,label])=>{
     const n=all.filter(o=>{const gone=fullyRefunded(o)||["cancelled","rejected","expired"].includes(o.status);
       return gone?id==="all":id==="live"?["new","preparing","scheduled"].includes(o.status)
       :id==="ready"?o.status==="ready":id==="delivery"?o.status==="delivery":true;}).length;
     return`<button class="chip ${S.orderTab===id?"on":""}" data-order-tab="${id}" type="button">${label}${n?" · "+n:""}</button>`;}).join("")}</div>
-  ${list.length?list.map(o=>orderCard(o,S.orderTab==="live")).join("")
+  ${list.length?list.map(o=>orderCard(o,S.orderTab==="live"||S.orderTab==="all")).join("")
     :`<div class="empty">No orders here right now.</div>`}`;
 }
 function viewMenu(){
   const groups=menuGroups(),items=menuItems(),stock=CD.getStock();
   const q=S.menuSearch.trim().toLowerCase();
-  const match=i=>!q||i.name.toLowerCase().includes(q);
+  const gname0={};groups.forEach(g=>gname0[g.id]=g.name);
+  const match=i=>!q||q.split(/\s+/).every(w=>
+    (i.name+" "+(i.description||"")+" "+(gname0[i.group_id]||"")).toLowerCase().includes(w));
   const section=(title,gi)=>gi.length?`<div class="menu-group">${esc(title)}</div>`+gi.map(i=>{
     const on=stock[i.client_key]!==undefined?stock[i.client_key]:i.in_stock;
     return `<div class="menu-item"><span class="grow"><span class="n">${esc(i.name)}</span>
-      ${i.is_offer?` <span class="badge amber">Deal</span>`:""}<br><span class="p">${money(i.price_cents)}${on?"":" · Out of stock"}</span></span>
+      ${i.is_offer?` <span class="badge amber">${esc((i.offer&&i.offer.badge)||"Deal")}</span>`:""}<br><span class="p">${money(i.price_cents)}${on?"":" · Out of stock"}${i.is_offer&&i.offer&&i.offer.label?" · "+esc(i.offer.label):""}</span></span>
       ${S.role==="owner"?`<button class="quiet" data-edit-item="${esc(i.id)}" type="button">Edit</button>`:""}
       <button class="sw ${on?"on":""}" data-stock="${esc(i.client_key)}" type="button" role="switch"
         aria-checked="${!!on}" aria-label="${esc(i.name)} in stock"><i></i></button></div>`;}).join(""):"";
@@ -602,82 +800,161 @@ function viewMenu(){
   <div class="field"><input id="menuSearch" type="search" placeholder="Search menu" value="${esc(S.menuSearch)}"></div>
   <div class="card">${groups.map(g=>section(g.name,items.filter(i=>i.group_id===g.id&&match(i)))).join("")}
     ${section("Menu",items.filter(i=>!gname[i.group_id]&&match(i)))}
-    ${!items.length?`<p>No menu items yet.</p>`:""}</div>
+    ${!items.length?`<p>No menu items yet.</p>`
+      :q&&!items.some(match)?`<p>No menu items match “${esc(S.menuSearch)}”. Try another word.</p>`:""}</div>
   ${S.role==="owner"?`<button class="btn btn-p btn-block" id="addItemDailyBtn" type="button">Add menu item</button>`:""}`;
 }
+function restaurantDayStart(daysAgo){
+  /* Calendar day in the restaurant timezone, not rolling 24h. */
+  const tz=(rest()&&rest().timezone)||"America/Halifax";
+  const now=new Date();
+  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"})
+    .formatToParts(now).reduce((a,x)=>(a[x.type]=x.value,a),{});
+  let start=Date.UTC(+parts.year,+parts.month-1,+parts.day);
+  /* Convert that wall-clock midnight to an instant via offset probe. */
+  for(let i=0;i<2;i++){
+    const probe=new Date(start);
+    const local=new Date(probe.toLocaleString("en-US",{timeZone:tz}));
+    const utc=new Date(probe.toLocaleString("en-US",{timeZone:"UTC"}));
+    start=Date.UTC(+parts.year,+parts.month-1,+parts.day)-(local-utc);
+  }
+  return start-(daysAgo||0)*86400000;
+}
+function moneyRangeStart(){
+  return restaurantDayStart(S.moneyRange==="today"?0:S.moneyRange==="week"?6:29);
+}
 function moneyOrders(){
-  const now=Date.now(),span=S.moneyRange==="today"?1:S.moneyRange==="week"?7:30;
+  const from=moneyRangeStart();
   return orders().filter(o=>o.status==="delivered"&&o.placedAt&&
-    now-new Date(o.placedAt).getTime()<=span*86400000);
+    new Date(o.placedAt).getTime()>=from);
 }
 function viewMoney(){
   if(S.role==="staff")return`<h1>Money</h1><div class="card"><p>Money needs manager or owner access. Lock the app and use the manager or owner PIN.</p></div>`;
+  const from=moneyRangeStart();
   const list=moneyOrders();
+  const inRange=orders().filter(o=>o.placedAt&&new Date(o.placedAt).getTime()>=from);
   const food=list.reduce((s,o)=>s+(o.foodCents||0)-(o.discountCents||0),0);
+  const tax=list.reduce((s,o)=>s+(o.taxCents||0),0);
   const fees=list.reduce((s,o)=>s+(o.feeCents||0)+(o.tipCents||0),0);
-  const refunds=list.reduce((s,o)=>s+(o.refund?o.refund.amountCents:0),0);
+  const paidTotal=list.reduce((s,o)=>s+(o.totalCents||0),0);
+  /* Refunds count from every order in range, not only delivered. */
+  const refunds=inRange.reduce((s,o)=>s+(o.refund?o.refund.amountCents:0),0);
+  const net=Math.max(0,food+tax-refunds);
   const counts={};list.forEach(o=>(o.items||[]).forEach(i=>counts[i.name]=(counts[i.name]||0)+i.qty));
   const top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  return `<h1>Money</h1>
-  ${S.role==="owner"?`<div class="chips">${[["today","Today"],["week","7 days"],["month","30 days"]].map(([id,label])=>
-    `<button class="chip ${S.moneyRange===id?"on":""}" data-money-range="${id}" type="button">${label}</button>`).join("")}</div>`:""}
+  const rangeLabel=S.moneyRange==="today"?"Today (restaurant day)":S.moneyRange==="week"?"Last 7 restaurant days":"Last 30 restaurant days";
+  return `<h1>Money</h1><p class="sub">${rangeLabel}.</p>
+  <div class="chips">${[["today","Today"],["week","7 days"],["month","30 days"]].map(([id,label])=>
+    `<button class="chip ${S.moneyRange===id?"on":""}" data-money-range="${id}" type="button">${label}</button>`).join("")}</div>
   <div class="stat-grid">
-    <div class="stat"><div class="v">${money(food)}</div><div class="l">Food sales</div></div>
+    <div class="stat"><div class="v">${money(food)}</div><div class="l">Food sales (delivered)</div></div>
     <div class="stat"><div class="v">${list.length}</div><div class="l">Delivered orders</div></div>
-    <div class="stat"><div class="v">${list.length?money(food/list.length):"$0.00"}</div><div class="l">Average order</div></div>
-    <div class="stat"><div class="v">${money(refunds)}</div><div class="l">Refunds recorded</div></div>
+    <div class="stat"><div class="v">${list.length?money(paidTotal/list.length):"$0.00"}</div><div class="l">Average paid total</div></div>
+    <div class="stat"><div class="v">${money(refunds)}</div><div class="l">Refunds (all orders)</div></div>
+    <div class="stat"><div class="v">${money(tax)}</div><div class="l">Tax collected (delivered)</div></div>
+    <div class="stat"><div class="v">${money(net)}</div><div class="l">Food + tax − refunds</div></div>
   </div>
   ${S.role==="owner"?`<div class="card"><h2>Payouts</h2>
     <div class="kv"><span class="k">Delivery fees + tips to delivery side</span><span>${money(fees)}</span></div>
+    <div class="kv"><span class="k">Expected before bank fees</span><span>${money(net)}</span></div>
     <div class="kv"><span class="k">Bank and payouts</span><span class="badge amber">Not connected</span></div>
-    <p>Add bank and payout details in Settings → Payments. Paid orders stay off until then; no payout date is promised before connection.</p></div>
+    <p>Add bank and payout details in Settings → Payments. Paid orders stay off until then; no payout date is promised before connection, and the figure above is before any bank or card fees.</p></div>`
+  :`<div class="card"><p>Payout and bank details are owner-only. Sales, refunds and best sellers above are the manager view.</p></div>`}
   ${top.length?`<div class="card"><h2>Best sellers</h2>${top.map(([n,c])=>
-    `<div class="kv"><span>${esc(n)}</span><span>${c} sold</span></div>`).join("")}</div>`:""}`:""}`;
+    `<div class="kv"><span>${esc(n)}</span><span>${c} sold</span></div>`).join("")}</div>`:""}`;
 }
 function viewHistory(){
   const q=S.historySearch.trim().toLowerCase();
-  const list=orders().filter(o=>["delivered","rejected","cancelled","noshow","expired"].includes(o.status))
+  const f=S.historyFilter;
+  const inFilter=o=>f==="all"?true
+    :f==="pickup"?o.fulfilment==="pickup"
+    :f==="delivery"?o.fulfilment==="delivery"
+    :f==="refunded"?!!(o.refund&&o.refund.amountCents>0)
+    :f==="complaints"?!!((o.rating&&o.rating<=2)||(o.ratingComment&&o.ratingComment.trim()))
+    :f==="low"?!!(o.rating&&o.rating<=3):true;
+  const list=orders().filter(o=>["delivered","rejected","cancelled","noshow","expired"].includes(o.status)
+      ||fullyRefunded(o))
+    .filter(inFilter)
     .filter(o=>!q||[o.id,o.customer,o.phone,o.address].join(" ").toLowerCase().includes(q))
     .slice().reverse();
+  const chips=[["all","All"],["pickup","Pickup"],["delivery","Delivery"],["refunded","Refunded"],["complaints","Complaints"],["low","Low rating"]];
   return `<h1>History</h1>
   <div class="field"><input id="historySearch" type="search" placeholder="Search order, customer, phone, address" value="${esc(S.historySearch)}"></div>
+  <div class="chips history-chips">${chips.map(([id,label])=>
+    `<button class="chip ${f===id?"on":""}" data-history-filter="${id}" type="button">${label}</button>`).join("")}</div>
   ${list.length?list.map(o=>orderCard(o,false)).join(""):`<div class="empty">No past orders match.</div>`}`;
+}
+function soundPrefs(){
+  try{return{muted:false,volume:1,...JSON.parse(localStorage.getItem("counterdoor-restaurant-v2-sound")||"{}")};}
+  catch(e){return{muted:false,volume:1};}
+}
+function saveSoundPrefs(patch){
+  try{localStorage.setItem("counterdoor-restaurant-v2-sound",
+    JSON.stringify({...soundPrefs(),...patch}));}catch(e){}
 }
 function viewSettings(){
   const c=CD.getConfig(),r=rest()||{};
-  const owner=S.role==="owner";
+  const owner=S.role==="owner",manager=S.role==="manager";
+  const paused=c.pausedUntil>Date.now();
+  const sp=soundPrefs();
+  const pinCard=(roles,title)=>`<div class="card"><h2>${title}</h2>
+    ${roles.map(role=>`<div class="field"><label for="set-pin-${role}">New ${ROLE_LABEL[role]} PIN <span class="hint">leave blank to keep</span></label>
+      <input id="set-pin-${role}" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="6 digits">${fieldErr("set-pin-"+role)}</div>`).join("")}
+    <button class="btn btn-s btn-block" id="savePinsBtn" type="button">Save PIN changes</button></div>`;
   return `<h1>Settings</h1>
   <div class="card"><h2>Today</h2>
-    ${switchRow("setPause","Pause new orders","Customers see when ordering returns",c.pausedUntil>Date.now())}
+    ${switchRow("setPause","Pause new orders",paused
+      ?"Paused until "+new Date(c.pausedUntil).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})
+      :"Customers see when ordering returns",paused)}
+    <div class="field"><label>Pause for</label>
+      <div class="days">${[15,30,60].map(m=>
+        `<button class="day ${S.pauseMins===m?"on":""}" data-pause-mins="${m}" type="button" aria-pressed="${S.pauseMins===m}">${m} min</button>`).join("")}</div></div>
     <div class="field"><label for="setPrep">Prep time (minutes)</label>
-      <input id="setPrep" type="number" min="1" max="180" inputmode="numeric" value="${esc(c.prepMinutes||25)}"></div>
-    <button class="btn btn-s btn-block" id="saveTodayBtn" type="button">Save today’s settings</button>
-    <p>Printer: <span class="badge amber">Not connected</span> Orders still work without a printer.</p>
+      <input id="setPrep" type="number" min="1" max="180" inputmode="numeric" value="${esc(c.prepMinutes||25)}">${fieldErr("setPrep")}</div>
+    <div class="action-bar"><button class="btn btn-p btn-block" id="saveTodayBtn" type="button">Save today’s settings</button></div>
+    ${switchRow("soundMute","Mute new-order sound","The full-screen alert still shows",sp.muted)}
+    <div class="field"><label for="soundVolume">Alert volume</label>
+      <select id="soundVolume">
+        <option value="0.5" ${sp.volume===0.5?"selected":""}>Quiet</option>
+        <option value="1" ${sp.volume===1?"selected":""}>Normal</option>
+        <option value="1.8" ${sp.volume===1.8?"selected":""}>Loud</option></select></div>
+    <button class="btn btn-s btn-block" id="soundTestBtn" type="button">Test sound</button>
+    <div class="kv" style="margin-top:12px"><span class="k">Printer</span><span class="badge amber">Not connected</span></div>
+    <p>Print a receipt from any order’s Details. A kitchen printer is not connected yet — orders still work without one.</p>
   </div>
   ${owner?`<div class="card"><h2>Restaurant</h2>
     <p>${esc(r.name||"")} · ${esc(r.address||"")} · ${esc(r.phone||"")}</p>
-    <button class="btn btn-p btn-block" id="yourPageBtn" type="button">Your Page — logo, colours, sections</button>
-    <button class="btn btn-s btn-block" id="editSetupBtn" type="button" style="margin-top:10px">Edit identity, hours, menu and ordering</button>
+    <button class="btn btn-p btn-block" id="yourPageBtn" type="button">Your Page</button>
+    <p class="hint">Logo, colours and menu sections.</p>
+    <button class="btn btn-s btn-block" id="editSetupBtn" type="button">Edit restaurant setup</button>
+    <p class="hint">Identity, hours, menu and ordering, one card at a time. Back to app exits any time.</p>
     <div class="field" style="margin-top:16px"><label>Customer ordering link</label>
       <div class="link-box"><input id="orderLink2" type="text" readonly value="${esc(customerLink())}">
       <button class="btn btn-s" id="copyLinkBtn2" type="button">Copy</button></div></div>
   </div>
+  <div class="card"><h2>Opening hours</h2>${hoursFields("set-")}
+    <button class="btn btn-p btn-block" id="saveHoursBtn" type="button">Save hours</button></div>
+  <div class="card"><h2>Ordering, tax and fees</h2>${orderingFields("set-")}
+    <button class="btn btn-p btn-block" id="saveOrderingBtn" type="button">Save ordering settings</button></div>
+  ${pinCard(["staff","manager","owner"],"Staff PINs")}
   <div class="card"><h2>Payments</h2>
     <div class="kv"><span class="k">Bank and payouts</span><span class="badge amber">Not connected</span></div>
     <p>Bank setup happens with the payment provider, never by typing bank details into CounterDoor. Paid orders stay off until payouts are connected.</p>
     <button class="btn btn-s btn-block" id="bankBtn" type="button">Connect bank and payouts</button>
+    <div id="bankExplain" hidden><div class="note note-info">Bank and payout connection is not switched on yet. When it opens, it will start here and finish with the payment provider — never type bank details into CounterDoor. Until then, paid orders stay off and no payout date is promised.</div></div>
   </div>
   <div class="card"><h2>More connections</h2>
-    <div class="kv"><span class="k">WhatsApp updates</span><span class="badge amber">Not connected</span></div>
-    <div class="kv"><span class="k">Delivery company</span><span class="badge amber">Not connected</span></div>
-    <div class="kv"><span class="k">Logo, colours, deals, promotions</span><span class="badge">Add in Menu / setup</span></div>
+    <button class="btn btn-s btn-block" data-explain="whatsapp" type="button">WhatsApp updates · Not connected</button>
+    <div id="explain-whatsapp" hidden><div class="note note-info">WhatsApp updates are not connected yet. Customers still see order updates on their tracking page.</div></div>
+    <button class="btn btn-s btn-block" data-explain="delivery" type="button" style="margin-top:10px">Delivery company · Not connected</button>
+    <div id="explain-delivery" hidden><div class="note note-info">No delivery company is connected yet. Delivery orders still show here; hand them to your driver as you do today.</div></div>
   </div>`:""}
+  ${manager?pinCard(["staff"],"Staff PIN"):""}
   <div class="card"><h2>Account</h2>
     <p>Signed in as ${esc(status().email||"")} · ${ROLE_LABEL[S.role]||""} access on this device.</p>
     <button class="btn btn-s btn-block" id="signOutBtn2" type="button">Sign out of restaurant account</button>
   </div>`;
 }
-
 
 /* ---------- New-order alerts (Noor Dec 18: pop-up + sound + prep choice) ---------- */
 const PREP_CHOICES=[15,20,25,30,40,45,60];
@@ -689,9 +966,10 @@ const seenOrders=loadSet(seenKey),startAlerted=loadSet(startKey);
 function armAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
   if(audioCtx.state==="suspended")audioCtx.resume();}catch(e){}}
 ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,armAudio,{passive:true}));
-function beep(){if(!audioCtx)return;try{const t=audioCtx.currentTime;
+function beep(force){const sp=soundPrefs();if(sp.muted&&!force)return;
+  if(!audioCtx)return;try{const t=audioCtx.currentTime;
   [880,1174].forEach((f,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();
-    o.frequency.value=f;g.gain.setValueAtTime(.14,t+i*.22);
+    o.frequency.value=f;g.gain.setValueAtTime(Math.min(.5,.14*(sp.volume||1)),t+i*.22);
     g.gain.exponentialRampToValueAtTime(.001,t+i*.22+.2);
     o.connect(g);g.connect(audioCtx.destination);o.start(t+i*.22);o.stop(t+i*.22+.22);});}catch(e){}}
 function isSched(o){return !!(o.scheduledFor&&new Date(o.scheduledFor).getTime()>Date.now()-60000
@@ -732,7 +1010,8 @@ function showNextAlert(){
   beep();stopBeeping();alertBeepTimer=setInterval(beep,4000);
 }
 function renderAlert(o,type){
-  const sched=isSched(o),startMs=startCookAt(o);
+  const sched=isSched(o);
+  const startMs=o.scheduledFor?new Date(o.scheduledFor).getTime()-(alertPrep||prepOf(o))*60000:null;
   const waiting=alertQueue.length;
   const head=type==="start"
     ?`<div class="kicker">START COOKING NOW</div><h1>${esc(o.id)} · ${o.fulfilment==="delivery"?"Delivery":"Pickup"}</h1>
@@ -785,6 +1064,7 @@ function renderAlert(o,type){
   const rj=$("alertReject");if(rj)rj.onclick=()=>{closeAlert();rejectSheet(o);};
 }
 function countLine(o){
+  if(fullyRefunded(o)||["cancelled","rejected","expired","noshow"].includes(o.status))return"";
   if(o.status==="preparing"){
     const due=o.promisedReadyAt?new Date(o.promisedReadyAt).getTime()
       :(o.acceptedAt?new Date(o.acceptedAt).getTime():new Date(o.updatedAt||o.placedAt).getTime())+prepOf(o)*60000;
@@ -824,31 +1104,61 @@ function checkNewMessages(){
   }
 }
 function fullyRefunded(o){return !!(o.refund&&o.totalCents>0&&o.refund.amountCents>=o.totalCents);}
+function refundState(o){return o.refund?(o.refund.status||"recorded"):"";}
+function refundBadge(o){
+  if(!o.refund)return"";
+  const st=refundState(o);
+  if(st==="pending")return`<span class="badge amber">Refund pending ${money(o.refund.amountCents)} — not sent yet</span>`;
+  if(st==="failed")return`<span class="badge red">Refund failed — open order</span>`;
+  return fullyRefunded(o)?`<span class="badge red">Refunded ${money(o.refund.amountCents)}</span>`
+    :`<span class="badge amber">Partial refund ${money(o.refund.amountCents)}</span>`;
+}
+function chatMessagesHtml(o){
+  return (o.messages||[]).length?(o.messages||[]).map(m=>
+    `<div class="chat-row ${m.from==="restaurant"?"me":"them"}"><div class="chat-msg">${esc(m.text)}</div>
+     <div class="chat-time">${m.at?new Date(m.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):""}</div></div>`).join("")
+    :`<p style="margin:auto;color:var(--ink2)">No messages yet. Say hello below.</p>`;
+}
+function refreshChat(){
+  if(!S.chatOrderId)return;
+  const list=$("chatList");if(!list)return;
+  const o=CD.getOrder(S.chatOrderId);if(!o)return;
+  const nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<80;
+  const html=chatMessagesHtml(o);
+  if(list.innerHTML!==html){list.innerHTML=html;markRead(o);
+    if(nearBottom)list.scrollTop=list.scrollHeight;}
+}
 function chatSheet(o){
-  markRead(o);
-  const quick=["Your order is being prepared.","Almost ready — a few more minutes.","Driver is on the way.","Sorry for the delay, thank you for waiting."];
+  markRead(o);S.chatOrderId=o.id;
+  const quick=o.fulfilment==="delivery"
+    ?["Your order is being prepared.","Almost ready — a few more minutes.","Driver is on the way.","Sorry for the delay, thank you for waiting."]
+    :["Your order is being prepared.","Almost ready — a few more minutes.","Ready for pickup at the counter.","Sorry for the delay, thank you for waiting."];
   openSheet(`<div class="chat-sheet">
   <h2>${esc(o.customer||"Customer")} · ${esc(o.id)}</h2>
   <p class="sub">${o.fulfilment==="delivery"?"Delivery":"Pickup"} · ${STATUS_LABEL[o.status]||esc(o.status)}</p>
-  <div class="chat-list" id="chatList">${(o.messages||[]).length?(o.messages||[]).map(m=>
-    `<div class="chat-row ${m.from==="restaurant"?"me":"them"}"><div class="chat-msg">${esc(m.text)}</div>
-     <div class="chat-time">${m.at?new Date(m.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):""}</div></div>`).join("")
-    :`<p style="margin:auto;color:var(--ink2)">No messages yet. Say hello below.</p>`}</div>
+  <div class="chat-list" id="chatList">${chatMessagesHtml(o)}</div>
   <div class="quick-row">${quick.map(q=>`<button class="chip" data-quick="${esc(q)}" type="button">${esc(q)}</button>`).join("")}</div>
+  <p class="hint">Tap a quick reply to put it in the box, check it, then Send.</p>
   <div id="chatError"></div>
   <div class="chat-input-row"><input id="chatInput" type="text" maxlength="500" placeholder="Message…" autocomplete="off" enterkeyhint="send">
   <button class="chat-send" id="chatSend" type="button">Send</button></div>
+  <p class="hint" id="chatCount"></p>
   <button class="quiet btn-block" id="sheetClose" type="button">Close</button></div>`);
   const list=$("chatList");list.scrollTop=list.scrollHeight;
-  $("sheetClose").onclick=()=>{closeSheet();render();};
+  $("sheetClose").onclick=()=>{S.chatOrderId=null;closeSheet();render();};
   const send=async text=>{
     text=String(text||"").trim();if(!text)return;
     try{CD.addMessage(o.id,"restaurant",text);await CD.whenSynced(o.id);
-      chatSheet(CD.getOrder(o.id)||o);}
+      const inp=$("chatInput");if(inp)inp.value="";
+      refreshChat();const l=$("chatList");if(l)l.scrollTop=l.scrollHeight;}
     catch(e){$("chatError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
   $("chatSend").onclick=()=>send($("chatInput").value);
   $("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")send($("chatInput").value);});
-  document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>send(b.dataset.quick));
+  $("chatInput").addEventListener("input",e=>{
+    const n=e.target.value.length;
+    $("chatCount").textContent=n>450?n+" of 500 characters":"";});
+  document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>{
+    const inp=$("chatInput");inp.value=b.dataset.quick;inp.focus();});
   render();
 }
 function substituteSheet(o){
@@ -875,19 +1185,21 @@ function cancelSheet(o){
   <p class="sub">${beforeAccept
     ?"Before accept, the customer is refunded in full — food, tax, delivery fee and tip."
     :"After accept, cancelling refunds in full unless you record a smaller partial refund first. The customer sees Cancelled on tracking."}
-  The refund is recorded here; card refund sending connects with payouts in Settings → Payments — it is not sent instantly.</p>
+  Cancelling sends the full refund to the customer's card. If it cannot be sent, you will see a plain message and can retry it from the order — never a silent success.</p>
   <div class="field"><label for="cancelReason">Reason (required)</label>
-    <select id="cancelReason"><option>Kitchen cannot cook this order</option>
+    <select id="cancelReason"><option value="">Choose a reason…</option>
+    <option>Kitchen cannot cook this order</option>
     <option>Item unavailable, no substitute</option><option>Delivery problem</option>
     <option>Customer asked to cancel</option><option>Duplicate order</option><option>Other — called the customer</option></select></div>
   <div id="cancelError"></div>
-  <button class="btn btn-danger btn-block" id="cancelYes" type="button">Cancel order and record full refund</button>
+  <button class="btn btn-danger btn-block" id="cancelYes" type="button">Cancel order and send full refund</button>
   <button class="quiet btn-block" id="sheetClose" type="button">Keep the order</button>`);
   $("sheetClose").onclick=closeSheet;
   $("cancelYes").onclick=async()=>{
+    if(!$("cancelReason").value){$("cancelError").innerHTML=`<div class="note note-err">Choose a reason first.</div>`;$("cancelReason").focus();return;}
     try{CD.transition(o.id,"cancelled","Cancelled: "+$("cancelReason").value,S.role);
       await CD.whenSynced(o.id);closeSheet();
-      toast(o.id+" cancelled. Full refund recorded — card refund sends with payouts connection.");render();}
+      toast(o.id+" cancelled. "+(o.source==="phone"?"Full refund recorded — return the cash to the customer.":"Full refund sent to the customer's card."));render();}
     catch(e){$("cancelError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
 }
 
@@ -906,6 +1218,9 @@ function viewYourPage(){
     font:c.font||"system",header:pc.header!==false,cartSide:pc.cartSide||"right",
     groups:menuGroups().map(g=>({id:g.id,name:g.name}))};
   const d=pageDraft;
+  if(!/^#[0-9a-fA-F]{6}$/.test(d.primary))d.primary="#166534";
+  if(!FONTS.some(([v])=>v===d.font))d.font="system";
+  if(!["left","right"].includes(d.cartSide))d.cartSide="right";
   return `<h1>Your Page</h1><p class="sub">How your ordering website looks. Save publishes it to your customer page.</p>
   <div class="card"><h2>Preview</h2>
     <div style="border:1px solid var(--line);border-radius:14px;overflow:hidden;font-family:${esc(d.font)}">
@@ -1034,7 +1349,7 @@ function bindAddressPicker(){
 }
 
 /* ---------- Sheets ---------- */
-function closeSheet(){$("sheet").innerHTML="";}
+function closeSheet(){$("sheet").innerHTML="";S.chatOrderId=null;}
 function openSheet(html){$("sheet").innerHTML=`<div class="sheet-bg" id="sheetBg"><div class="sheet">${html}</div></div>`;
   $("sheetBg").addEventListener("click",e=>{if(e.target.id==="sheetBg")closeSheet();});}
 let optDraft=[];
@@ -1072,16 +1387,16 @@ function optEditorHtml(){
       <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap">
         <label style="display:flex;gap:6px;align-items:center;min-height:44px">
           <input data-opt-required="${gi}" type="checkbox" ${g.required?"checked":""} style="width:22px;height:22px"> Required</label>
-        <select data-opt-pick="${gi}" style="min-height:48px;border:1px solid var(--line2);border-radius:12px;padding:0 10px;font-size:16px">
-          <option value="1" ${g.max_picks===1?"selected":""}>Pick one</option>
-          <option value="99" ${g.max_picks>1?"selected":""}>Pick many</option></select></div>
+        <select data-opt-pick="${gi}" style="min-height:48px;border:1px solid var(--line2);border-radius:12px;padding:0 10px;font-size:16px" aria-label="How many can the customer pick">
+          ${[1,2,3,4,5,99].map(n=>`<option value="${n}" ${g.max_picks===n?"selected":""}>${n===1?"Pick one":n===99?"Pick many":"Pick up to "+n}</option>`).join("")}
+          ${![1,2,3,4,5,99].includes(g.max_picks)?`<option value="${g.max_picks}" selected>Pick up to ${g.max_picks}</option>`:""}</select></div>
       ${g.choices.map((c,ci)=>`<div style="display:flex;gap:8px;margin:6px 0">
         <input data-choice-name="${gi}:${ci}" type="text" value="${esc(c.name)}" placeholder="Choice name"
           style="flex:1;min-height:48px;padding:0 12px;border:1px solid var(--line2);border-radius:12px;font-size:16px">
         <input data-choice-price="${gi}:${ci}" type="number" step="0.01" min="0" inputmode="decimal"
           value="${(c.price_cents/100).toFixed(2)}" aria-label="Price change in dollars"
           style="width:96px;min-height:48px;padding:0 10px;border:1px solid var(--line2);border-radius:12px;font-size:16px">
-        <button class="btn btn-s" data-choice-del="${gi}:${ci}" type="button" aria-label="Remove choice">✕</button></div>`).join("")}
+        <button class="btn btn-s" data-choice-del="${gi}:${ci}" type="button" aria-label="Remove choice">×</button></div>`).join("")}
       <button class="btn btn-s" data-choice-add="${gi}" type="button">+ Add choice</button>
     </div>`).join("")}</div></div>`;
 }
@@ -1094,10 +1409,14 @@ function bindOptEditor(reopen){
       const[gi,ci]=el.dataset.choiceName.split(":").map(Number);optDraft[gi].choices[ci].name=el.value;});
     document.querySelectorAll("[data-choice-price]").forEach(el=>{
       const[gi,ci]=el.dataset.choicePrice.split(":").map(Number);
-      optDraft[gi].choices[ci].price_cents=Math.round((parseFloat(el.value)||0)*100);});
+      const v=el.value.trim()===""?0:strictMoneyCents(el.value);
+      optDraft[gi].choices[ci].price_cents=v==null?-1:v;});
   };
   document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{
-    read();optDraft.push(JSON.parse(JSON.stringify(OPT_PRESETS[b.dataset.preset])));reopen();});
+    read();const preset=OPT_PRESETS[b.dataset.preset];
+    if(optDraft.some(g=>g.name.trim().toLowerCase()===preset.name.toLowerCase())){
+      const e=$("eiError");if(e)e.innerHTML=`<div class="note note-amber">${esc(preset.name)} is already on this item.</div>`;return;}
+    optDraft.push(JSON.parse(JSON.stringify(preset)));reopen();});
   const ag=$("optAddGroup");if(ag)ag.onclick=()=>{read();
     optDraft.push({name:"",required:false,max_picks:1,choices:[{name:"",price_cents:0}]});reopen();};
   document.querySelectorAll("[data-opt-del]").forEach(b=>b.onclick=()=>{
@@ -1112,64 +1431,134 @@ function bindOptEditor(reopen){
 let eiKeep=null;
 function itemSheet(item,keepDraft){
   const groups=menuGroups();
-  if(keepDraft&&$("eiName"))eiKeep={name:$("eiName").value,price:$("eiPrice").value,
-    group:$("eiGroup").value,desc:$("eiDesc").value};
-  if(!keepDraft){optDraft=itemOptions(item);eiKeep=null;}
+  if(keepDraft&&$("eiName")){
+    const prev=eiKeep||{};
+    eiKeep={name:$("eiName").value,price:$("eiPrice").value,
+      group:$("eiGroup").value,desc:$("eiDesc").value,
+      isOffer:$("eiOffer")?$("eiOffer").classList.contains("on"):prev.isOffer,
+      offerLabel:$("eiOfferLabel")?$("eiOfferLabel").value:prev.offerLabel,
+      offerBadge:$("eiOfferBadge")?$("eiOfferBadge").value:prev.offerBadge,
+      photoFile:prev.photoFile||null,photoUrl:prev.photoUrl,zoom:$("eiZoom")?$("eiZoom").value:prev.zoom};
+  }
+  if(!keepDraft){optDraft=itemOptions(item);
+    eiKeep={photoFile:null,photoUrl:item?item.photo_url||"":"",zoom:1,
+      isOffer:item?!!item.is_offer:false,
+      offerLabel:item&&item.offer?item.offer.label||"":"",
+      offerBadge:item&&item.offer?item.offer.badge||"Deal":"Deal"};}
+  const k=eiKeep;
+  const photoHtml=k.photoFile
+    ?`<img id="eiPhotoImg" src="${URL.createObjectURL(k.photoFile)}" alt="" style="width:140px;height:140px;object-fit:cover;border-radius:14px;transform:scale(${k.zoom||1})">`
+    :k.photoUrl?`<img id="eiPhotoImg" src="${esc(k.photoUrl)}" alt="" style="width:140px;height:140px;object-fit:cover;border-radius:14px">`
+    :`<p style="color:var(--ink2)">No photo yet.</p>`;
   openSheet(`<h2>${item?"Edit item":"Add menu item"}</h2>
-  <div class="field"><label for="eiName">Name</label><input id="eiName" type="text" value="${esc(eiKeep?eiKeep.name:item?item.name:"")}"></div>
+  <div class="field"><label for="eiName">Name</label><input id="eiName" type="text" value="${esc(k.name!=null?k.name:item?item.name:"")}">${fieldErr("eiName")}</div>
   <div class="grid2">
     <div class="field"><label for="eiPrice">Price ($)</label>
-      <input id="eiPrice" type="number" min="0" step="0.01" inputmode="decimal" value="${eiKeep?esc(eiKeep.price):item?(item.price_cents/100).toFixed(2):""}"></div>
+      <input id="eiPrice" type="text" inputmode="decimal" value="${k.price!=null?esc(k.price):item?(item.price_cents/100).toFixed(2):""}">${fieldErr("eiPrice")}</div>
     <div class="field"><label for="eiGroup">Group</label>
-      <input id="eiGroup" type="text" list="eiGroups" value="${esc(eiKeep?eiKeep.group:item?(groups.find(g=>g.id===item.group_id)||{}).name||"":"")}">
-      <datalist id="eiGroups">${groups.map(g=>`<option value="${esc(g.name)}">`).join("")}</datalist></div>
+      <input id="eiGroup" type="text" list="eiGroups" value="${esc(k.group!=null?k.group:item?(groups.find(g=>g.id===item.group_id)||{}).name||"":"")}">
+      <datalist id="eiGroups">${groups.map(g=>`<option value="${esc(g.name)}">`).join("")}</datalist>
+      <p class="hint">Typing a new group name creates that group.</p></div>
   </div>
   <div class="field"><label for="eiDesc">Description <span class="hint">optional</span></label>
-    <input id="eiDesc" type="text" value="${esc(eiKeep?eiKeep.desc:item?item.description||"":"")}"></div>
+    <input id="eiDesc" type="text" value="${esc(k.desc!=null?k.desc:item?item.description||"":"")}"></div>
+  <div class="card" style="margin:12px 0">
+    ${switchRow("eiOffer","Deal / offer","Shows as a deal on the customer page. Switching the item out of stock hides the deal.",!!k.isOffer)}
+    <div class="grid2">
+      <div class="field"><label for="eiOfferLabel">Deal label</label>
+        <input id="eiOfferLabel" type="text" placeholder="e.g. Family bundle · Serves 4" value="${esc(k.offerLabel||"")}"></div>
+      <div class="field"><label for="eiOfferBadge">Badge</label>
+        <input id="eiOfferBadge" type="text" placeholder="Deal" value="${esc(k.offerBadge||"Deal")}"></div>
+    </div>
+  </div>
   <div class="field"><label>Photo</label>
-    <div id="eiPhotoWrap">${item&&item.photo_url
-      ?`<img id="eiPhotoImg" src="${esc(item.photo_url)}" alt="" style="width:140px;height:140px;object-fit:cover;border-radius:14px">`
-      :`<p style="color:var(--ink2)">No photo yet.</p>`}</div>
+    <div id="eiPhotoWrap" style="overflow:hidden;width:140px;height:140px;border-radius:14px">${photoHtml}</div>
     <label for="eiPhoto" style="font-weight:400">Upload from camera or library — square crop, never stretched</label>
     <input id="eiPhoto" type="file" accept="image/*">
     <label for="eiZoom" style="font-weight:400">Zoom</label>
-    <input id="eiZoom" type="range" min="1" max="2.5" step="0.1" value="1">
-    ${item&&item.photo_url?`<button class="btn btn-s" id="eiPhotoRemove" type="button">Remove photo</button>`:""}
+    <input id="eiZoom" type="range" min="1" max="2.5" step="0.1" value="${esc(k.zoom||1)}">
+    ${k.photoUrl||k.photoFile?`<button class="btn btn-s" id="eiPhotoRemove" type="button">Remove photo</button>`:""}
   </div>
   <div id="eiError"></div>
   ${optEditorHtml()}
   <button class="btn btn-p btn-block" id="eiSave" type="button">Save item</button>
   ${item?`<button class="btn btn-s btn-block" id="eiArchive" type="button" style="margin-top:10px">Remove from menu</button>`:""}
   <button class="quiet btn-block" id="eiClose" type="button">Close</button>`);
-  $("eiClose").onclick=closeSheet;
+  $("eiClose").onclick=()=>{eiKeep=null;closeSheet();};
+  const offerSw=$("eiOffer");if(offerSw)offerSw.onclick=()=>{
+    offerSw.classList.toggle("on");offerSw.setAttribute("aria-checked",offerSw.classList.contains("on"));
+    if(eiKeep)eiKeep.isOffer=offerSw.classList.contains("on");};
   const readOpts=bindOptEditor(()=>itemSheet(item,true));
-  let photoUrl=item?item.photo_url||"":"",photoFile=null;
   const pf=$("eiPhoto");if(pf)pf.onchange=()=>{
-    photoFile=pf.files[0]||null;
-    if(photoFile)$("eiPhotoWrap").innerHTML=
-      `<img src="${URL.createObjectURL(photoFile)}" alt="" style="width:140px;height:140px;object-fit:cover;border-radius:14px">`;};
-  const pr=$("eiPhotoRemove");if(pr)pr.onclick=()=>{photoUrl="";photoFile=null;
+    eiKeep.photoFile=pf.files[0]||null;
+    if(eiKeep.photoFile)$("eiPhotoWrap").innerHTML=
+      `<img id="eiPhotoImg" src="${URL.createObjectURL(eiKeep.photoFile)}" alt="" style="width:140px;height:140px;object-fit:cover;border-radius:14px">`;};
+  const zoom=$("eiZoom");if(zoom)zoom.oninput=()=>{
+    eiKeep.zoom=zoom.value;const img=$("eiPhotoImg");
+    if(img)img.style.transform="scale("+zoom.value+")";};
+  const pr=$("eiPhotoRemove");if(pr)pr.onclick=()=>{eiKeep.photoUrl="";eiKeep.photoFile=null;
     $("eiPhotoWrap").innerHTML=`<p style="color:var(--ink2)">Photo will be removed on save.</p>`;};
   $("eiSave").onclick=async()=>{
     try{
-      if(photoFile){const blob=await cropSquare(photoFile,parseFloat($("eiZoom").value)||1);
+      let photoUrl=eiKeep.photoUrl||"";
+      if(eiKeep.photoFile){const blob=await cropSquare(eiKeep.photoFile,parseFloat($("eiZoom").value)||1);
         photoUrl=await CD.uploadImage(blob,"item");}
       readOpts();
+      for(const g of optDraft){
+        if(!g.name.trim()&&g.choices.some(c=>c.name.trim()))
+          throw new Error("Give every option group a title, or remove the group.");
+        if(g.name.trim()&&!g.choices.some(c=>c.name.trim()))
+          throw new Error("Option group “"+g.name.trim()+"” needs at least one choice.");
+        if(g.choices.some(c=>c.price_cents<0))
+          throw new Error("Option prices must be $0 or more, like 1.50.");
+      }
       const options=optDraft.filter(g=>g.name.trim()).map((g,i)=>({
         name:g.name.trim(),required:!!g.required,
         min_picks:g.required?1:0,max_picks:g.max_picks||1,sort_order:i,
         choices:g.choices.filter(c=>c.name.trim()).map(c=>({
-          name:c.name.trim(),price_cents:Math.max(0,c.price_cents|0),in_stock:true}))}))
-        .filter(g=>g.choices.length);
-      await saveMenuItem($("eiName").value,$("eiPrice").value,$("eiGroup").value,$("eiDesc").value,item,photoUrl,options);
-      closeSheet();toast("Menu item saved.");render();}
-    catch(e){$("eiError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
-  if(item)$("eiArchive").onclick=async()=>{
-    try{await CD.archiveMenuItem(item.id);closeSheet();toast("Item removed from the menu.");render();}
-    catch(e){$("eiError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
+          name:c.name.trim(),price_cents:Math.max(0,c.price_cents|0),in_stock:true}))}));
+      const isOffer=$("eiOffer").classList.contains("on");
+      const offer={...(item?item.offer||{}:{}),
+        label:$("eiOfferLabel").value.trim(),badge:$("eiOfferBadge").value.trim()||"Deal"};
+      if(!isOffer){delete offer.label;delete offer.badge;}
+      await saveMenuItem($("eiName").value,$("eiPrice").value,$("eiGroup").value,$("eiDesc").value,item,photoUrl,options,{isOffer,offer});
+      eiKeep=null;closeSheet();toast("Menu item saved.");render();}
+    catch(e){$("eiError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;
+      if(e.field&&$(e.field))$(e.field).focus();}};
+  if(item)$("eiArchive").onclick=()=>{
+    openSheet(`<h2>Remove ${esc(item.name)}?</h2>
+    <p class="sub">It leaves the customer menu right away. You can add it again later.</p>
+    <button class="btn btn-danger btn-block" id="eiArchiveYes" type="button">Remove from menu</button>
+    <button class="quiet btn-block" id="eiArchiveNo" type="button">Keep it</button>`);
+    $("eiArchiveNo").onclick=()=>itemSheet(item,false);
+    $("eiArchiveYes").onclick=async()=>{
+      try{await CD.archiveMenuItem(item.id);eiKeep=null;closeSheet();toast("Item removed from the menu.");render();}
+      catch(e){toast(plain(e));}};};
+}
+function printReceipt(o){
+  const r=rest()||{};
+  $("printRoot").innerHTML=`<h1>${esc(r.name||"Restaurant")}</h1>
+  <p><b>${esc(o.id)}</b> · ${o.fulfilment==="delivery"?"Delivery":"Pickup"} · ${STATUS_LABEL[o.status]||esc(o.status)}</p>
+  <p>${esc(o.customer||"Customer")}${o.phone?" · "+esc(o.phone):""}</p>
+  ${o.address?`<p>${esc(o.address)}</p>`:""}
+  ${(o.items||[]).map(i=>`<div class="kv"><span>${i.qty} × ${esc(i.name)}${i.opt?" ("+esc(i.opt)+")":""}</span><span>${money(i.priceCents*i.qty)}</span></div>`).join("")}
+  ${o.allergy?`<p><b>Allergy: ${esc(o.allergy)}</b></p>`:""}
+  ${o.notes?`<p>Note: ${esc(o.notes)}</p>`:""}
+  <div class="kv"><span>Food</span><span>${money((o.foodCents||0)-(o.discountCents||0))}</span></div>
+  ${o.feeCents?`<div class="kv"><span>Delivery fee</span><span>${money(o.feeCents)}</span></div>`:""}
+  ${o.tipCents?`<div class="kv"><span>Tip</span><span>${money(o.tipCents)}</span></div>`:""}
+  <div class="kv"><span>Tax</span><span>${money(o.taxCents)}</span></div>
+  <div class="kv"><span><b>Total paid</b></span><span><b>${money(o.totalCents)}</b></span></div>
+  ${o.refund?`<div class="kv"><span>Refunded</span><span>${money(o.refund.amountCents)}</span></div>`:""}`;
+  window.print();
 }
 function orderSheet(o){
   const canRefund=S.role==="manager"||S.role==="owner";
+  const already=o.refund?o.refund.amountCents:0;
+  const remaining=Math.max(0,(o.totalCents||0)-already);
+  const refundable=canRefund&&remaining>0&&
+    ["new","scheduled","preparing","ready","delivery","delivered","cancelled","rejected"].includes(o.status);
+  const actions=orderAction(o);
   openSheet(`<h2>${esc(o.id)} · ${STATUS_LABEL[o.status]||esc(o.status)}</h2>
   <p class="sub">${o.fulfilment==="delivery"?"Delivery":"Pickup"} · ${esc(o.customer||"Customer")}${o.phone?" · "+esc(o.phone):""}</p>
   ${o.address?`<p>${esc(o.address)}</p>`:""}
@@ -1181,54 +1570,83 @@ function orderSheet(o){
   ${o.tipCents?`<div class="kv"><span class="k">Tip</span><span>${money(o.tipCents)}</span></div>`:""}
   <div class="kv"><span class="k">Tax</span><span>${money(o.taxCents)}</span></div>
   <div class="kv"><span class="k"><b>Total</b></span><span><b>${money(o.totalCents)}</b></span></div>
-  ${o.refund?`<div class="kv"><span class="k">Refunded</span><span>${money(o.refund.amountCents)}</span></div>`:""}
+  ${o.refund?`<div class="kv"><span class="k">${refundState(o)==="pending"?"Refund pending — recorded, not sent yet":refundState(o)==="failed"?"Refund failed — not sent":"Refunded"}</span><span>${money(o.refund.amountCents)}</span></div>`:""}
+  ${o.refund&&refundState(o)==="pending"?`<div class="note note-amber">This refund is recorded but has not reached the customer's card yet.${canRefund?` <button class="btn btn-s" id="retryRefundBtn" type="button" style="margin-top:8px">Retry refund</button>`:" A manager or owner can retry it from this order."}</div>`:""}
+  ${o.refund&&refundState(o)==="failed"?`<div class="note note-err">The refund could not be sent to the customer's card.${canRefund&&remaining>0?" Send the refund below, or contact CounterDoor support.":" Contact CounterDoor support."}</div>`:""}
+  ${o.rating?`<div class="kv"><span class="k">Customer rating</span><span>${esc(o.rating)} of 5${o.ratingComment?" · "+esc(o.ratingComment):""}</span></div>`:""}
   ${o.allergy?`<div class="note note-amber">Allergy: ${esc(o.allergy)}</div>`:""}
   ${o.notes?`<p>Note: ${esc(o.notes)}</p>`:""}
   ${o.substituteRequest?`<div class="note ${o.substituteRequest.state==="pending"?"note-amber":"note-info"}">
     Substitute: ${esc(o.substituteRequest.item)} — ${esc(o.substituteRequest.proposal)} · <b>${esc(o.substituteRequest.state)}</b>
     ${o.substituteRequest.state==="pending"?"· no reply in 5 minutes, call the customer":""}</div>`:""}
   <h2 style="font-size:16px;margin-top:20px">Order actions</h2>
-  <button class="btn btn-s btn-block" id="chatBtn" type="button">Message customer${unreadCount(o)?" ("+unreadCount(o)+" new)":""}</button>
-  ${["new","scheduled","preparing"].includes(o.status)
+  ${actions?`<div class="act" style="display:flex;gap:10px;flex-wrap:wrap">${actions}</div>`:""}
+  <button class="btn btn-s btn-block" id="chatBtn" type="button" style="margin-top:10px">Message customer${unreadCount(o)?" ("+unreadCount(o)+" new)":""}</button>
+  <button class="btn btn-s btn-block" id="printBtn" type="button" style="margin-top:10px">Print receipt</button>
+  ${["new","scheduled","preparing"].includes(o.status)&&!fullyRefunded(o)
     ?`<button class="btn btn-s btn-block" id="subBtn" type="button" style="margin-top:10px">Ask for substitute</button>`:""}
   ${canRefund&&["new","scheduled","preparing","ready"].includes(o.status)&&!fullyRefunded(o)
     ?`<button class="btn btn-danger btn-block" id="cancelBtn" type="button" style="margin-top:10px">Cancel order…</button>`
-    :["new","scheduled","preparing","ready"].includes(o.status)
-    ?`<p style="color:var(--ink2)">Cancelling a paid order needs manager or owner access.</p>`:""}
-  ${canRefund?`<h2 style="font-size:16px;margin-top:20px">Refund</h2>
+    :["new","scheduled","preparing","ready"].includes(o.status)&&!fullyRefunded(o)
+    ?`<p style="color:var(--ink2)">Cancelling a paid order needs manager or owner access.</p>`
+    :o.status==="delivery"
+    ?`<p style="color:var(--ink2)">This order is on its way, so it cannot be cancelled here. Call the customer or driver if something is wrong.</p>`:""}
+  ${refundable?`<h2 style="font-size:16px;margin-top:20px">Refund</h2>
+  <p class="hint">Already refunded ${money(already)} of ${money(o.totalCents)}. You can refund up to ${money(remaining)} more.</p>
   <div class="grid2">
     <div class="field"><label for="refundAmt">Amount ($)</label>
-      <input id="refundAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>
+      <input id="refundAmt" type="text" inputmode="decimal" placeholder="0.00"><p class="field-err" id="refundAmtErr" hidden></p></div>
     <div class="field"><label for="refundReason">Reason</label>
-      <input id="refundReason" type="text" placeholder="Required"></div>
+      <input id="refundReason" type="text" placeholder="Required"><p class="field-err" id="refundReasonErr" hidden></p></div>
   </div>
-  <button class="btn btn-s btn-block" id="refundBtn" type="button">Record refund</button>
-  <p style="color:var(--ink2);font-size:13.5px">Refunds are recorded here and shown to the owner. Card refund sending connects with payouts in Settings → Payments.</p>`
+  <button class="btn btn-s btn-block" id="refundBtn" type="button">Send refund</button>
+  <p style="color:var(--ink2);font-size:14px">The refund is sent to the customer’s card through the payment provider. If it cannot be sent, you will see a plain message and nothing is refunded.</p>`
+  :canRefund?`<p style="color:var(--ink2)">${remaining<=0&&already>0?"This order is fully refunded.":"No refund is available for this order status."}</p>`
   :`<p style="color:var(--ink2)">Refunds need manager or owner access.</p>`}
   <div id="sheetError"></div>
   <button class="quiet btn-block" id="sheetClose" type="button">Close</button>`);
   $("sheetClose").onclick=closeSheet;
   $("chatBtn").onclick=()=>chatSheet(o);
+  $("printBtn").onclick=()=>printReceipt(CD.getOrder(o.id)||o);
+  document.querySelectorAll("#sheet [data-act]").forEach(b=>b.onclick=async()=>{
+    const act=b.dataset.act;
+    if(act==="accept"||act==="reject"){closeSheet();orderAct(act,o.id);return;}
+    await orderAct(act,o.id);
+    const fresh=CD.getOrder(o.id);if(fresh)orderSheet(fresh);});
   const sb=$("subBtn");if(sb)sb.onclick=()=>substituteSheet(o);
   const cb=$("cancelBtn");if(cb)cb.onclick=()=>cancelSheet(o);
-  if(canRefund)$("refundBtn").onclick=async()=>{
-    const amt=Math.round(parseFloat($("refundAmt").value||"0")*100);
+  if(refundable)$("refundBtn").onclick=async()=>{
+    const amt=strictMoneyCents($("refundAmt").value);
     const reason=$("refundReason").value.trim();
-    if(!amt||!reason){$("sheetError").innerHTML=`<div class="note note-err">Enter a refund amount and a reason.</div>`;return;}
-    try{CD.refund(o.id,amt,reason,S.role);await CD.whenSynced(o.id);
-      toast(amt>=o.totalCents?"Full refund recorded — order leaves Live. Card refund sends with payouts connection.":"Partial refund recorded — order stays live.");closeSheet();render();}
+    const showErr=(id,msg)=>{const e=$(id);e.textContent=msg;e.hidden=false;};
+    $("refundAmtErr").hidden=true;$("refundReasonErr").hidden=true;
+    if(amt==null||amt<=0){showErr("refundAmtErr","Type a refund amount above $0, like 5.00.");$("refundAmt").focus();return;}
+    if(amt>remaining){showErr("refundAmtErr","That is more than the "+money(remaining)+" left to refund.");$("refundAmt").focus();return;}
+    if(!reason){showErr("refundReasonErr","Type the refund reason.");$("refundReason").focus();return;}
+    try{
+      await CD.refund(o.id,amt,reason,S.role);
+      toast(already+amt>=(o.totalCents||0)?"Full refund sent — order leaves Live.":"Partial refund sent — order stays live.");
+      closeSheet();render();}
+    catch(e){$("sheetError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
+  const rrb=$("retryRefundBtn");
+  if(rrb)rrb.onclick=async()=>{
+    try{const out=await CD.retryRefund(o.id);
+      toast(out&&out.recorded_cash?"Refund recorded — return the cash to the customer.":"Refund sent to the customer's card.");
+      closeSheet();render();}
     catch(e){$("sheetError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;}};
 }
 function rejectSheet(o){
   const reasons=["Kitchen is closed","Too busy right now","Item unavailable","Outside delivery area","Other"];
   openSheet(`<h2>Reject ${esc(o.id)}?</h2>
-  <p class="sub">The customer gets a full refund record and a polite message. Pick the reason first — rejecting is never one accidental tap.</p>
+  <p class="sub">Rejecting sends a full refund to the customer's card. Pick the reason first — rejecting is never one accidental tap.</p>
   ${reasons.map(r=>`<button class="btn btn-s btn-block" data-reject-reason="${esc(r)}" type="button" style="margin-top:8px">${esc(r)}</button>`).join("")}
   <button class="quiet btn-block" id="sheetClose" type="button">Keep the order</button>`);
-  $("sheetClose").onclick=closeSheet;
+  $("sheetClose").onclick=()=>{closeSheet();
+    const fresh=CD.getOrder(o.id);
+    if(fresh&&unaccepted(fresh))queueAlert(fresh,"new");};
   document.querySelectorAll("[data-reject-reason]").forEach(b=>b.onclick=async()=>{
     try{CD.transition(o.id,"rejected","Rejected: "+b.dataset.rejectReason,S.role);
-      await CD.whenSynced(o.id);closeSheet();toast("Order rejected. Full refund recorded.");render();showNextAlert();}
+      await CD.whenSynced(o.id);closeSheet();toast("Order rejected. "+(o.source==="phone"?"Full refund recorded — return the cash to the customer.":"Full refund sent to the customer's card."));render();showNextAlert();}
     catch(e){S.error=plain(e);closeSheet();render();}});
 }
 function forgotPinSheet(){
@@ -1246,6 +1664,8 @@ function forgotPinSheet(){
   const fail=e=>{$("fpError").innerHTML=`<div class="note note-err">${esc(plain(e))}</div>`;};
   $("fpStart").onclick=async()=>{try{await CD.ownerRecoveryStart();toast("Code sent to the owner phone on file.");}catch(e){fail(e);}};
   $("fpReset").onclick=async()=>{
+    if(!$("fpCode").value.trim()){fail(new Error("Type the code from the message first."));return;}
+    if(trivialPin($("fpPin").value.trim())){fail(new Error("New owner PIN must be 6 digits, not repeated or a simple sequence."));return;}
     try{await CD.ownerRecoveryReset($("fpCode").value.trim(),$("fpPin").value.trim());
       closeSheet();toast("Owner PIN reset. Use the new PIN to log in.");}
     catch(e){fail(e);}};
@@ -1253,20 +1673,39 @@ function forgotPinSheet(){
 
 /* ---------- Actions ---------- */
 async function guard(fn){
-  S.busy=true;S.error="";render();
-  try{await fn();}
-  catch(e){S.error=plain(e);}
-  finally{S.busy=false;route();}
+  /* A1/A2: capture form state (incl. switches/days, never files)
+     BEFORE the busy re-render, restore it after, and reset busy in
+     a finally that also covers the render itself. */
+  const cap=captureForm();
+  S.busy=true;S.error="";S.notice="";S.fieldError=null;
+  try{render();restoreForm(cap);await fn();}
+  catch(e){S.error=plain(e);S.notice="";
+    if(e&&e.field){S.fieldError={id:e.field,msg:S.error};S.focusField=e.field;}}
+  finally{S.busy=false;try{route();}catch(e){render();}}
+}
+function clearPrivateUi(){
+  closeSheet();closeAlert();alertQueue=[];stopBeeping();
+  pageDraft=null;eiKeep=null;optDraft=[];S.chatOrderId=null;
+  if(CD.clearOrderCache)CD.clearOrderCache();
+}
+function lockApp(){
+  /* S9: lock clears sheet, alert, beeping and in-memory orders. */
+  if(CD.pinLock)CD.pinLock();
+  clearPrivateUi();
+  S.role=null;S.entry="";S.lockRole="staff";S.error="";S.notice="";
+  S.lastActivity=Date.now();route();
 }
 function signOut(){
+  if(CD.pinLock)CD.pinLock();
+  clearPrivateUi();
   CD.signOut();S.role=null;S.entry="";S.pinStatus=null;S.nav="orders";S.authMode="login";
-  S.error="";S.notice="";closeSheet();route();
+  S.editingSetup=false;S.error="";S.notice="";route();
 }
-async function saveMenuItem(name,price,groupName,desc,existing,photoUrl,options){
+async function saveMenuItem(name,price,groupName,desc,existing,photoUrl,options,deal){
   name=String(name||"").trim();
-  const cents=Math.round(parseFloat(price||"0")*100);
-  if(!name)throw new Error("Type the item name first.");
-  if(!(cents>0))throw new Error("Type a price above $0.");
+  const cents=strictMoneyCents(price);
+  if(!name)fieldFail("eiName","Type the item name first.");
+  if(cents==null||!(cents>0))fieldFail("eiPrice","Type a price above $0, like 16.99.");
   let groupId=existing?existing.group_id:null;
   const gname=String(groupName||"").trim();
   if(gname){
@@ -1277,9 +1716,10 @@ async function saveMenuItem(name,price,groupName,desc,existing,photoUrl,options)
   await CD.upsertMenuItem({id:existing?existing.id:undefined,
     client_key:existing?existing.client_key:undefined,group_id:groupId,
     name,description:desc||"",price_cents:cents,
-    photo_url:photoUrl!==undefined?photoUrl:(existing?existing.photo_url||"":""),is_offer:existing?!!existing.is_offer:false,
+    photo_url:photoUrl!==undefined?photoUrl:(existing?existing.photo_url||"":""),
+    is_offer:deal?!!deal.isOffer:(existing?!!existing.is_offer:false),
     ...(options!==undefined?{options}:{}),
-    offer:existing?existing.offer||{}:{},tags:existing?existing.tags||[]:[],
+    offer:deal?deal.offer:(existing?existing.offer||{}:{}),tags:existing?existing.tags||[]:[],
     allergen_tags:existing?existing.allergen_tags||[]:[],
     in_stock:existing?!!existing.in_stock:true,sort_order:existing?existing.sort_order||0:menuItems().length});
 }
@@ -1293,71 +1733,53 @@ async function setupNext(){
   const step=S.step;
   if(step===2){
     const name=$("rName").value.trim(),address=$("rAddress").value.trim(),phone=$("rPhone").value.trim();
-    if(name.length<2)throw new Error("Type your restaurant name.");
-    if(address.length<5)throw new Error("Type your restaurant address.");
-    if(phone.replace(/\D/g,"").length<10)throw new Error("Type a valid restaurant phone number.");
+    if(name.length<2)fieldFail("rName","Type your restaurant name.");
+    if(address.length<5)fieldFail("rAddress","Type your restaurant address.");
+    if(phone.replace(/\D/g,"").length<10)fieldFail("rPhone","Type a valid restaurant phone number.");
+    const logo=$("rLogo").value.trim();
+    if(logo&&!/^https:\/\/[^\s]+\.[^\s]+$/.test(logo)&&!/^[\w./-]+\.(svg|png|jpe?g|webp)$/i.test(logo))
+      fieldFail("rLogo","Logo link must start with https:// — or leave it blank and upload a logo later in Your Page.");
+    const gst=$("rGst").value.trim().replace(/[\s-]/g,"");
+    if(gst&&!/^\d{9}(RT\d{4})?$/i.test(gst))
+      fieldFail("rGst","GST/HST number looks like 123456789RT0001 — or leave it blank for now.");
     if(!status().memberRole)await CD.createOwnRestaurant(name,phone);
     await CD.updateRestaurantContent({name,address,phone,
-      logo_url:$("rLogo").value.trim()||null,
-      shelf:{gst_hst:$("rGst").value.trim(),
+      logo_url:logo||null,
+      shelf:{gst_hst:gst,
         ...(pickedAddress&&pickedAddress.text===address
           ?{location:{lat:pickedAddress.lat,lng:pickedAddress.lng}}:{})}});
   }else if(step===3){
-    const open=$("openTime").value,close=$("closeTime").value;
-    const alwaysAll=$("alwaysOpen")&&$("alwaysOpen").classList.contains("on");
-    const alwaysDays=[...document.querySelectorAll("[data-always-day].on")].map(b=>b.dataset.alwaysDay);
-    if(!alwaysAll&&(!open||!close))throw new Error("Pick opening and closing times.");
-    const days=[...document.querySelectorAll("[data-day].on")].map(b=>b.dataset.day);
-    if(!alwaysAll&&!days.length&&!alwaysDays.length)throw new Error("Pick at least one open day.");
-    const hours={};DAYS.forEach(([d])=>{hours[d]=(alwaysAll||alwaysDays.includes(d))?{always:true}
-      :days.includes(d)?{open,close}:{closed:true};});
+    const {hours,overnight}=readHours("");
     await CD.updateRestaurantContent({hours});
+    if(overnight)S.notice="Hours saved — closing time is after midnight.";
   }else if(step===4){
     if(!menuItems().length)throw new Error("Add at least one menu item with a price to continue.");
   }else if(step===5){
-    const pickup=$("swPickup").classList.contains("on");
-    const delivery=$("swDelivery").classList.contains("on");
-    if(!pickup&&!delivery)throw new Error("Turn on pickup, delivery, or both.");
-    /* Blank money field = leave the saved value alone. A blank or
-       half-loaded field must never send 0 and wipe tax/fee/minimum
-       (Dec 18: ordering-basics save zeroed tax+minimum, checkout
-       stuck on "Updating..."). Typed 0 still sends (minimum none). */
-    const moneyField=(id,scale)=>{const v=$(id).value.trim();
-      return v===""?null:Math.round((parseFloat(v)||0)*scale);};
-    const patch={pickup_enabled:pickup,delivery_enabled:delivery,
-      prep_default_min:Math.min(180,Math.max(1,parseInt($("prepMin").value,10)||25))};
-    const taxBp=moneyField("taxRate",100); if(taxBp!=null&&taxBp>0)patch.tax_rate_bp=taxBp;
-    const minC=moneyField("minimum",100); if(minC!=null)patch.minimum_order_cents=minC;
-    if(delivery){
-      const fb=moneyField("feeBase",100); if(fb!=null&&fb>0)patch.fee_base_cents=fb;
-      const fk=parseFloat($("feeKm").value); if(fk>0)patch.fee_base_km=fk;
-      const fp=moneyField("feePerKm",100); if(fp!=null&&fp>0)patch.fee_per_km_cents=fp;
-      const zone={...(cfg().delivery_zone||{}),label:$("zoneLabel").value.trim(),
-        max_km:parseFloat($("zoneMax").value)||20};
-      patch.delivery_zone=zone;
-    }
-    await CD.updateRestaurantContent(patch);
+    await CD.updateRestaurantContent(readOrdering(""));
   }else if(step===6){
     const p=S.pinStatus||{};
     const pins={staff:$("pin-staff").value.trim(),manager:$("pin-manager").value.trim(),
       owner:$("pin-owner").value.trim()};
     const set={staff:p.staff_set,manager:p.manager_set,owner:p.owner_set};
     for(const role of["staff","manager","owner"]){
-      if(!pins[role]&&!set[role])throw new Error("Create the "+ROLE_LABEL[role]+" PIN (6 digits).");
+      if(!pins[role]&&!set[role])fieldFail("pin-"+role,"Create the "+ROLE_LABEL[role]+" PIN (6 digits).");
       if(pins[role]&&trivialPin(pins[role]))
-        throw new Error(ROLE_LABEL[role]+" PIN must be 6 digits, not repeated or a simple sequence.");
+        fieldFail("pin-"+role,ROLE_LABEL[role]+" PIN must be 6 digits, not repeated or a simple sequence.");
     }
-    const entered=Object.values(pins).filter(Boolean);
-    if(new Set(entered).size!==entered.length)
-      throw new Error("Staff, Manager and Owner PINs must all be different.");
+    const entered=Object.entries(pins).filter(([,v])=>v);
+    if(new Set(entered.map(([,v])=>v)).size!==entered.length)
+      fieldFail("pin-"+entered[entered.length-1][0],"Staff, Manager and Owner PINs must all be different.");
     for(const role of["staff","manager","owner"])
       if(pins[role])await CD.setPin(role,pins[role]);
     const phone=$("ownerPhone").value.trim();
+    if(phone&&phone.replace(/\D/g,"").length<10)
+      fieldFail("ownerPhone","Type a valid owner recovery phone, or leave it blank.");
     if(phone)await CD.setOwnerPhone(phone);
     await refreshPinStatus();
     if(!pinsReady())throw new Error("PINs did not save. Check the connection and try again.");
   }else if(step===7){
-    saveProgress({done:true,step:7});S.role=null;S.lockRole="staff";S.entry="";
+    saveProgress({done:true,step:7});S.editingSetup=false;S.screen="boot";S.step=2;
+    S.role=null;S.lockRole="staff";S.entry="";
     S.notice="Setup finished. Use the Staff, Manager or Owner PIN for daily use.";
     return;
   }
@@ -1367,15 +1789,37 @@ async function setupNext(){
 function bind(){
   const on=(id,fn)=>{const el=$(id);if(el)el.onclick=fn;};
   on("signOutBtn",signOut);on("signOutBtn2",signOut);
-  on("tabLogin",()=>{S.authMode="login";S.error="";render();});
-  on("tabCreate",()=>{S.authMode="create";S.error="";render();});
+  on("tabLogin",()=>{S.authMode="login";S.error="";S.notice="";render();});
+  on("tabCreate",()=>{S.authMode="create";S.error="";S.notice="";render();});
+  document.querySelectorAll("[data-show-pw]").forEach(b=>b.onclick=()=>{
+    const el=$(b.dataset.showPw);if(!el)return;
+    el.type=el.type==="password"?"text":"password";
+    b.textContent=el.type==="password"?"Show":"Hide";el.focus();});
+  ["email","password"].forEach(id=>{const el=$(id);
+    if(el)el.addEventListener("keydown",e=>{if(e.key==="Enter")$("authBtn").click();});});
+  const np=$("newPassword");
+  if(np)np.addEventListener("keydown",e=>{if(e.key==="Enter")$("savePasswordBtn").click();});
+  on("resendBtn",()=>guard(async()=>{
+    const email=$("email").value.trim();
+    if(!validEmail(email))fieldFail("email","Type your email first, then tap Resend confirmation email.");
+    await CD.resendConfirm(email,location.href.split("#")[0]);
+    S.linkExpired=false;
+    S.notice="Confirmation email sent to "+email+". Open the newest link.";
+  }));
+  on("waitingRetryBtn",()=>guard(async()=>{
+    await CD.syncNow().catch(()=>{});await refreshPinStatus();
+    if(!pinsReady())S.notice="Still waiting — the owner has not finished the PINs yet.";
+  }));
+  const exitSetup=()=>{S.editingSetup=false;saveProgress({done:true});S.error="";S.notice="";route();};
+  on("exitSetupBtn",exitSetup);on("cancelSetupBtn",exitSetup);
   on("authBtn",()=>guard(async()=>{
     const email=$("email").value.trim(),pw=$("password").value;
-    if(!email||!pw)throw new Error("Type your email and password first.");
+    if(!validEmail(email))fieldFail("email","Type a valid email address.");
+    if(!pw)fieldFail("password","Type your password.");
     if(S.authMode==="create"){
-      if(pw.length<8)throw new Error("Use a password of at least 8 characters.");
+      if(pw.length<8)fieldFail("password","Use a password of at least 8 characters.");
       const out=await CD.signUp(email,pw,location.href.split("#")[0]);
-      if(out.needsConfirm){S.notice="Account created. Open the confirmation link in your email, then log in.";S.authMode="login";return;}
+      if(out.needsConfirm){S.notice="Account created. Open the confirmation link in your email, then log in.";S.authMode="login";S.linkExpired=true;return;}
       S.step=2;
     }else await CD.signIn(email,pw);
     await refreshPinStatus();
@@ -1383,55 +1827,102 @@ function bind(){
   on("googleBtn",()=>guard(async()=>{await CD.googleSignIn(location.href.split("#")[0]);}));
   on("forgotBtn",()=>guard(async()=>{
     const email=$("email").value.trim();
-    if(!email)throw new Error("Type your email first, then tap Forgot password.");
+    if(!validEmail(email))fieldFail("email","Type your email first, then tap Forgot password.");
     await CD.resetPassword(email,location.href.split("#")[0]);
     S.notice="Password reset email sent to "+email+".";
   }));
   on("savePasswordBtn",()=>guard(async()=>{
     const pw=$("newPassword").value;
-    if(pw.length<8)throw new Error("Use a password of at least 8 characters.");
+    if(pw.length<8)fieldFail("newPassword","Use a password of at least 8 characters.");
     await CD.updatePassword(pw);S.screen="boot";S.notice="Password saved.";
     await refreshPinStatus();
   }));
   on("inviteToggle",()=>{S.inviteMode=!S.inviteMode;render();});
   on("inviteBtn",()=>guard(async()=>{
-    const code=$("inviteCode").value.trim();
-    if(!code)throw new Error("Type your invite code first.");
+    const code=$("inviteCode").value.trim().toUpperCase();
+    if(!code)fieldFail("inviteCode","Type your invite code first.");
     await CD.redeemInvite(code);await refreshPinStatus();
     S.notice="Invite accepted. Finish setup for your restaurant.";
   }));
-  on("backBtn",()=>{S.step=Math.max(2,S.step-1);saveProgress({step:S.step});S.error="";render();});
+  on("backBtn",()=>{S.step=Math.max(2,S.step-1);if(!S.editingSetup)saveProgress({step:S.step});S.error="";S.notice="";render();});
   on("nextBtn",()=>guard(setupNext));
-  document.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("[data-day],[data-always-day],[data-set-day],[data-set-always-day]").forEach(b=>b.onclick=()=>{
     b.classList.toggle("on");b.setAttribute("aria-pressed",b.classList.contains("on"));});
-  document.querySelectorAll("[data-always-day]").forEach(b=>b.onclick=()=>{
-    b.classList.toggle("on");b.setAttribute("aria-pressed",b.classList.contains("on"));});
-  on("alwaysOpen",()=>{const el=$("alwaysOpen");el.classList.toggle("on");
-    el.setAttribute("aria-checked",el.classList.contains("on"));
-    if(el.classList.contains("on"))document.querySelectorAll("[data-always-day]")
-      .forEach(b=>{b.classList.add("on");b.setAttribute("aria-pressed","true");});});
+  ["","set-"].forEach(p=>{
+    on(p+"alwaysOpen",()=>{const el=$(p+"alwaysOpen");el.classList.toggle("on");
+      el.setAttribute("aria-checked",el.classList.contains("on"));
+      document.querySelectorAll(`[data-${p}always-day]`)
+        .forEach(b=>{b.classList.toggle("on",el.classList.contains("on"));
+          b.setAttribute("aria-pressed",el.classList.contains("on"));});});
+    const oc=$(p+"closeTime"),oo=$(p+"openTime");
+    const hint=()=>{const h=$(p+"overnightHint");if(!h||!oc||!oo)return;
+      h.textContent=oc.value&&oo.value&&oc.value<oo.value
+        ?"Closing time is after midnight — for example 10:00 a.m. to 2:00 a.m. the next morning."
+        :"If you close after midnight, set the closing time to the early-morning time, for example 2:00 a.m.";};
+    if(oc)oc.onchange=hint;if(oo)oo.onchange=hint;
+  });
+  document.querySelectorAll("[data-pause-mins]").forEach(b=>b.onclick=()=>{
+    S.pauseMins=+b.dataset.pauseMins;
+    document.querySelectorAll("[data-pause-mins]").forEach(x=>{
+      x.classList.toggle("on",x===b);x.setAttribute("aria-pressed",x===b);});});
   bindAddressPicker();
-  ["swPickup","swDelivery","setPause"].forEach(id=>on(id,()=>{
+  ["swPickup","swDelivery","set-swPickup","set-swDelivery","setPause"].forEach(id=>on(id,()=>{
     const el=$(id);el.classList.toggle("on");
     el.setAttribute("aria-checked",el.classList.contains("on"));
-    if(id==="swDelivery"){const card=$("deliveryCard");if(card)card.hidden=!el.classList.contains("on");}}));
-  on("addItemBtn",()=>guard(async()=>{
-    let photoUrl="";
-    const pf=$("itemPhoto");
-    if(pf&&pf.files[0])photoUrl=await CD.uploadImage(await cropSquare(pf.files[0],1),"item");
-    await saveMenuItem($("itemName").value,$("itemPrice").value,$("itemGroup").value,"",null,photoUrl);
-    S.notice="Item added to the menu.";}));
-  on("pasteBtn",()=>guard(async()=>{
-    const lines=$("pasteMenu").value.split(/\n/).map(l=>l.trim()).filter(Boolean);
-    if(!lines.length)throw new Error("Paste at least one line: Name | price | group.");
-    let added=0;
-    for(const line of lines){
-      const parts=line.split("|").map(x=>x.trim());
-      if(parts.length<2)throw new Error("Each line needs a name and price: "+line);
-      await saveMenuItem(parts[0],parts[1].replace(/^\$/,""),parts[2]||"","",null);added++;
-    }
-    S.notice=added+" item"+(added===1?"":"s")+" added to the menu.";
-  }));
+    if(id.endsWith("swDelivery")){const card=$(id.startsWith("set-")?"set-deliveryCard":"deliveryCard");
+      if(card)card.hidden=!el.classList.contains("on");}}));
+  on("soundMute",()=>{const el=$("soundMute");el.classList.toggle("on");
+    el.setAttribute("aria-checked",el.classList.contains("on"));
+    saveSoundPrefs({muted:el.classList.contains("on")});});
+  const sv=$("soundVolume");if(sv)sv.onchange=()=>saveSoundPrefs({volume:parseFloat(sv.value)||1});
+  on("soundTestBtn",()=>{armAudio();beep(true);toast(soundPrefs().muted?"Sound is muted — this was a test beep.":"Test sound played.");});
+  on("addItemBtn",()=>{
+    const pf=$("itemPhoto");const file=pf&&pf.files[0]?pf.files[0]:null;
+    const name=$("itemName").value,price=$("itemPrice").value,group=$("itemGroup").value;
+    guard(async()=>{
+      if(!name.trim())fieldFail("itemName","Type the item name first.");
+      const cents=strictMoneyCents(price);
+      if(cents==null||cents<=0)fieldFail("itemPrice","Type a price above $0, like 16.99.");
+      let photoUrl="";
+      if(file)photoUrl=await CD.uploadImage(await cropSquare(file,1),"item");
+      await saveMenuItem(name,price,group,"",null,photoUrl);
+      S.notice="Item added to the menu.";});});
+  document.querySelectorAll("[data-wiz-edit]").forEach(b=>b.onclick=()=>{
+    const item=menuItems().find(i=>i.id===b.dataset.wizEdit);if(item)itemSheet(item);});
+  document.querySelectorAll("[data-wiz-del]").forEach(b=>b.onclick=()=>{
+    const item=menuItems().find(i=>i.id===b.dataset.wizDel);if(!item)return;
+    openSheet(`<h2>Remove ${esc(item.name)}?</h2>
+    <p class="sub">It leaves the menu right away.</p>
+    <button class="btn btn-danger btn-block" id="wizDelYes" type="button">Remove item</button>
+    <button class="quiet btn-block" id="wizDelNo" type="button">Keep it</button>`);
+    $("wizDelNo").onclick=closeSheet;
+    $("wizDelYes").onclick=async()=>{
+      try{await CD.archiveMenuItem(item.id);closeSheet();toast("Item removed.");render();}
+      catch(e){toast(plain(e));}};});
+  on("pasteBtn",()=>{
+    const raw=$("pasteMenu").value;
+    guard(async()=>{
+      const lines=raw.split(/\n/).map(l=>l.trim()).filter(Boolean);
+      if(!lines.length)throw new Error("Paste at least one line: Name | price | group.");
+      const parsed=[],bad=[];
+      for(const line of lines){
+        const parts=line.split("|").map(x=>x.trim());
+        const cents=parts.length>=2?strictMoneyCents(parts[1]):null;
+        if(parts.length<2||!parts[0]||cents==null||cents<=0)bad.push(line);
+        else parsed.push({name:parts[0],price:parts[1],group:parts[2]||""});
+      }
+      if(bad.length)throw new Error("Nothing was added. Fix these lines first (Name | price | group): "+bad.join(" · "));
+      const seen=new Set(menuItems().map(i=>i.name.trim().toLowerCase()));
+      let added=0;const skipped=[];
+      for(const it of parsed){
+        const key=it.name.trim().toLowerCase();
+        if(seen.has(key)){skipped.push(it.name);continue;}
+        seen.add(key);
+        await saveMenuItem(it.name,it.price,it.group,"",null);added++;
+      }
+      S.notice=added+" item"+(added===1?"":"s")+" added to the menu."
+        +(skipped.length?" Skipped duplicates: "+skipped.join(", ")+".":"");
+    });});
   const copyLink=async id=>{
     const el=$(id);if(!el)return;
     try{await navigator.clipboard.writeText(el.value);toast("Ordering link copied.");}
@@ -1444,14 +1935,19 @@ function bind(){
     else copyLink("orderLink");});
   /* lock */
   document.querySelectorAll("[data-lock-role]").forEach(b=>b.onclick=()=>{
-    S.lockRole=b.dataset.lockRole;S.entry="";S.error="";render();});
+    S.lockRole=b.dataset.lockRole;S.entry="";S.error="";S.notice="";render();});
   document.querySelectorAll("[data-key]").forEach(b=>b.onclick=()=>pressKey(b.dataset.key));
   on("forgotPinBtn",forgotPinSheet);
-  on("lockBtn",()=>{S.role=null;S.entry="";S.lockRole="staff";route();});
+  on("lockBtn",lockApp);
   on("retryBtn",()=>guard(async()=>{await CD.syncNow();await refreshPinStatus();}));
   /* daily nav + orders */
-  document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{S.nav=b.dataset.nav;S.error="";render();});
-  document.querySelectorAll("[data-order-tab]").forEach(b=>b.onclick=()=>{S.orderTab=b.dataset.orderTab;render();});
+  document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{S.nav=b.dataset.nav;S.error="";S.notice="";render();});
+  document.querySelectorAll("[data-order-tab]").forEach(b=>b.onclick=()=>{S.orderTab=b.dataset.orderTab;S.notice="";render();});
+  document.querySelectorAll("[data-history-filter]").forEach(b=>b.onclick=()=>{S.historyFilter=b.dataset.historyFilter;render();});
+  document.querySelectorAll("[data-cancel-waiting]").forEach(b=>b.onclick=async()=>{
+    try{CD.transition(b.dataset.cancelWaiting,"cancelled","Cancelled while waiting for payment",S.role);
+      await CD.whenSynced(b.dataset.cancelWaiting);toast("Waiting-payment order cancelled.");render();}
+    catch(e){S.error=plain(e);render();}});
   document.querySelectorAll("[data-money-range]").forEach(b=>b.onclick=()=>{S.moneyRange=b.dataset.moneyRange;render();});
   document.querySelectorAll("[data-open-order]").forEach(b=>b.onclick=()=>{
     const o=CD.getOrder(b.dataset.openOrder);if(o)orderSheet(o);});
@@ -1464,26 +1960,64 @@ function bind(){
   document.querySelectorAll("[data-stock]").forEach(b=>b.onclick=async()=>{
     const key=b.dataset.stock,onNow=!b.classList.contains("on");
     CD.setStock(key,onNow);render();
-    try{await CD.whenSettled();toast(onNow?"Item back in stock.":"Item marked out of stock.");}
+    try{await CD.whenSettled();
+      toast(onNow?"Item back in stock.":"Item marked out of stock.",{label:"Undo",fn:async()=>{
+        CD.setStock(key,!onNow);render();
+        try{await CD.whenSettled();toast("Stock change undone.");}
+        catch(e){S.error=plain(e);render();}}});}
     catch(e){S.error=plain(e);render();}});
   document.querySelectorAll("[data-edit-item]").forEach(b=>b.onclick=()=>{
     const item=menuItems().find(i=>i.id===b.dataset.editItem);if(item)itemSheet(item);});
   on("addItemDailyBtn",()=>itemSheet(null));
-  on("saveTodayBtn",()=>guard(async()=>{
+  on("saveTodayBtn",()=>{
     const pause=$("setPause").classList.contains("on");
-    CD.setConfig({pausedUntil:pause?Date.now()+30*60000:0,
-      prepMinutes:Math.min(180,Math.max(1,parseInt($("setPrep").value,10)||25))});
-    await CD.whenSettled();S.notice=pause?"Orders paused for 30 minutes.":"Today’s settings saved.";
+    const prepRaw=$("setPrep").value.trim(),mins=S.pauseMins||30;
+    guard(async()=>{
+      const prep=parseInt(prepRaw,10);
+      if(prepRaw===""||!(prep>=1&&prep<=180))fieldFail("setPrep","Prep time must be between 1 and 180 minutes.");
+      CD.setConfig({pausedUntil:pause?Date.now()+mins*60000:0,prepMinutes:prep});
+      await CD.whenSettled();
+      S.notice=pause?"Orders paused for "+mins+" minutes, until "
+        +new Date(Date.now()+mins*60000).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+"."
+        :"Today’s settings saved.";
+    });});
+  on("saveHoursBtn",()=>guard(async()=>{
+    const {hours,overnight}=readHours("set-");
+    await CD.updateRestaurantContent({hours});
+    S.notice=overnight?"Hours saved — closing time is after midnight.":"Hours saved.";
   }));
-  on("editSetupBtn",()=>{saveProgress({done:false,step:2});S.step=2;S.screen="setup";render();});
+  on("saveOrderingBtn",()=>guard(async()=>{
+    await CD.updateRestaurantContent(readOrdering("set-"));
+    S.notice="Ordering settings saved.";
+  }));
+  on("savePinsBtn",()=>{
+    const roles=["staff","manager","owner"].filter(r=>$("set-pin-"+r));
+    const pins={};roles.forEach(r=>pins[r]=$("set-pin-"+r).value.trim());
+    guard(async()=>{
+      const entered=Object.entries(pins).filter(([,v])=>v);
+      if(!entered.length)throw new Error("Type a new PIN first, or leave every box blank to keep the current PINs.");
+      for(const [role,pin] of entered)
+        if(trivialPin(pin))fieldFail("set-pin-"+role,ROLE_LABEL[role]+" PIN must be 6 digits, not repeated or a simple sequence.");
+      if(new Set(entered.map(([,v])=>v)).size!==entered.length)
+        fieldFail("set-pin-"+entered[entered.length-1][0],"Staff, Manager and Owner PINs must all be different.");
+      for(const [role,pin] of entered)await CD.setPin(role,pin);
+      await refreshPinStatus();
+      S.notice="PIN changes saved.";
+    });});
+  document.querySelectorAll("[data-explain]").forEach(b=>b.onclick=()=>{
+    const el=$("explain-"+b.dataset.explain);if(el)el.hidden=!el.hidden;});
+  on("editSetupBtn",()=>{S.editingSetup=true;S.step=2;S.screen="setup";S.error="";S.notice="";render();});
   on("yourPageBtn",()=>{pageDraft=null;S.nav="yourpage";render();});
   if(S.nav==="yourpage")bindYourPage();
-  on("bankBtn",()=>{S.notice="Bank and payout connection is not switched on yet. It will open with the payment provider from here — never type bank details into CounterDoor.";render();});
+  on("bankBtn",()=>{const el=$("bankExplain");if(el){el.hidden=!el.hidden;
+    if(!el.hidden)el.scrollIntoView({behavior:"smooth",block:"nearest"});}});
 }
 async function orderAct(act,id){
   const o=CD.getOrder(id);if(!o)return;
   if(act==="reject"){rejectSheet(o);return;}
-  if(act==="accept"){armAudio();queueAlert(o,"new");return;}
+  if(act==="accept"){armAudio();
+    if(alertCurrent&&alertCurrent.id!==id)toast("That order’s alert is queued — finish the current alert first.");
+    queueAlert(o,"new");return;}
   if(act==="startcook"){try{CD.transition(id,"preparing","Start cooking",S.role,
     {prepMinutes:prepOf(o),promisedReadyAt:new Date(Date.now()+prepOf(o)*60000).toISOString()});
     render();await CD.whenSynced(id);toast(id+" is being prepared.");}
@@ -1494,11 +2028,19 @@ async function orderAct(act,id){
   const m=map[act];if(!m)return;
   try{
     CD.transition(id,m[0],m[1],S.role,act==="accept"?{prepMinutes:CD.getConfig().prepMinutes||25}:null);
-    render();await CD.whenSynced(id);toast(m[1]+" — saved.");
+    render();await CD.whenSynced(id);
+    if(act==="ready"){
+      const until=Date.now()+2*60000;
+      toast("Marked ready.",{label:"Undo",fn:async()=>{
+        if(Date.now()>until){toast("Undo time has passed.");return;}
+        try{CD.transition(id,"preparing","Undo mark ready",S.role);
+          await CD.whenSynced(id);toast(id+" is back to Preparing.");render();}
+        catch(e){S.error=plain(e);render();}}});
+    }else toast(m[1]+" — saved.");
   }catch(e){S.error=plain(e);render();}
 }
 async function pressKey(k){
-  if(S.lockBusy)return;
+  if(S.lockBusy||cooldownLeftMs(S.lockRole)>0)return;
   if(k==="back"){S.entry=S.entry.slice(0,-1);render();return;}
   if(S.entry.length>=6)return;
   S.entry+=k;render();
@@ -1506,12 +2048,54 @@ async function pressKey(k){
   S.lockBusy=true;const pin=S.entry,role=S.lockRole;S.entry="";
   try{
     const out=await CD.verifyPin(role,pin);
-    if(out&&(out.ok===false||out.valid===false))throw new Error("That PIN is not right. Check it and try again.");
-    S.role=role;S.nav="orders";S.error="";S.notice="";armAudio();setTimeout(()=>checkAlerts(true),50);
+    /* S2 fail-open fix: only an explicit ok:true opens the app. */
+    if(!out||out.ok!==true){
+      if(out&&out.cooldown_until)S.cooldownUntil[role]=new Date(out.cooldown_until).getTime();
+      if(out&&typeof out.tries_left==="number")S.triesLeft[role]=out.tries_left;
+      throw new Error(cooldownLeftMs(role)>0
+        ?"That login is paused after wrong tries. Wait for the countdown, then try again."
+        :"That PIN is not right. Check it and try again.");
+    }
+    S.cooldownUntil[role]=0;S.triesLeft[role]=5;
+    S.role=role;S.nav="orders";S.error="";S.notice="";S.lastActivity=Date.now();
+    armAudio();setTimeout(()=>checkAlerts(true),50);
     toast(ROLE_LABEL[role]+" access open.");
-  }catch(e){S.error=plain(e);}
+  }catch(e){S.error=plain(e);S.notice="";}
   finally{S.lockBusy=false;route();}
 }
+/* Auto-lock: manager/owner 5 min idle, staff 30 min. Never mid-task:
+   an open sheet/alert or typing defers the lock until the task ends. */
+let lastPinTouch=0;
+function noteActivity(){
+  S.lastActivity=Date.now();
+  if(S.role&&CD.pinTouch&&Date.now()-lastPinTouch>60000){
+    lastPinTouch=Date.now();CD.pinTouch();}
+}
+["pointerdown","keydown","touchstart"].forEach(ev=>
+  document.addEventListener(ev,noteActivity,{passive:true}));
+document.addEventListener("keydown",e=>{
+  if(S.screen!=="lock")return;
+  if(/^[0-9]$/.test(e.key))pressKey(e.key);
+  else if(e.key==="Backspace")pressKey("back");
+});
+window.addEventListener("online",()=>render());
+window.addEventListener("offline",()=>render());
+setInterval(()=>{
+  if(S.screen==="waiting")refreshPinStatus().then(()=>route());
+  refreshChat();
+},5000);
+setInterval(()=>{
+  if(S.screen==="lock"&&cooldownLeftMs(S.lockRole)>0&&!S.entry)render();
+  if(!S.role||S.screen!=="app")return;
+  const limit=S.role==="staff"?30*60000:5*60000;
+  if(Date.now()-S.lastActivity<limit)return;
+  const ae=document.activeElement;
+  const midTask=S.busy||alertCurrent||document.querySelector("#sheet .sheet")
+    ||(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName));
+  if(midTask)return; /* re-checked every 15s; locks when task ends */
+  lockApp();
+  toast("Locked after inactivity. Enter a PIN to continue.");
+},15000);
 
 /* ---------- Init ---------- */
 (async function init(){
@@ -1519,7 +2103,8 @@ async function pressKey(k){
   try{
     const cb=await CD.handleAuthCallback();
     if(cb&&cb.type==="recovery"){S.screen="recovery";render();return;}
-  }catch(e){S.error=plain(e);}
+    if(cb&&cb.type==="error"){S.error=cb.message;S.linkExpired=true;}
+  }catch(e){S.error=plain(e);S.linkExpired=true;}
   await refreshPinStatus();
   route();
   CD.subscribe(async()=>{
@@ -1528,9 +2113,10 @@ async function pressKey(k){
     const ae=document.activeElement;
     const typing=ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)&&ae.type!=="checkbox";
     const sheetOpen=!!document.querySelector("#sheet .sheet");
-    if(typing||sheetOpen){checkAlerts(false);checkNewMessages();return;}
+    if(S.screen==="waiting")await refreshPinStatus();
+    if(typing||sheetOpen){checkAlerts(false);checkNewMessages();refreshChat();return;}
     const before=S.lastKey;
-    if(status().signedIn&&status().memberRole&&!S.pinStatus)await refreshPinStatus();
+    if(status().signedIn&&status().memberRole&&(!S.pinStatus||S.screen==="waiting"))await refreshPinStatus();
     if(stateKey()!==before||S.screen==="app"||S.screen==="lock"){
       if(S.screen==="setup"||S.screen==="auth"){
         if(stateKey()!==before)route();
@@ -1538,7 +2124,8 @@ async function pressKey(k){
     }
     checkAlerts(false);checkNewMessages();
   });
-  setInterval(()=>{checkAlerts(false);checkNewMessages();
+  setInterval(()=>{checkAlerts(false);checkNewMessages();refreshChat();
+    if(S.screen==="waiting")refreshPinStatus().then(()=>route());
     const ae=document.activeElement;
     const busy=(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))||document.querySelector("#sheet .sheet");
     if(!busy&&S.screen==="app"&&S.nav==="orders"&&!alertCurrent)render();},15000);

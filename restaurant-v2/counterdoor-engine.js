@@ -25,13 +25,16 @@
     pollMs: OVERRIDE.pollMs || 5000,
     restaurantApp: OVERRIDE.restaurantApp === true,
   };
-  const KEY = CONFIG.restaurantApp ? "counterdoor-restaurant-v2" : "counterdoor-platform-v1";
-  const SESSION_KEY = "counterdoor-session-v1";
+  /* S8: restaurant app keys are namespaced so the customer/old apps
+     on the same origin never share this session or order cache. */
+  const KEY = CONFIG.restaurantApp ? "counterdoor-restaurant-v2-cache-v2" : "counterdoor-platform-v1";
+  const SESSION_KEY = CONFIG.restaurantApp ? "counterdoor-restaurant-v2-session-v2" : "counterdoor-session-v1";
   const listeners = new Set();
   let channel = null;
   try { channel = new BroadcastChannel("counterdoor-platform"); } catch (e) {}
   let lastError = "";
   let ordersError = ""; // orders-read failure, isolated from membership/PIN setup
+  let ordersCapped = false;
   let lastSyncAt = 0;
   let membership = null; // {role, restaurantId, email} after sign-in
   /* Restaurant setup/lock screens do not need orders. The v2 app
@@ -43,30 +46,44 @@
   const ROLE_RANK = { staff: 1, manager: 2, owner: 3 };
   /* Server messages -> plain words a customer/staff member understands. */
   function plainError(msg) {
-    const m = String(msg || "");
+    const m = String(msg || "").trim();
+    if (/refund is recorded, but it could not be sent/i.test(m)) return m;
+    /* Our own field-validation sentences pass verbatim. */
+    if (/cannot be set to 0|cannot be below 0|must start with https|GST\/HST number looks|must be between 1 and 180|looks too high|must be a number|Give every option|Option group|Option prices|Nothing was added|already on this item|Pick opening|Pick at least|Opening and closing|Type a valid|Type the item|Type a price|Create the .* PIN|must all be different|valid owner recovery/.test(m)
+        && m.length<=220 && !/https?:\/\/[^\s]*\/(rpc|functions)\/|sql|postgres|supabase/i.test(m)) return m;
     if (/sold out|out of stock/i.test(m)) return "Something in the order just sold out. Remove it or pick a substitute, then try again.";
     if (/paused/i.test(m)) return "The restaurant is temporarily not taking orders right now. Schedule for later, or check back soon.";
     if (/minimum/i.test(m)) return "The order is under the delivery minimum. Add a little more, or switch to pickup.";
     if (/closed|outside.*hours|not open/i.test(m)) return "The restaurant is closed for that time. Pick a scheduled time when it is open.";
     if (/zone|delivery area|too far|distance/i.test(m)) return "That address is outside the delivery area. Check the address, or switch to pickup.";
-    if (/rate|too many/i.test(m)) return "Too many orders from this phone in the last hour. Wait a bit, or call the restaurant.";
-    if (/phone/i.test(m)) return "Check the phone number and try again.";
+    if (/too many|rate limit/i.test(m)) return "Too many tries. Wait a bit, then try again.";
     if (/invalid login|invalid.*credentials/i.test(m)) return "Email or password is wrong. Check both and try again.";
     if (/provider is not enabled|unsupported provider/i.test(m)) return "Google sign-in is not set up yet. Use email and password for now.";
     if (/already registered|already exists|user already/i.test(m)) return "An account with this email already exists. Log in instead, or reset the password.";
-    if (/password.*(weak|short|at least)|weak password/i.test(m)) return "That password is too weak. Use at least 8 characters with a mix of letters and numbers.";
+    if (/password.*(weak|short|at least)|weak password/i.test(m)) return "That password is too short or too weak. Use at least 8 characters.";
     if (/email.*not confirmed|confirm your email/i.test(m)) return "Confirm your email first — open the confirmation link we sent, then log in.";
-    if (/invite/i.test(m)) return m;
-    /* Raw database errors never reach the owner (Noor, Dec 18:
-       "permission denied for table orders" on the lock screen). */
+    if (/email link is invalid|link.*expired|expired.*link|otp_expired|access_denied/i.test(m)) return "That email link has expired or was already used. Request a new one below.";
+    if (/invalid.*email|email.*invalid|unable to validate email/i.test(m)) return "That email address does not look right. Check it and try again.";
+    if (/invite/i.test(m) && m.length<180 && !/https?:|rpc|sql|table/i.test(m)) return m;
     if (/permission denied|row-level security|rls/i.test(m)) return "Your account is signed in, but the restaurant system would not share your restaurant yet. Try again in a moment — if this stays, the owner link needs checking.";
     if (/jwt|token.*(expired|invalid)|session.*expired/i.test(m)) return "Your sign-in expired. Sign in again to reconnect this device.";
-    if (/not set up|not configured|isn't connected|is not connected/i.test(m)) return m;
-    if (/wrong pin|pin.*incorrect|incorrect.*pin/i.test(m)) return "That PIN is not right. Check it and try again.";
-    if (/whatsapp/i.test(m)) return m;
+    if (/same pin|pin.*(duplicate|different|already used|must be different)/i.test(m)) return "Staff, Manager and Owner PINs must all be different. Pick a different PIN.";
+    if (/pin.*(too easy|trivial|guess)/i.test(m)) return "That PIN is too easy to guess. Use 6 digits that are not repeated or a simple sequence.";
+    if (/wrong pin|pin.*incorrect|incorrect.*pin|that pin is not right/i.test(m)) return "That PIN is not right. Check it and try again.";
+    if (/cooldown|paused.*login|too many.*pin/i.test(m)) return "That login is paused after wrong tries. Wait for the countdown, then try again.";
+    if (/refund/i.test(m) && /could not|not sent|try again|exceeds|more than|remaining/i.test(m))
+      return "The refund could not be sent. Nothing was refunded — check the amount and try again.";
     if (/code.*(expired|wrong|incorrect|invalid)|invalid.*code/i.test(m)) return "That code is not right, or it expired. Send a new code and try again.";
-    if (/failed to fetch|network|abort/i.test(m)) return "No connection to the restaurant system. Check the internet and try again — nothing was sent.";
-    return m || "Something went wrong. Nothing was sent — try again.";
+    if (/failed to fetch|network|abort|load failed/i.test(m)) return "No connection to the restaurant system. Check the internet and try again — nothing was sent.";
+    if (/phone/i.test(m) && m.length<160 && !/https?:|rpc|sql/i.test(m)) return "Check the phone number and try again.";
+    /* Short, known plain server sentences may pass; anything else —
+       URLs, RPC/SQL/table names, browser errors, stack text — never
+       reaches the owner raw. */
+    const knownPlain = /^(Log in or create|That invite|Refunds need|Cancelling|those settings need|Your role cannot|Only the owner|Sign in first|Restaurant not loaded|Manager sign-in|Restaurant sign-in|Tracking link|Order not found|WhatsApp verification is not connected|Card payment isn't connected|That photo could not|Photo upload failed|Type |Pick |Turn on|Create the |Use a password|Enter |Check |Add at least|Each line|Staff, Manager|PINs did not|The refund could not|That email|That PIN|That login|That code|That password|An account|Confirm your|Google sign-in|Email or password|No connection|Your account is signed|Your sign-in expired|Something in the order|The restaurant is|The order is under|That address is outside|Too many)/;
+    if (m && m.length <= 200 && knownPlain.test(m) &&
+        !/https?:|\/rpc\/|\/functions\/|sql|postgres|supabase|table |column |undefined|not a function|InvalidState|fakepath|stack|at Object|PGRST|\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/i.test(m))
+      return m;
+    return "Something went wrong. Nothing was sent — try again.";
   }
 
   function blank() {
@@ -229,6 +246,28 @@
   }
 
   /* ---------- remote order mapping ---------- */
+  /* Refund state for the order screens: pending = recorded, not yet
+     sent to the card (Retry refund re-calls execute_pending);
+     failed = could not be sent; succeeded/recorded = done. Failed
+     records never count toward the refunded total. */
+  function refundSummary(r) {
+    const list = (r.refunds || []).map((x) => ({
+      id: x.id || null, amountCents: x.amount_cents || 0,
+      reason: x.reason || "", kind: x.kind || "",
+      status: x.status || "recorded", by: x.issued_by_name || x.by || "",
+      at: x.created_at || r.updated_at }));
+    const amountCents = typeof r.refund_cents === "number" ? r.refund_cents
+      : list.filter((x) => x.status !== "failed")
+          .reduce((sum, x) => sum + x.amountCents, 0);
+    if (!list.length && !(amountCents > 0)) return null;
+    const status = list.some((x) => x.status === "pending") ? "pending"
+      : list.some((x) => x.status === "failed") ? "failed"
+      : list.some((x) => x.status === "succeeded") ? "succeeded" : "recorded";
+    const last = list[list.length - 1] || {};
+    return { amountCents, status, refunds: list,
+             reason: last.reason || "", by: last.by || "",
+             at: last.at || r.updated_at };
+  }
   function mapRemoteOrder(r) {
     let status = r.status;
     if (status === "picked_up" || status === "delivering") status = "delivery";
@@ -253,7 +292,7 @@
       prepMinutes: r.prep_minutes || null, substituteRequest: r.substitute_request || null, forwarded: false, driver: "",
       messages: (r.messages || []).map((m) => ({ from: m.from, text: m.text, at: m.at })),
       events: r.events || [],
-      refund: r.refund_cents > 0 ? { amountCents: r.refund_cents, reason: "", by: "", at: r.updated_at } : null,
+      refund: refundSummary(r),
       rating: r.rating || null, ratingComment: r.rating_comment || "",
       placedAt: r.placed_at, updatedAt: r.updated_at, synced: true,
     };
@@ -314,11 +353,13 @@
          the shelf still load; the owner sees plain words, never the
          raw database error. */
       try {
-        try { await rpc("expire_stale_unpaid", {}); } catch (e) {}
+        try { await rpc("expire_stale_unpaid", {}); }
+        catch (e) { ordersError = "Waiting-payment orders could not be checked for expiry. They are shown below — cancel any that will not be paid."; }
         const rows = await request(
           "/rest/v1/orders?select=*&order=placed_at.desc&limit=100", { method: "GET" });
+        ordersCapped = !!(rows && rows.length >= 100);
         remoteOrders = await memberOrders(rows);
-        ordersError = "";
+        if (!ordersError || !/Waiting-payment/.test(ordersError)) ordersError = ordersError && /Waiting-payment/.test(ordersError) ? ordersError : "";
       } catch (e) {
         ordersError = plainError(e && e.message || e);
       }
@@ -407,8 +448,9 @@
       messages: messages.filter((m) => m.order_id === r.id)
         .map((m) => ({ from: m.sender, text: m.body, at: m.created_at })),
       events: [],
-      refund_cents: refunds.filter((x) => x.order_id === r.id)
+      refund_cents: refunds.filter((x) => x.order_id === r.id && x.status !== "failed")
         .reduce((sum, x) => sum + x.amount_cents, 0),
+      refunds: refunds.filter((x) => x.order_id === r.id),
     }));
   }
 
@@ -452,6 +494,23 @@
   function orderRef(id) {
     const s = load(); const rid = resolveId(s, id);
     return { rid, uuid: s.uuids[rid] || null, token: s.tokens[rid] || null };
+  }
+
+  /* Execute refunds already recorded pending for an order (reject /
+     cancel system refunds) via member-refund execute_pending.
+     Idempotent server-side, so this is also the Retry refund path.
+     Never creates a refund or sends an amount. */
+  const REFUND_NOT_SENT = "The refund is recorded, but it could not be sent to the customer's card yet. Open the order and tap Retry refund in a few minutes, or contact CounterDoor support.";
+  async function executePendingRefunds(uuid, trackingToken, failMessage) {
+    const body = trackingToken
+      ? { order_id: uuid, tracking_token: trackingToken, execute_pending: true }
+      : { order_id: uuid, execute_pending: true };
+    let out;
+    try { out = await edge("member-refund", body); }
+    catch (e) { throw new Error(failMessage || REFUND_NOT_SENT); }
+    if (!out || typeof out.executed !== "number" || typeof out.failed !== "number")
+      throw new Error(failMessage || REFUND_NOT_SENT);
+    return out;
   }
 
   async function fetchMembership() {
@@ -505,7 +564,7 @@
     status() {
       const sess = getSession();
       const shownError = lastError || ordersError;
-      return { mode: Engine.mode, lastError: shownError, ordersError, lastSyncAt,
+      return { mode: Engine.mode, lastError: shownError, ordersError, ordersCapped, lastSyncAt,
                signedIn: !!sess,
                email: (membership && membership.email) ||
                       (sess && sess.user && sess.user.email) || "",
@@ -546,10 +605,31 @@
       save(load(), false, true); // membership changed in memory: notify
       return { user: data.user, memberRole: membership && membership.role || null };
     },
+    async pinLock() {
+      /* Server PIN session delete (parallel backend). Degrade plainly
+         if the RPC is not deployed yet — local lock still happens. */
+      try { await rpc("member_pin_lock", {}); } catch (e) {}
+      return true;
+    },
+    async pinTouch() {
+      try { await rpc("member_pin_touch", {}); } catch (e) {}
+      return true;
+    },
+    clearOrderCache() { mutate((s) => { s.orders = []; s.tokens = {}; s.uuids = {}; }); },
     signOut() {
+      const hadSession = !!getSession();
+      if (hadSession) { try { rpc("member_pin_lock", {}).catch(() => {}); } catch (e) {} }
       setSession(null); membership = null; lastError = ""; ordersError = ""; lastSyncAt = 0; ordersEnabled = !CONFIG.restaurantApp;
-      /* Restaurant identity/status/orders leave the device with the
-         session. Server account and setup progress are untouched. */
+      /* S8: explicit sign-out clears every CounterDoor key on this
+         origin, including legacy shared session/cache keys. */
+      try {
+        const kill = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && (k.startsWith("counterdoor-") || k.startsWith("cd-v2-"))) kill.push(k);
+        }
+        kill.forEach((k) => localStorage.removeItem(k));
+      } catch (e) {}
       mutate((s) => clearRestaurantIdentity(s));
     },
     /* ---- self-serve owner account (Noor, Dec 18) ----
@@ -591,6 +671,20 @@
       }
       return true;
     },
+    async resendConfirm(email, redirectTo) {
+      const res = await fetch(CONFIG.supabaseUrl + "/auth/v1/resend" +
+        (redirectTo ? "?redirect_to=" + encodeURIComponent(redirectTo) : ""), {
+        method: "POST",
+        headers: { apikey: CONFIG.anonKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "signup", email }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(plainError(
+          (data && (data.error_description || data.msg || data.message)) || "Could not resend the confirmation email"));
+      }
+      return true;
+    },
     /* After opening a reset/confirmation/Google link, Supabase returns
        tokens in the URL hash. Adopt them as the session, clean the
        URL, and report the link type ("recovery" needs a new password). */
@@ -617,7 +711,8 @@
         return { type: q.get("type") || "signin",
                  memberRole: membership && membership.role || null };
       } catch (e) {
-        if (e && /Google sign-in|Confirm your email/.test(e.message || "")) throw e;
+        if (e && /expired|already used|Google sign-in|Confirm your email/i.test(e.message || ""))
+          return { type: "error", message: plainError(e.message) };
         return null;
       }
     },
@@ -713,6 +808,7 @@
       await refresh(); return out;
     },
     setConfig(patch) {
+      const prev = { ...load().config };
       const out = mutate((s) => { Object.assign(s.config, patch); return s.config; });
       {
         const s = load();
@@ -735,7 +831,12 @@
           if (!st.restaurantUuid) await refresh();
           await rpc("member_set_config", {
             p_restaurant_id: load().restaurantUuid, p_patch: rpcPatch });
-        })());
+        })().catch((e) => {
+          /* Roll the optimistic change back — a failed save must not
+             leave the screen showing paused/prep the server rejected. */
+          mutate((s) => { s.config = { ...s.config, ...prev }; });
+          throw e;
+        }));
       }
       return out;
     },
@@ -819,19 +920,35 @@
       if (out) {
         const s = load(); const rid = resolveId(s, id);
         track((async () => {
+          let raw = null, viaToken = false;
           if (getSession() && s.uuids[rid]) {
-            const ro = mapRemoteOrder(await rpc("member_transition", {
+            raw = await rpc("member_transition", {
               p_order_id: s.uuids[rid], p_status: status,
               p_note: note || "",
               p_prep_minutes: (patch && patch.prepMinutes) || null,
-              p_patch: patch || {} }));
-            mutate((st) => mergeRemoteOrders(st, [ro]));
+              p_patch: patch || {} });
+            mutate((st) => mergeRemoteOrders(st, [mapRemoteOrder(raw)]));
           } else if (status === "cancelled" && s.tokens[rid]) {
-            const ro = mapRemoteOrder(await rpc("cancel_order_by_token",
-              { p_token: s.tokens[rid] }));
-            mutate((st) => mergeRemoteOrders(st, [ro]));
+            viaToken = true;
+            raw = await rpc("cancel_order_by_token",
+              { p_token: s.tokens[rid] });
+            mutate((st) => mergeRemoteOrders(st, [mapRemoteOrder(raw)]));
           } else if (status !== out.status) {
             throw new Error("Restaurant sign-in needed to sync this change");
+          }
+          /* Reject/cancel recorded a pending system refund: send it to
+             the customer's card now (awaited). A failure is shown
+             plainly — the refund stays recorded/pending for Retry —
+             and success is never claimed for a refund that did not go. */
+          if (raw && (status === "rejected" || status === "cancelled") &&
+              (raw.refunds || []).some((x) => x.status === "pending")) {
+            const failMessage = viaToken ? "Your order is cancelled and the refund is recorded, but it could not be sent to your card yet. The restaurant can retry it — call them if it does not arrive in a few days." : REFUND_NOT_SENT;
+            const uuid = raw.uuid || s.uuids[rid] || null;
+            if (!uuid) throw new Error(failMessage);
+            const exec = await executePendingRefunds(
+              uuid, viaToken ? s.tokens[rid] : null, failMessage);
+            try { await refresh(); } catch (e) {}
+            if (exec.failed > 0) throw new Error(failMessage);
           }
         })(), id);
       }
@@ -889,29 +1006,55 @@
       }
       return out;
     },
-    /* Incremental refund; local record is cumulative, server ledger appends. */
-    refund(id, amountCents, reason, byName) {
-      const out = mutate((s) => {
-        const o = findOrder(s, id); if (!o) return null;
-        const prev = o.refund ? o.refund.amountCents : 0;
-        o.refund = { amountCents: prev + Math.max(0, Math.round(amountCents || 0)),
-                     reason: String(reason || "").slice(0, 200),
-                     by: String(byName || ""), at: nowIso() };
-        event(o, o.status, "Refund issued", byName || "manager");
-        return clone(o);
-      });
-      if (out && byName !== "system") {
-        const s = load(); const rid = resolveId(s, id);
-        track((async () => {
-          if (!getSession() || !s.uuids[rid])
-            throw new Error("Manager sign-in needed to sync this refund");
-          const ro = mapRemoteOrder(await rpc("member_refund", {
-            p_order_id: s.uuids[rid],
-            p_amount_cents: Math.round(amountCents || 0),
-            p_reason: reason || "" }));
-          mutate((st) => mergeRemoteOrders(st, [ro]));
-        })(), id);
+    /* Refund goes through the member-refund Edge Function, which
+       sends the card refund. A DB-only record is never reported as
+       success: if the endpoint is absent or fails, the caller gets
+       a plain "could not be sent" and nothing changes locally. */
+    async refund(id, amountCents, reason, byName) {
+      const s = load(); const rid = resolveId(s, id);
+      const o = findOrder(s, id);
+      if (!o) throw new Error("The refund could not be sent. Nothing was refunded — try again.");
+      const amt = Math.round(amountCents || 0);
+      const already = o.refund ? o.refund.amountCents : 0;
+      if (!(amt > 0) || amt > Math.max(0, (o.totalCents || 0) - already))
+        throw new Error("The refund could not be sent. Nothing was refunded — check the amount and try again.");
+      if (!getSession() || !s.uuids[rid])
+        throw new Error("The refund could not be sent. Nothing was refunded — try again.");
+      let out;
+      try {
+        out = await edge("member-refund", {
+          order_id: s.uuids[rid], amount_cents: amt, reason: String(reason || "") });
+      } catch (e) {
+        throw new Error("The refund could not be sent. Nothing was refunded — try again.");
       }
+      if (!out || out.ok !== true)
+        throw new Error("The refund could not be sent. Nothing was refunded — try again.");
+      const total = typeof out.refund_cents === "number" ? out.refund_cents
+        : typeof out.refunded_cents === "number" ? out.refunded_cents : already + amt;
+      const updated = mutate((st) => {
+        const oo = findOrder(st, id); if (!oo) return null;
+        oo.refund = { amountCents: total, reason: String(reason || "").slice(0, 200),
+                      by: String(byName || ""), at: nowIso(),
+                      status: out.status || "succeeded",
+                      refunds: (oo.refund && oo.refund.refunds) || [] };
+        event(oo, oo.status, "Refund issued", byName || "manager");
+        return clone(oo);
+      });
+      track(refresh()).catch(() => {});
+      return updated;
+    },
+    /* Retry sending a recorded pending refund (manager/owner in the
+       restaurant apps; tracking token for a customer-cancelled order).
+       Safe to tap again: execution is idempotent server-side. */
+    async retryRefund(id) {
+      const s = load(); const rid = resolveId(s, id);
+      const uuid = s.uuids[rid] || null;
+      if (!uuid) throw new Error(REFUND_NOT_SENT);
+      const out = getSession()
+        ? await executePendingRefunds(uuid, null)
+        : await executePendingRefunds(uuid, s.tokens[rid] || null);
+      try { await refresh(); } catch (e) {}
+      if (out.failed > 0) throw new Error(REFUND_NOT_SENT);
       return out;
     },
     rate(id, stars, comment) {
